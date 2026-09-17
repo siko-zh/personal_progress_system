@@ -1,13 +1,12 @@
 package com.sikich.pps;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
-class PpsApplicationTests {
+import com.sikich.pps.support.AbstractIntegrationTest;
+
+class PpsApplicationTests extends AbstractIntegrationTest {
 
 	@Test
 	void contextLoads() {
 	}
-
 }

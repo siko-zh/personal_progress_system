@@ -170,21 +170,30 @@ AC:
 
 Зависит от: P001.
 
-## [ ] P007 — Configure PostgreSQL
+## [x] P007 — Configure PostgreSQL
 
 Цель: backend подключается к локальному PostgreSQL.
 
 Объём:
 
-- Datasource-конфигурация через `DATABASE_URL` (env).
-- Отдельная конфигурация для интеграционных тестов (Testcontainers).
-- Проверка подключения в тесте.
+- Datasource-конфигурация через env (`DATABASE_URL` или `POSTGRES_*`).
+- Интеграционные тесты на Testcontainers 2.x (`testcontainers-postgresql`,
+  singleton-контейнер `postgres:18-alpine` в `AbstractIntegrationTest`).
+- `spring.jpa.hibernate.ddl-auto: validate`, `open-in-view: false`.
 
 AC:
 
-- [ ] приложение стартует с PostgreSQL из compose
-- [ ] интеграционный тест с Testcontainers подключается к БД
-- [ ] пароли/URL только из env
+- [x] приложение стартует с PostgreSQL из compose
+- [x] интеграционный тест с Testcontainers подключается к БД
+- [x] пароли/URL только из env
+- [x] `./mvnw test` — 4/4 зелёные
+
+Примечания:
+
+- Boot 4.1.1 управляет Testcontainers 2.0.5 через BOM; артефакт —
+  `testcontainers-postgresql`, класс — `org.testcontainers.postgresql.PostgreSQLContainer`
+  (не generic).
+- Для локального запуска переменные берутся из корневого `.env`.
 
 Зависит от: P004, P006.
 

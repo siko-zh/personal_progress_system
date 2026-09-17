@@ -111,7 +111,12 @@ Mobile:   apps/mobile, npm run lint / npx tsc --noEmit / npm test
 Docker:   docker compose up -d postgres redis
 ```
 
-Появятся после задач P004–P006.
+Локальный запуск backend с БД (переменные из корневого `.env`):
+
+```bash
+set -a && . ./.env && set +a
+cd services/backend && ./mvnw spring-boot:run
+```
 
 ## 8. План задач
 
