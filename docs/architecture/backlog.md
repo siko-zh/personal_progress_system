@@ -145,22 +145,28 @@ AC:
 Проверка: `npm run lint && npm run typecheck && npm test`.
 Зависит от: P001.
 
-## [ ] P006 — Configure Docker Compose
+## [x] P006 — Configure Docker Compose
 
 Цель: локальная инфраструктура PostgreSQL + Redis (spec §24.1).
 
 Объём:
 
-- `docker-compose.yml` в корне: `postgres` (актуальный стабильный), `redis`.
+- `docker-compose.yml` в корне: `postgres:18-alpine`, `redis:8-alpine`.
 - Healthchecks, named volumes, порты из `.env`.
 - `.env.example` закоммичен; `.env` в `.gitignore`.
-- Профиль `full` для backend-контейнера — задел на Phase 9.
+- Backend-контейнер отложен до PROD001 (нужен Dockerfile).
 
 AC:
 
-- [ ] `docker compose up -d` поднимает сервисы healthy
-- [ ] `pg_isready` и `redis-cli ping` успешны
-- [ ] `.env.example` содержит все нужные переменные без значений-секретов
+- [x] `docker compose up -d` поднимает сервисы healthy
+- [x] `pg_isready` и `redis-cli ping` успешны
+- [x] `.env.example` содержит все нужные переменные без секретов
+
+Примечания:
+
+- на локальной машине порт 5432 занят системным PostgreSQL, поэтому локальный
+  `.env` использует `POSTGRES_PORT=5433` (в `.env.example` — стандартный 5432);
+- `POSTGRES_PASSWORD` обязателен: compose не стартует без него.
 
 Зависит от: P001.
 
