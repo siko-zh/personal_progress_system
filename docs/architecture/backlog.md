@@ -197,23 +197,23 @@ AC:
 
 Зависит от: P004, P006.
 
-## [ ] P008 — Configure Flyway
+## [x] P008 — Configure Flyway
 
 Цель: миграции применяются на старте и в тестах.
 
 Объём:
 
-- Flyway-конфигурация, `db/migration`.
-- `V1__create_users.sql`: таблица `users` по spec §4.1
-  (id uuid pk, email unique, password_hash, timezone, locale,
-  created_at, updated_at; timestamps UTC).
-- Интеграционный тест: миграции применяются на чистой БД.
+- `spring-boot-starter-flyway` + `flyway-database-postgresql`, `db/migration`.
+- `V1__create_users.sql`: таблица `users` по spec §4.1; timestamps `timestamptz`
+  (UTC); уникальность email регистронезависимая (`ux_users_email_lower`).
+- Интеграционные тесты: миграции применяются, схема на месте, `flyway validate`.
 
 AC:
 
-- [ ] `./mvnw test` применяет миграции на Testcontainers
-- [ ] схема `users` соответствует spec §4.1
-- [ ] повторный запуск миграций идемпотентен (Flyway validate)
+- [x] `./mvnw test` применяет миграции на Testcontainers (6/6 зелёные)
+- [x] схема `users` соответствует spec §4.1
+- [x] повторный запуск миграций идемпотентен (Flyway validate)
+- [x] миграция применена к локальному compose-Postgres (проверено `\dt`)
 
 Зависит от: P007.
 
