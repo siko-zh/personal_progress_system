@@ -89,31 +89,32 @@ AC: `.opencode/skills/<name>/SKILL.md` для product-rules, project-architectur
 backend-spring, frontend-react-native, ui-design, database, analytics, testing,
 security-review, code-review. Выполнено.
 
-## [ ] P004 — Initialize Spring Boot backend
+## [x] P004 — Initialize Spring Boot backend
 
 Цель: скелет `services/backend`, который собирается и стартует.
 
 Объём:
 
-- `pom.xml`: Java 25, Spring Boot (актуальная стабильная), зависимости: web,
-  validation, security, data-jpa, flyway, postgresql, actuator, springdoc-openapi,
-  test, testcontainers.
+- `pom.xml`: Java 25, Spring Boot 4.1.1, зависимости: webmvc, validation,
+  actuator, springdoc-openapi; security — в A005; JPA/Flyway/PostgreSQL —
+  в P007–P008.
 - Maven Wrapper (`./mvnw`), т.к. глобального Maven нет.
 - Главный класс `com.sikich.pps.PpsApplication`.
 - Пакеты-заготовки модулей: `identity`, `planning`, `tracking`, `progress`,
   `analytics`, `integrations`, `notifications`, `shared`.
-- `application.yml` + профили (`local`, `test`), все секреты через env.
+- `application.yml`; профили (`local`, `test`) добавляются вместе с datasource
+  в P007–P008, секреты — через env.
 - `/actuator/health`, OpenAPI UI.
 - Smoke-тест загрузки контекста.
 
 AC:
 
-- [ ] `./mvnw -q test` проходит
-- [ ] `./mvnw -q verify` проходит
-- [ ] приложение стартует с профилем `local`
-- [ ] `/actuator/health` → `UP`
-- [ ] `/swagger-ui` доступен
-- [ ] секреты не захардкожены, `application.yml` использует env-плейсхолдеры
+- [x] `./mvnw -q test` проходит
+- [x] `./mvnw -q verify` проходит
+- [x] приложение стартует (профиль по умолчанию)
+- [x] `/actuator/health` → `UP`
+- [x] `/swagger-ui` доступен (302 → UI), `/v3/api-docs` → 200
+- [x] секретов и хардкода в конфигурации нет
 
 Проверка: `./mvnw -q verify`; запуск приложения.
 Зависит от: P001.
