@@ -1,0 +1,584 @@
+# Backlog — Personal Progress System
+
+Детализация дорожной карты из спецификации:
+`docs/product/personal-progress-system-spec.md` (§34–§36).
+
+> При конфликте этого файла со спецификацией — приоритет у спецификации.
+> Этот файл — рабочий план агента: одна задача за раз, статусы обновляются здесь.
+
+## Как пользоваться
+
+Статусы:
+
+```text
+[ ] todo        не начата
+[~] in progress в работе (ровно одна задача)
+[x] done        AC выполнены, тесты/сборка зелёные
+[-] cancelled   отменена (с указанием причины)
+```
+
+Цикл задачи:
+
+```text
+READ → PLAN → IMPLEMENT → TEST → REVIEW → COMMIT
+```
+
+1. Прочитать спецификацию (релевантные разделы), этот файл и профильные skills.
+2. Перед началом: отметить задачу `[~]`.
+3. После: проверить AC, прогнать тесты/сборку, просмотреть `git diff`.
+4. Коммит: `feat(scope): …` / `fix(scope): …` / `chore(scope): …`.
+5. Отметить `[x]` и обновить статус в этом файле (отдельным коммитом
+   `chore(plan): …` или включить в тот же коммит).
+
+## Соглашения
+
+```text
+Backend:  services/backend, Maven Wrapper (./mvnw), Java 25
+Mobile:   apps/mobile, npm
+Миграции: services/backend/src/main/resources/db/migration
+Docker:   docker compose up -d postgres redis
+Ветки:    main (solo); крупная задача — feat/<task-id>
+```
+
+Технические решения по умолчанию:
+
+```text
+Spring Boot   — актуальная стабильная версия на момент P004 (проверить через Context7)
+Expo SDK      — актуальная стабильная версия на момент P005
+Backend tests — JUnit 5; интеграционные — Testcontainers (Docker доступен)
+Mobile tests  — jest-expo + @testing-library/react-native
+```
+
+## Порядок и зависимости
+
+```text
+Phase 0 (P0xx)  Foundation — обязательно до всего
+Phase 1–3       Data model → Auth → Tracking        (A → G → T → HB → SCH)
+Phase 4         Momentum                            (M000 обязателен до M001)
+Phase 5         Dashboard API + UI-каркас           (D → UI003–UI005)
+Phase 6         Analytics                           (AN)
+Phase 7         Recovery                            (R)
+Phase 8         UI polish                           (UI001+)
+Phase 9         Production                          (PROD)
+Phase 10        Huawei                              (H)
+Phase 11        Kafka                               (K) — только при обосновании
+```
+
+Правило: не перескакивать фазы, пока предыдущая не стабильна (spec §35).
+Внутри фазы задачи выполняются сверху вниз, если не указано иное.
+
+---
+
+# Phase 0 — Foundation
+
+## [x] P001 — Initialize monorepo
+
+Цель: структура репозитория по spec §29.
+AC: git-репозиторий, `apps/mobile`, `services/backend`, `docs/*`, `infra/*`,
+`.opencode/skills`, `.gitignore`. Выполнено.
+
+## [x] P002 — Add AGENTS.md
+
+Цель: инструкции агента по spec §30.
+AC: приоритет источников, правила работы, разрешения, проверки. Выполнено.
+
+## [x] P003 — Add OpenCode skills
+
+Цель: 10 skills по spec §26.
+AC: `.opencode/skills/<name>/SKILL.md` для product-rules, project-architecture,
+backend-spring, frontend-react-native, ui-design, database, analytics, testing,
+security-review, code-review. Выполнено.
+
+## [ ] P004 — Initialize Spring Boot backend
+
+Цель: скелет `services/backend`, который собирается и стартует.
+
+Объём:
+
+- `pom.xml`: Java 25, Spring Boot (актуальная стабильная), зависимости: web,
+  validation, security, data-jpa, flyway, postgresql, actuator, springdoc-openapi,
+  test, testcontainers.
+- Maven Wrapper (`./mvnw`), т.к. глобального Maven нет.
+- Главный класс `com.sikich.pps.PpsApplication`.
+- Пакеты-заготовки модулей: `identity`, `planning`, `tracking`, `progress`,
+  `analytics`, `integrations`, `notifications`, `shared`.
+- `application.yml` + профили (`local`, `test`), все секреты через env.
+- `/actuator/health`, OpenAPI UI.
+- Smoke-тест загрузки контекста.
+
+AC:
+
+- [ ] `./mvnw -q test` проходит
+- [ ] `./mvnw -q verify` проходит
+- [ ] приложение стартует с профилем `local`
+- [ ] `/actuator/health` → `UP`
+- [ ] `/swagger-ui` доступен
+- [ ] секреты не захардкожены, `application.yml` использует env-плейсхолдеры
+
+Проверка: `./mvnw -q verify`; запуск приложения.
+Зависит от: P001.
+
+## [ ] P005 — Initialize Expo mobile
+
+Цель: скелет `apps/mobile`, который запускается на устройстве/симуляторе.
+
+Объём:
+
+- `create-expo-app` (актуальный стабильный SDK), TypeScript, Expo Router.
+- Структура по spec §13.9: `app/`, `components/`, `features/`, `lib/`, `api/`,
+  `hooks/`, `store/`, `theme/`, `assets/`.
+- Зависимости: TanStack Query, Zustand, React Hook Form, Zod, Expo SecureStore.
+- ESLint + Prettier; jest-expo + RNTL; path alias `@/`.
+- Базовый таб-шелл (Today / Progress / Analytics / Goals / Profile) без контента.
+
+AC:
+
+- [ ] `npm run lint` без ошибок
+- [ ] `npm test` проходит (smoke-тест)
+- [ ] `npx tsc --noEmit` без ошибок
+- [ ] приложение открывается, таб-шелл переключается
+- [ ] визуальная проверка (Expo MCP, если доступен)
+
+Проверка: `npm run lint && npx tsc --noEmit && npm test`.
+Зависит от: P001.
+
+## [ ] P006 — Configure Docker Compose
+
+Цель: локальная инфраструктура PostgreSQL + Redis (spec §24.1).
+
+Объём:
+
+- `docker-compose.yml` в корне: `postgres` (актуальный стабильный), `redis`.
+- Healthchecks, named volumes, порты из `.env`.
+- `.env.example` закоммичен; `.env` в `.gitignore`.
+- Профиль `full` для backend-контейнера — задел на Phase 9.
+
+AC:
+
+- [ ] `docker compose up -d` поднимает сервисы healthy
+- [ ] `pg_isready` и `redis-cli ping` успешны
+- [ ] `.env.example` содержит все нужные переменные без значений-секретов
+
+Зависит от: P001.
+
+## [ ] P007 — Configure PostgreSQL
+
+Цель: backend подключается к локальному PostgreSQL.
+
+Объём:
+
+- Datasource-конфигурация через `DATABASE_URL` (env).
+- Отдельная конфигурация для интеграционных тестов (Testcontainers).
+- Проверка подключения в тесте.
+
+AC:
+
+- [ ] приложение стартует с PostgreSQL из compose
+- [ ] интеграционный тест с Testcontainers подключается к БД
+- [ ] пароли/URL только из env
+
+Зависит от: P004, P006.
+
+## [ ] P008 — Configure Flyway
+
+Цель: миграции применяются на старте и в тестах.
+
+Объём:
+
+- Flyway-конфигурация, `db/migration`.
+- `V1__create_users.sql`: таблица `users` по spec §4.1
+  (id uuid pk, email unique, password_hash, timezone, locale,
+  created_at, updated_at; timestamps UTC).
+- Интеграционный тест: миграции применяются на чистой БД.
+
+AC:
+
+- [ ] `./mvnw test` применяет миграции на Testcontainers
+- [ ] схема `users` соответствует spec §4.1
+- [ ] повторный запуск миграций идемпотентен (Flyway validate)
+
+Зависит от: P007.
+
+## [ ] P009 — Configure CI
+
+Цель: GitHub Actions собирает и тестирует оба приложения (spec §24.3).
+
+Объём:
+
+- `.github/workflows/ci.yml`: jobs `backend` (Java 25, cache Maven,
+  `./mvnw verify`) и `mobile` (Node 22, `npm ci`, lint, typecheck, test).
+- Триггеры: push и PR в `main`.
+
+AC:
+
+- [ ] workflow валиден и запускается на push
+- [ ] оба job зелёные
+- [ ] кэш зависимостей настроен
+
+Зависит от: P004, P005, наличие remote.
+
+---
+
+# Phase 1–3 — Data model, Auth, Tracking
+
+Порядок: A → G → T → HB → SCH. Каждая сущность: миграция + entity + repository +
+API (CRUD) + ownership-тест.
+
+## [ ] A001 — User entity
+
+Цель: JPA-сущность `User` поверх `users` (создана в P008).
+
+AC:
+
+- [ ] entity соответствует схеме, timestamps UTC
+- [ ] repository-тест: save/findByEmail
+- [ ] entity не возвращается из API (DTO boundary)
+
+Зависит от: P008.
+
+## [ ] A002 — User repository
+
+Цель: методы доступа: `findByEmail`, `existsByEmail`.
+AC: тесты на уникальность email, регистронезависимый поиск.
+Зависит от: A001.
+
+## [ ] A003 — Registration API
+
+`POST /api/v1/auth/register`.
+
+AC:
+
+- [ ] Bean Validation: email, password policy
+- [ ] пароль хэшируется (BCrypt/Argon2), никогда не логируется
+- [ ] 201 + DTO; 409 при дубликате email
+- [ ] rate limiting на endpoint
+- [ ] интеграционные тесты: успех, валидация, дубликат
+
+Зависит от: A002.
+
+## [ ] A004 — Login API
+
+`POST /api/v1/auth/login`.
+
+AC:
+
+- [ ] 200 + access/refresh токены; 401 при неверных данных
+- [ ] одинаковый ответ для «нет пользователя» и «неверный пароль»
+- [ ] тесты
+
+Зависит от: A003.
+
+## [ ] A005 — JWT filter
+
+AC:
+
+- [ ] stateless Security config, публичные только `/auth/*` и health
+- [ ] без токена защищённые endpoint'ы → 401
+- [ ] principal — user id; ownership-инфраструктура в `shared`
+- [ ] тесты безопасности
+
+Зависит от: A004.
+
+## [ ] A006 — Refresh token flow
+
+`V2__create_refresh_tokens.sql` (хранится хэш, rotation, revoked_at).
+
+AC:
+
+- [ ] `POST /auth/refresh` с ротацией; `POST /auth/logout` отзывает токен
+- [ ] повторное использование старого refresh → отказ + отзыв цепочки
+- [ ] тесты: refresh, rotation, reuse, logout
+
+Зависит от: A005.
+
+## [ ] G001 — Goal entity
+
+`V3__create_goals.sql` по spec §4.2.
+AC: entity, repository, ownership-тесты.
+Зависит от: A005.
+
+## [ ] G002 — Area entity
+
+`V4__create_areas.sql` по spec §4.3 (FK goal_id, weight, status).
+AC: entity/repository/тесты; каскады и ограничения продуманы.
+Зависит от: G001.
+
+## [ ] G003 — Task entity
+
+`V5__create_tasks.sql` по spec §4.4 (task_type, estimated/minimum minutes,
+scheduled_start/end, status, priority, completed_at).
+AC: entity/repository; «minimum» не подаётся как normal.
+Зависит от: G002.
+
+## [ ] G004 — Goal CRUD
+
+`/api/v1/goals` (GET list, POST, GET id, PATCH, DELETE/archive).
+AC: ownership на каждом методе; archive вместо hard delete по умолчанию;
+тесты на чужой ресурс.
+Зависит от: G001.
+
+## [ ] G005 — Task CRUD
+
+`/api/v1/tasks` + `PATCH /tasks/{id}`.
+AC: ownership; фильтры (status, area); тесты.
+Зависит от: G003.
+
+## [ ] T001 — Work session entity
+
+`V6__create_work_sessions.sql` по spec §4.5 (tracking_method: TIMER/MANUAL/IMPORTED).
+AC: entity/repository; duration_minutes консистентен с started/ended.
+Зависит от: G003.
+
+## [ ] T002 — Start session API
+
+`POST /api/v1/work-sessions` (старт таймера).
+AC: активная сессия одна на пользователя; 409 при повторном старте; тесты.
+Зависит от: T001.
+
+## [ ] T003 — Complete session API
+
+`POST /api/v1/work-sessions/{id}/complete`.
+AC: duration считается на сервере; result_note опционален; completion_status;
+обновление Task.completed_at; тесты.
+Зависит от: T002.
+
+## [ ] T004 — Manual session API
+
+Ручная сессия (duration + optional result_note).
+AC: валидация duration > 0; tracking_method = MANUAL; тесты.
+Зависит от: T003.
+
+## [ ] T005 — Skip reason API
+
+Skip reason по spec §4.13 (enum) для task/habit.
+AC: enum в БД/API; skip фиксируется без наказания (product-rules); тесты.
+Зависит от: G003.
+
+## [ ] HB001 — Habit entity
+
+`V7__create_habits.sql` по spec §4.6 (frequency_type/config, normal/minimum target).
+AC: entity/repository; тесты.
+Зависит от: G002.
+
+## [ ] HB002 — Habit entry API
+
+`V8__create_habit_entries.sql` по spec §4.7.
+AC: upsert по (habit_id, local_date) в таймзоне пользователя; статусы;
+minimum/normal различаются; тесты на дневные границы.
+Зависит от: HB001.
+
+## [ ] SCH001 — Schedule windows
+
+`V9__create_schedule_windows.sql` по spec §4.8 (day_of_week, start/end,
+window_type, priority) + CRUD `/api/v1/schedule`.
+AC: тесты CRUD; валидация пересечений по возможности.
+Зависит от: A005.
+
+### Открытые вопросы к владельцу продукта
+
+- парольная политика (минимальная длина и т.п.);
+- TTL access/refresh токенов;
+- нужна ли email-верификация (в MVP не описана);
+- правило «одна активная сессия» — подтвердить.
+
+---
+
+# Phase 4 — Momentum
+
+## [ ] M000 — Create `docs/analytics/momentum-spec.md`
+
+Цель: зафиксировать формулу до кода (spec §37). **Требует решения владельца.**
+
+Документ обязан определить: inputs, weights, normalization, caps,
+minimum-day rules, recovery contribution, rolling trends, versioning,
+examples, edge cases.
+
+AC:
+
+- [ ] документ создан и утверждён пользователем
+- [ ] веса соответствуют spec §5.2 (Work 0..50, Goal 0..25, Consistency 0..15,
+      Recovery 0..10)
+- [ ] описаны примеры и edge cases (нет данных, отпуск, болезнь)
+
+Зависит от: Phase 1–3 (данные, на которых считается метрика).
+
+## [ ] M001 — Momentum calculator
+
+AC: реализация строго по `momentum-spec.md`; веса — в конфигурации backend;
+unit-тесты на примеры из документа.
+Зависит от: M000.
+
+## [ ] M002 — Daily snapshot
+
+`momentum_snapshots` (spec §4.12) + `momentum_algorithm_version` +
+фоновый расчёт (Spring scheduling) + тесты.
+Зависит от: M001.
+
+## [ ] M003 — Trend calculations
+
+7/14/30-day rolling average (spec §5.3).
+AC: unit-тесты, включая «один плохой день не создаёт проблему».
+Зависит от: M002.
+
+## [ ] M004 — Streak calculation
+
+Streak отдельно от Momentum (spec §5.4); переходы streak.
+AC: тесты переходов (пропуск, восстановление).
+Зависит от: M002.
+
+## [ ] M005 — Contribution heatmap data
+
+API для heatmap по spec §12; метрика (Momentum или work effort) явно подписана.
+Зависит от: M002.
+
+## [ ] D001 — `GET /dashboard/today`
+
+Сегодняшний план, Momentum, capacity-заготовка (spec §13.4).
+AC: DTO, ownership, тесты.
+Зависит от: T003, M003, SCH001.
+
+## [ ] D002 — `GET /progress/momentum`
+
+Текущий Momentum + trend.
+Зависит от: M003.
+
+## [ ] D003 — `GET /progress/history`
+
+История для Progress/History экранов (spec §11).
+Зависит от: M005.
+
+---
+
+# Phase 5 — Dashboard UI
+
+## [ ] UI001 — Design tokens
+
+Цвета, типографика, spacing, radius, elevation (spec §14).
+Зависит от: P005.
+
+## [ ] UI002 — Typography + primitives
+
+Базовые компоненты: Button, Input, Card, states (spec §14).
+Зависит от: UI001.
+
+## [ ] UI003 — Navigation shell
+
+4–5 табов, тема, states.
+Зависит от: UI001.
+
+## [ ] UI004 — Today screen
+
+Иерархия по spec §13.4: Momentum → Today → Capacity → Start session.
+Зависит от: D001, UI002, UI003.
+
+## [ ] UI005 — Momentum component
+
+Отображение Momentum + trend + streak раздельно (ADR-003).
+Зависит от: D002, UI002.
+
+## [ ] UI006 — Progress screen
+
+Heatmap + cumulative effort + goal progress (spec §13.5).
+Зависит от: D003, UI002.
+
+## [ ] UI007 — Analytics screen
+
+Best days/hours, sleep ↔ productivity, skip reasons (spec §13.6).
+Зависит от: Phase 6 API.
+
+## [ ] UI008 — Goals screen
+
+Иерархия Goal → Area → Task (spec §13.7).
+Зависит от: G004, G005, UI002.
+
+## [ ] UI009 — History
+
+Список сессий/результатов.
+Зависит от: T003, UI002.
+
+## [ ] UI010 — Loading / error / empty states
+
+Единые состояния для всех экранов (spec §36).
+Зависит от: UI004–UI009.
+
+---
+
+# Phase 6 — Analytics
+
+## [ ] AN001 — Weekly aggregation
+
+## [ ] AN002 — Best-day calculation
+
+## [ ] AN003 — Best-time calculation
+
+## [ ] AN004 — Time allocation by area
+
+## [ ] AN005 — Baseline calculation
+
+## [ ] AN006 — X→Y pattern engine (со suppression выборок >= 10, strong >= 20)
+
+## [ ] AN007 — `GET /analytics/weekly`
+
+## [ ] AN008 — `GET /analytics/patterns`
+
+AC для AN001–AN008: source data, calculation, sample size, period, baseline в
+ответе; тесты на подавление малых выборок; формулировки «наблюдается связь».
+Зависит от: Phase 4, Phase 1–3. Детализируется перед началом фазы.
+
+---
+
+# Phase 7 — Recovery
+
+## [ ] R001 — Recovery activation (пороги конфигурируемые)
+
+## [ ] R002 — Recovery plan (minimum-day, 1–3 маленьких шага)
+
+## [ ] R003 — Recovery completion + возврат к normal
+
+Зависит от: M003, AN005. Детализируется перед началом фазы.
+
+---
+
+# Phase 8 — UI polish
+
+Figma design system, Figma MCP, извлечение компонентов, Expo MCP визуальная
+проверка, accessibility. Зависит от: Phase 5. Детализируется перед фазой.
+
+---
+
+# Phase 9 — Production
+
+## [ ] PROD001 — Dockerfile backend
+
+## [ ] PROD002 — CI: docker build
+
+## [ ] PROD003 — Railway: backend + PostgreSQL + Redis
+
+## [ ] PROD004 — Observability: structured logs, request IDs, health
+
+Зависит от: Phase 0–7.
+
+---
+
+# Phase 10 — Huawei
+
+H001–H005 по spec §22.4: abstraction → native module skeleton → permissions →
+sleep sync → workout sync. **Не блокирует MVP.** Детализируется перед фазой.
+
+---
+
+# Phase 11 — Kafka
+
+K001–K004 по spec §35. **Только при явно обоснованной event-driven задаче**
+(spec §1.10, ADR-004). По умолчанию не начинать.
+
+---
+
+# Журнал решений
+
+Здесь фиксируются ответы владельца продукта на открытые вопросы и отклонения
+от плана.
+
+| Дата       | Решение | Контекст |
+| ---------- | ------- | -------- |
+| 2026-09-17 | —       | —        |
