@@ -217,7 +217,7 @@ AC:
 
 Зависит от: P007.
 
-## [ ] P009 — Configure CI
+## [~] P009 — Configure CI
 
 Цель: GitHub Actions собирает и тестирует оба приложения (spec §24.3).
 
@@ -225,13 +225,14 @@ AC:
 
 - `.github/workflows/ci.yml`: jobs `backend` (Java 25, cache Maven,
   `./mvnw verify`) и `mobile` (Node 22, `npm ci`, lint, typecheck, test).
-- Триггеры: push и PR в `main`.
+- Триггеры: push и PR в `main`; concurrency-группа с отменой устаревших run.
 
 AC:
 
-- [ ] workflow валиден и запускается на push
-- [ ] оба job зелёные
-- [ ] кэш зависимостей настроен
+- [x] workflow валиден (YAML проверен)
+- [x] локально команды job'ов зелёные (`./mvnw verify`, lint + typecheck + test)
+- [ ] оба job зелёные в GitHub Actions — требуется проверка после push
+- [x] кэш зависимостей настроен (maven / npm)
 
 Зависит от: P004, P005, наличие remote.
 
