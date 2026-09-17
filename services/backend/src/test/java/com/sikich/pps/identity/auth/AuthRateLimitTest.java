@@ -13,6 +13,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sikich.pps.support.AbstractIntegrationTest;
@@ -38,7 +39,7 @@ class AuthRateLimitTest extends AbstractIntegrationTest {
 				.andExpect(jsonPath("$.code").value("rate_limited"));
 	}
 
-	private org.springframework.test.web.servlet.RequestBuilder register(String email) {
+	private RequestBuilder register(String email) {
 		String payload = """
 				{"email":"%s","password":"password123","timezone":"Europe/Prague","locale":"ru"}
 				""".formatted(email);

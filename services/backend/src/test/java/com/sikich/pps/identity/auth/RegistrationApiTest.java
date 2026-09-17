@@ -15,6 +15,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sikich.pps.identity.user.User;
@@ -103,7 +104,7 @@ class RegistrationApiTest extends AbstractIntegrationTest {
 				.andExpect(jsonPath("$.code").value("email_already_used"));
 	}
 
-	private org.springframework.test.web.servlet.RequestBuilder register(String email, String password) {
+	private RequestBuilder register(String email, String password) {
 		String payload = """
 				{"email":"%s","password":"%s","timezone":"Europe/Prague","locale":"ru"}
 				""".formatted(email, password);

@@ -32,3 +32,8 @@ app:
   auth:
     rate-limit:
       requests-per-minute: 10
+  security:
+    jwt:
+      secret: ${JWT_SECRET:}
+      access-token-ttl: 15m
+      refresh-token-ttl: 30d

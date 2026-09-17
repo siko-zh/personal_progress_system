@@ -36,6 +36,12 @@ public class GlobalExceptionHandler {
 		return ApiError.of("conflict", "Request conflicts with existing data");
 	}
 
+	@ExceptionHandler(InvalidCredentialsException.class)
+	@ResponseStatus(HttpStatus.UNAUTHORIZED)
+	public ApiError handleInvalidCredentials(InvalidCredentialsException exception) {
+		return ApiError.of("invalid_credentials", exception.getMessage());
+	}
+
 	@ExceptionHandler(InvalidTimezoneException.class)
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	public ApiError handleInvalidTimezone(InvalidTimezoneException exception) {

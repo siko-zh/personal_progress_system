@@ -292,15 +292,28 @@ AC:
 
 Зависит от: A002.
 
-## [ ] A004 — Login API
+## [x] A004 — Login API
 
 `POST /api/v1/auth/login`.
 
 AC:
 
-- [ ] 200 + access/refresh токены; 401 при неверных данных
-- [ ] одинаковый ответ для «нет пользователя» и «неверный пароль»
-- [ ] тесты
+- [x] 200 + access JWT (15 мин) и opaque refresh token (30 дней);
+      401 при неверных данных
+- [x] одинаковый ответ `invalid_credentials` для «нет пользователя» и
+      «неверный пароль»
+- [x] refresh token хранится как SHA-256 хэш (`V2__create_refresh_tokens.sql`)
+- [x] вход по email регистронезависим
+- [x] `./mvnw test` — 20/20 зелёные; live smoke: 200/401, хэш в БД
+
+Примечания:
+
+- access JWT: HS256, issuer `pps-backend`, `sub` = user id; секрет — `JWT_SECRET`
+  (base64, минимум 32 байта, fail-fast при неверном);
+- `V2__create_refresh_tokens.sql` создана здесь (нужна для выдачи refresh);
+  ротация/reuse detection — в A006;
+- в тестовом профиле rate limit поднят до 1000, чтобы кэшированный контекст
+  не упирался в лимит; `AuthRateLimitTest` переопределяет на 3.
 
 Зависит от: A003.
 
@@ -317,7 +330,7 @@ AC:
 
 ## [ ] A006 — Refresh token flow
 
-`V2__create_refresh_tokens.sql` (хранится хэш, rotation, revoked_at).
+Таблица `refresh_tokens` создана в A004; здесь — ротация, reuse detection, logout.
 
 AC:
 
