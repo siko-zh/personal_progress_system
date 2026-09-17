@@ -1,11 +1,14 @@
 package com.sikich.pps.shared.security;
 
 import java.time.Duration;
+import java.util.Base64;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "app.security.jwt")
 public class JwtProperties {
+
+	private static final int MIN_SECRET_BYTES = 32;
 
 	private String secret = "";
 
@@ -35,5 +38,19 @@ public class JwtProperties {
 
 	public void setRefreshTokenTtl(Duration refreshTokenTtl) {
 		this.refreshTokenTtl = refreshTokenTtl;
+	}
+
+	public byte[] decodedSecret() {
+		byte[] keyBytes;
+		try {
+			keyBytes = Base64.getDecoder().decode(secret);
+		}
+		catch (IllegalArgumentException exception) {
+			throw new IllegalStateException("app.security.jwt.secret must be base64 encoded", exception);
+		}
+		if (keyBytes.length < MIN_SECRET_BYTES) {
+			throw new IllegalStateException("app.security.jwt.secret must be at least 32 bytes (base64)");
+		}
+		return keyBytes;
 	}
 }

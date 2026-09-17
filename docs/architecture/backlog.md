@@ -317,14 +317,20 @@ AC:
 
 Зависит от: A003.
 
-## [ ] A005 — JWT filter
+## [x] A005 — JWT filter
 
 AC:
 
-- [ ] stateless Security config, публичные только `/auth/*` и health
-- [ ] без токена защищённые endpoint'ы → 401
-- [ ] principal — user id; ownership-инфраструктура в `shared`
-- [ ] тесты безопасности
+- [x] stateless Security config: CSRF/basic/form-login отключены,
+      `SessionCreationPolicy.STATELESS`
+- [x] публичные: `/api/v1/auth/**`, `/actuator/health`, `/v3/api-docs/**`,
+      `/swagger-ui/**`; остальное — только с токеном
+- [x] без/с невалидным токеном защищённые endpoint'ы → 401
+- [x] principal — user id: `CurrentUser.id()` в `shared/security`
+- [x] `UserDetailsServiceAutoConfiguration` исключён (нет generated password в логах)
+- [x] тесты: `SecurityTest` (401 без токена, 401 с мусорным токеном, 200 +
+      principal с валидным); `./mvnw test` — 23/23
+- [x] live smoke: health 200, info 401, login 401 (публичный), swagger 200
 
 Зависит от: A004.
 

@@ -2,7 +2,6 @@ package com.sikich.pps.shared.security;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
 
 import javax.crypto.spec.SecretKeySpec;
 
@@ -23,14 +22,12 @@ import org.springframework.stereotype.Service;
 public class JwtTokenService {
 
 	private static final String ISSUER = "pps-backend";
-	private static final int MIN_SECRET_BYTES = 32;
 
 	private final NimbusJwtEncoder encoder;
 	private final JwtProperties properties;
 
 	public JwtTokenService(JwtProperties properties) {
-		byte[] keyBytes = decodeSecret(properties.getSecret());
-		SecretKeySpec key = new SecretKeySpec(keyBytes, "HmacSHA256");
+		SecretKeySpec key = new SecretKeySpec(properties.decodedSecret(), "HmacSHA256");
 		JWKSource<SecurityContext> jwkSource = new ImmutableSecret<>(key);
 		this.encoder = new NimbusJwtEncoder(jwkSource);
 		this.properties = properties;
@@ -51,19 +48,5 @@ public class JwtTokenService {
 
 	public Duration accessTokenTtl() {
 		return properties.getAccessTokenTtl();
-	}
-
-	private static byte[] decodeSecret(String secret) {
-		byte[] keyBytes;
-		try {
-			keyBytes = Base64.getDecoder().decode(secret);
-		}
-		catch (IllegalArgumentException exception) {
-			throw new IllegalStateException("app.security.jwt.secret must be base64 encoded", exception);
-		}
-		if (keyBytes.length < MIN_SECRET_BYTES) {
-			throw new IllegalStateException("app.security.jwt.secret must be at least 32 bytes (base64)");
-		}
-		return keyBytes;
 	}
 }
