@@ -256,10 +256,16 @@ AC:
 
 Зависит от: P008.
 
-## [ ] A002 — User repository
+## [x] A002 — User repository
 
 Цель: методы доступа: `findByEmail`, `existsByEmail`.
-AC: тесты на уникальность email, регистронезависимый поиск.
+AC:
+
+- [x] `findByEmailIgnoreCase`, `existsByEmailIgnoreCase`
+- [x] тесты: save/find, регистронезависимый поиск, дубликат email
+      (`DataIntegrityViolationException` по `ux_users_email_lower`)
+- [x] `./mvnw test` — 9/9 зелёные
+
 Зависит от: A001.
 
 ## [ ] A003 — Registration API
