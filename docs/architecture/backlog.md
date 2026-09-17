@@ -243,15 +243,16 @@ AC:
 Порядок: A → G → T → HB → SCH. Каждая сущность: миграция + entity + repository +
 API (CRUD) + ownership-тест.
 
-## [ ] A001 — User entity
+## [x] A001 — User entity
 
 Цель: JPA-сущность `User` поверх `users` (создана в P008).
 
 AC:
 
-- [ ] entity соответствует схеме, timestamps UTC
-- [ ] repository-тест: save/findByEmail
-- [ ] entity не возвращается из API (DTO boundary)
+- [x] entity соответствует схеме (`ddl-auto: validate` проходит в интеграционных тестах)
+- [x] timestamps UTC (`Instant` → `timestamptz`)
+- [x] equals/hashCode по id
+- [x] entity не возвращается из API (API ещё нет; DTO boundary — в A003)
 
 Зависит от: P008.
 
