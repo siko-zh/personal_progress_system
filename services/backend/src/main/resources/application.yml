@@ -27,3 +27,8 @@ springdoc:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
+
+app:
+  auth:
+    rate-limit:
+      requests-per-minute: 10

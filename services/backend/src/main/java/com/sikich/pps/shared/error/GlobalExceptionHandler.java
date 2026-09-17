@@ -1,0 +1,44 @@
+package com.sikich.pps.shared.error;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+	@ExceptionHandler(MethodArgumentNotValidException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public ApiError handleValidation(MethodArgumentNotValidException exception) {
+		Map<String, String> fieldErrors = new LinkedHashMap<>();
+		for (FieldError error : exception.getBindingResult().getFieldErrors()) {
+			fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage());
+		}
+		return new ApiError("validation_failed", "Request validation failed", fieldErrors);
+	}
+
+	@ExceptionHandler(EmailAlreadyUsedException.class)
+	@ResponseStatus(HttpStatus.CONFLICT)
+	public ApiError handleEmailAlreadyUsed(EmailAlreadyUsedException exception) {
+		return ApiError.of("email_already_used", exception.getMessage());
+	}
+
+	@ExceptionHandler(DataIntegrityViolationException.class)
+	@ResponseStatus(HttpStatus.CONFLICT)
+	public ApiError handleDataIntegrityViolation(DataIntegrityViolationException exception) {
+		return ApiError.of("conflict", "Request conflicts with existing data");
+	}
+
+	@ExceptionHandler(InvalidTimezoneException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public ApiError handleInvalidTimezone(InvalidTimezoneException exception) {
+		return ApiError.of("invalid_timezone", exception.getMessage());
+	}
+}

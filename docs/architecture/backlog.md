@@ -268,17 +268,27 @@ AC:
 
 Зависит от: A001.
 
-## [ ] A003 — Registration API
+## [x] A003 — Registration API
 
 `POST /api/v1/auth/register`.
 
 AC:
 
-- [ ] Bean Validation: email, password policy
-- [ ] пароль хэшируется (BCrypt/Argon2), никогда не логируется
-- [ ] 201 + DTO; 409 при дубликате email
-- [ ] rate limiting на endpoint
-- [ ] интеграционные тесты: успех, валидация, дубликат
+- [x] Bean Validation: email, password (min 8), timezone, locale (default `en`)
+- [x] пароль хэшируется BCrypt, не логируется и не возвращается в ответе
+- [x] 201 + `UserResponse` (DTO, не entity); 409 при дубликате email
+- [x] timezone валидируется через `ZoneId`
+- [x] rate limiting: in-memory 10 req/min на `/api/v1/auth/*`, 429 + `Retry-After`
+- [x] централизованные ошибки: `GlobalExceptionHandler`, формат `ApiError`
+- [x] тесты: 201 / 400 / 409 / 429, хэширование, отсутствие `passwordHash`
+- [x] `./mvnw test` — 16/16 зелёные
+- [x] live smoke: 201/409/400, BCrypt `$2a$10$` в БД
+
+Примечания:
+
+- Boot 4 использует Jackson 3 (`tools.jackson.databind.ObjectMapper`) —
+  старый `com.fasterxml` bean не создаётся;
+- rate limiter — `AuthRateLimitFilter`, порог в `app.auth.rate-limit.requests-per-minute`.
 
 Зависит от: A002.
 
@@ -402,10 +412,14 @@ AC: тесты CRUD; валидация пересечений по возмож
 
 ### Открытые вопросы к владельцу продукта
 
-- парольная политика (минимальная длина и т.п.);
-- TTL access/refresh токенов;
-- нужна ли email-верификация (в MVP не описана);
-- правило «одна активная сессия» — подтвердить.
+- правило «одна активная сессия» — подтвердить (нужно для T002).
+
+Решено 2026-09-17:
+
+- парольная политика: минимум 8 символов, без требований к составу;
+- TTL: access 15 минут, refresh 30 дней;
+- email-верификация: не нужна в MVP;
+- rate limiting: in-memory на MVP, Redis-backed — в Phase 9.
 
 ---
 
@@ -607,4 +621,7 @@ K001–K004 по spec §35. **Только при явно обоснованн�
 
 | Дата       | Решение | Контекст |
 | ---------- | ------- | -------- |
-| 2026-09-17 | —       | —        |
+| 2026-09-17 | Пароль: минимум 8 символов без требований к составу | A003 |
+| 2026-09-17 | Access 15 мин / refresh 30 дней | A004–A006 |
+| 2026-09-17 | Email-верификация не нужна в MVP (личное приложение) | A003 |
+| 2026-09-17 | Rate limiting: in-memory на MVP, Redis-backed в Phase 9 | A003 |
