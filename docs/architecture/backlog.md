@@ -217,7 +217,7 @@ AC:
 
 Зависит от: P007.
 
-## [~] P009 — Configure CI
+## [x] P009 — Configure CI
 
 Цель: GitHub Actions собирает и тестирует оба приложения (spec §24.3).
 
@@ -231,7 +231,7 @@ AC:
 
 - [x] workflow валиден (YAML проверен)
 - [x] локально команды job'ов зелёные (`./mvnw verify`, lint + typecheck + test)
-- [ ] оба job зелёные в GitHub Actions — требуется проверка после push
+- [x] оба job зелёные в GitHub Actions (run 35208930697: backend 1m2s, mobile 51s)
 - [x] кэш зависимостей настроен (maven / npm)
 
 Зависит от: P004, P005, наличие remote.

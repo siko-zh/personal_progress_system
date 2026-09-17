@@ -109,6 +109,7 @@ force push
 Backend:  services/backend, ./mvnw test / ./mvnw verify
 Mobile:   apps/mobile, npm run lint / npx tsc --noEmit / npm test
 Docker:   docker compose up -d postgres redis
+CI:       gh run list / gh run watch (gh авторизован)
 ```
 
 Локальный запуск backend с БД (переменные из корневого `.env`):
