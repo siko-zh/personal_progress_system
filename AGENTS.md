@@ -55,6 +55,10 @@ READ → PLAN → IMPLEMENT → TEST → REVIEW → COMMIT
   явные lint/static errors или не выполнены acceptance criteria.
 - Формат коммитов: `feat(scope): …`, `fix(scope): …`, `chore(scope): …`.
   Scope соответствует модулю (`auth`, `tracking`, `progress`, `analytics`, …).
+- Один коммит на завершённую задачу из `docs/architecture/backlog.md`; статус
+  задачи и её acceptance criteria обновляются в том же коммите.
+- Push после каждого коммита. Крупная задача дробится на промежуточные
+  логические коммиты, каждый — рабочее состояние (build/tests зелёные).
 
 ## 4. Разрешения агента (spec §28)
 
