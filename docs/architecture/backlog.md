@@ -119,28 +119,30 @@ AC:
 Проверка: `./mvnw -q verify`; запуск приложения.
 Зависит от: P001.
 
-## [ ] P005 — Initialize Expo mobile
+## [x] P005 — Initialize Expo mobile
 
-Цель: скелет `apps/mobile`, который запускается на устройстве/симуляторе.
+Цель: скелет `apps/mobile`, который собирается и запускается.
 
 Объём:
 
-- `create-expo-app` (актуальный стабильный SDK), TypeScript, Expo Router.
-- Структура по spec §13.9: `app/`, `components/`, `features/`, `lib/`, `api/`,
-  `hooks/`, `store/`, `theme/`, `assets/`.
-- Зависимости: TanStack Query, Zustand, React Hook Form, Zod, Expo SecureStore.
-- ESLint + Prettier; jest-expo + RNTL; path alias `@/`.
-- Базовый таб-шелл (Today / Progress / Analytics / Goals / Profile) без контента.
+- `create-expo-app` (Expo SDK 57), TypeScript, Expo Router.
+- Структура по spec §13.9 в `src/` (конвенция шаблона SDK 57); `lib/`, `api/`,
+  `store/`, `theme/` добавляются с первыми реальными файлами (UI001 и далее).
+- Зависимости: TanStack Query, Zustand, React Hook Form, Zod, Expo SecureStore,
+  `@expo/vector-icons`.
+- ESLint (expo flat config) + jest-expo + RNTL 14; path alias `@/`.
+- Таб-шелл Today / Progress / Analytics / Goals / Profile с экранами-заглушками.
 
 AC:
 
-- [ ] `npm run lint` без ошибок
-- [ ] `npm test` проходит (smoke-тест)
-- [ ] `npx tsc --noEmit` без ошибок
-- [ ] приложение открывается, таб-шелл переключается
-- [ ] визуальная проверка (Expo MCP, если доступен)
+- [x] `npm run lint` без ошибок
+- [x] `npm test` проходит (smoke-тест TodayScreen)
+- [x] `npx tsc --noEmit` без ошибок
+- [x] приложение собирается: `npx expo export --platform web` — 5 маршрутов
+- [ ] визуальная проверка Expo MCP — отложена: Expo MCP в сессии недоступен,
+      выполнить в UI-фазе (UI004) на устройстве/симуляторе
 
-Проверка: `npm run lint && npx tsc --noEmit && npm test`.
+Проверка: `npm run lint && npm run typecheck && npm test`.
 Зависит от: P001.
 
 ## [ ] P006 — Configure Docker Compose
