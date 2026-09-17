@@ -36,6 +36,12 @@ public class GlobalExceptionHandler {
 		return ApiError.of("conflict", "Request conflicts with existing data");
 	}
 
+	@ExceptionHandler(InvalidRefreshTokenException.class)
+	@ResponseStatus(HttpStatus.UNAUTHORIZED)
+	public ApiError handleInvalidRefreshToken(InvalidRefreshTokenException exception) {
+		return ApiError.of("invalid_refresh_token", exception.getMessage());
+	}
+
 	@ExceptionHandler(InvalidCredentialsException.class)
 	@ResponseStatus(HttpStatus.UNAUTHORIZED)
 	public ApiError handleInvalidCredentials(InvalidCredentialsException exception) {

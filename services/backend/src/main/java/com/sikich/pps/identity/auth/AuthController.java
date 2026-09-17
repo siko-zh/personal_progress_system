@@ -15,10 +15,13 @@ public class AuthController {
 
 	private final RegistrationService registrationService;
 	private final LoginService loginService;
+	private final RefreshService refreshService;
 
-	public AuthController(RegistrationService registrationService, LoginService loginService) {
+	public AuthController(RegistrationService registrationService, LoginService loginService,
+			RefreshService refreshService) {
 		this.registrationService = registrationService;
 		this.loginService = loginService;
+		this.refreshService = refreshService;
 	}
 
 	@PostMapping("/register")
@@ -30,5 +33,16 @@ public class AuthController {
 	@PostMapping("/login")
 	public TokenResponse login(@Valid @RequestBody LoginRequest request) {
 		return loginService.login(request);
+	}
+
+	@PostMapping("/refresh")
+	public TokenResponse refresh(@Valid @RequestBody RefreshRequest request) {
+		return refreshService.refresh(request);
+	}
+
+	@PostMapping("/logout")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void logout(@Valid @RequestBody LogoutRequest request) {
+		refreshService.logout(request);
 	}
 }

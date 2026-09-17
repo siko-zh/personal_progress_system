@@ -64,4 +64,10 @@ public class RefreshToken {
 	public Instant getCreatedAt() {
 		return createdAt;
 	}
+
+	public void revoke() {
+		if (revokedAt == null) {
+			this.revokedAt = Instant.now();
+		}
+	}
 }

@@ -334,15 +334,28 @@ AC:
 
 Зависит от: A004.
 
-## [ ] A006 — Refresh token flow
+## [x] A006 — Refresh token flow
 
 Таблица `refresh_tokens` создана в A004; здесь — ротация, reuse detection, logout.
 
 AC:
 
-- [ ] `POST /auth/refresh` с ротацией; `POST /auth/logout` отзывает токен
-- [ ] повторное использование старого refresh → отказ + отзыв цепочки
-- [ ] тесты: refresh, rotation, reuse, logout
+- [x] `POST /auth/refresh` с ротацией: старый токен отзывается, выдаются новые
+      access + refresh
+- [x] повторное использование отозванного токена → 401 `invalid_refresh_token`
+      + отзыв всех активных токенов пользователя (`REQUIRES_NEW`, чтобы отзыв
+      не откатился вместе с ошибкой)
+- [x] `POST /auth/logout` отзывает refresh (204)
+- [x] просроченный/неизвестный токен → 401
+- [x] `./mvnw test` — 28/28 зелёные
+- [x] live smoke: refresh 200 с ротацией, reuse 401, logout 204, после logout 401
+
+Примечания:
+
+- access-токен stateless: после logout живёт до истечения (≤15 мин) — осознанный
+  trade-off, полноценный blacklist при необходимости — в Phase 9;
+- reuse detection отзывает все активные refresh-токены пользователя (для одного
+  пользователя это и есть «цепочка»).
 
 Зависит от: A005.
 

@@ -13,6 +13,7 @@ import com.sikich.pps.identity.user.User;
 import com.sikich.pps.shared.security.JwtProperties;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -41,6 +42,18 @@ public class RefreshTokenService {
 		refreshTokenRepository.save(token);
 
 		return rawToken;
+	}
+
+	@Transactional
+	public void revoke(String rawToken) {
+		refreshTokenRepository.findByTokenHash(sha256Hex(rawToken))
+				.filter(token -> token.getRevokedAt() == null)
+				.ifPresent(RefreshToken::revoke);
+	}
+
+	@Transactional(propagation = Propagation.REQUIRES_NEW)
+	public int revokeAllActiveForUser(UUID userId) {
+		return refreshTokenRepository.revokeAllActiveByUserId(userId, Instant.now());
 	}
 
 	static String sha256Hex(String value) {
