@@ -71,6 +71,21 @@ patterns (только качественные), recommendation (максиму
 }
 ```
 
+## Персонализация (spec v3.0 §47)
+
+```text
+Stage A — User declared     → используется как есть (высшая уверенность)
+Stage B — Behavioral evidence → описательная статистика, не психология
+Stage C — Confirmed preference → персистится только после подтверждения
+```
+
+Правила:
+
+- поведенческие выводы не становятся persistent preference автоматически;
+- `DERIVED_FROM_BEHAVIOR` — advisory-only;
+- target никогда не понижается молча — только предложение с выбором;
+- habit-specific patterns важнее единого глобального «лучшего времени» (§47.3).
+
 ## Recovery (spec §7)
 
 Активация rule-based, пороги конфигурируемые. Recovery не компенсирует всю

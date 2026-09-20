@@ -54,6 +54,7 @@ Mobile tests  — jest-expo + @testing-library/react-native
 ```text
 Phase 0 (P0xx)  Foundation — обязательно до всего
 Phase 1–3       Data model → Auth → Tracking        (A → G → T → HB → SCH)
+Version 3.0     AI-personalization                  (PR → AV → HB003 → AI)
 Phase 4         Momentum                            (M000 обязателен до M001)
 Phase 5         Dashboard API + UI-каркас           (D → UI003–UI005)
 Phase 6         Analytics                           (AN)
@@ -424,8 +425,11 @@ AC: enum в БД/API; skip фиксируется без наказания (pro
 
 ## [ ] HB001 — Habit entity
 
-`V7__create_habits.sql` по spec §4.6 (frequency_type/config, normal/minimum target).
-AC: entity/repository; тесты.
+`V7__create_habits.sql` по spec v3.0 §4.6: `measurement_type`
+(TIME/COUNT/BOOLEAN/OPTIONAL_RESULT), `frequency_type/config`,
+`normal_target`, `minimum_target`, `target_unit`, `preferred_time_windows`,
+`avoid_time_windows`, `priority`, `description`, `active`.
+AC: entity/repository; тесты; правка привычки не переписывает историю (HB003).
 Зависит от: G002.
 
 ## [ ] HB002 — Habit entry API
@@ -439,12 +443,16 @@ minimum/normal различаются; тесты на дневные грани
 
 `V9__create_schedule_windows.sql` по spec §4.8 (day_of_week, start/end,
 window_type, priority) + CRUD `/api/v1/schedule`.
-AC: тесты CRUD; валидация пересечений по возможности.
+AC: тесты CRUD; валидация пересечений; Schedule Window остаётся persisted
+представлением доступности, расширенная семантика — в AV001 (v3.0).
 Зависит от: A005.
 
 ### Открытые вопросы к владельцу продукта
 
-- правило «одна активная сессия» — подтвердить (нужно для T002).
+- правило «одна активная сессия» — подтвердить (нужно для T002);
+- AI-провайдер для v3.0: DeepSeek API? ключ и лимиты (бюджет);
+- использование health-данных в AI-промптах — только с отдельным согласием
+  (spec §50.5).
 
 Решено 2026-09-17:
 
@@ -452,6 +460,104 @@ AC: тесты CRUD; валидация пересечений по возмож
 - TTL: access 15 минут, refresh 30 дней;
 - email-верификация: не нужна в MVP;
 - rate limiting: in-memory на MVP, Redis-backed — в Phase 9.
+
+---
+
+# Version 3.0 — AI-assisted personalization (spec v3.0 §0.4, §46–§57)
+
+Главный инвариант (spec §55.1):
+
+```text
+AI ПРЕДЛАГАЕТ → BACKEND ДЕТЕРМИНИРОВАННО ВАЛИДИРУЕТ → ПОЛЬЗОВАТЕЛЬ
+ПОДТВЕРЖДАЕТ → ТОЛЬКО ЗАТЕМ МУТАЦИЯ ПЕРСИСТЕНТНЫХ ДАННЫХ
+```
+
+MVP scope — spec §53.1 (NL-создание привычек и доступности, structured
+proposals, детерминированная валидация, подтверждение, NL-правки).
+Отложено — spec §53.2. Провайдер AI скрыт за портом (§55); календарная
+арифметика, recurrence и конфликты — только детерминированный код (§50.1).
+
+## [ ] PR001 — User profile & planning preferences
+
+Поля §4.1A (`profile_display_name`, `planning_mode`,
+`preferred_feedback_style`, `default_session_lengths`, `default_minimum_effort`,
+preferred/avoid периоды). Миграция + API профиля.
+AC: поля опциональны, не требуются при онбординге; PATCH-обновление;
+ownership; тесты.
+Зависит от: A006.
+
+## [ ] AV001 — Availability model
+
+`AvailabilityProfile`, `AvailabilityRule`, `FixedCommitment` (§46.4, §52);
+семантика AVAILABLE / PREFERRED / AVOID / FIXED (§46.5); источник
+(MANUAL / NATURAL_LANGUAGE / IMPORTED_CALENDAR / DERIVED_FROM_BEHAVIOR).
+CRUD `/api/v1/availability`. `DERIVED_FROM_BEHAVIOR` — только advisory,
+персистится лишь после подтверждения.
+Зависит от: SCH001.
+
+## [ ] HB003 — Habit revisions
+
+`HabitRevision` (§52): version, changed_fields, previous/new values, source
+(USER_UI / USER_NATURAL_LANGUAGE / AI_PROPOSAL_CONFIRMED / SYSTEM_MIGRATION).
+AC: правка привычки не мутирует исторические Habit Entries / Work Sessions /
+Momentum snapshots (spec §4.6, §54.4); тесты historical integrity.
+Зависит от: HB002.
+
+## [ ] AI001 — PlanningModelProvider port + adapter
+
+Порт `PlanningModelProvider` в application-слое, адаптер (DeepSeek) — в
+infrastructure (§55). Domain потребляет только валидированные структуры,
+не сырой текст. Ключ через env, без хардкода.
+AC: domain не зависит от провайдера; provider подменяется в тестах;
+интеграционный тест адаптера опционален (по ключу).
+
+## [ ] AI002 — NL habit proposal
+
+`POST /api/v1/ai/habit-proposals`: свободный текст → schema-validated JSON
+(§50.2) → валидация схемы → proposal (без мутации). Русский язык — first
+(§48.2, §54.6). При невалидном ответе модели — понятная ошибка, не мутация.
+Зависит от: AI001.
+
+## [ ] AI003 — NL availability parse
+
+`POST /api/v1/ai/availability-parse`: текст → available / preferred / avoid /
+fixed → детерминированная валидация → proposal (§46.3–46.6).
+AC: AI не создаёт окна, которых нет в структурном контексте (§54.5);
+тесты парсера на русских примерах (§54.1).
+Зависит от: AV001, AI001.
+
+## [ ] AI004 — Plan proposal
+
+Детерминированный генератор candidate slots + rule-based scoring
+(§46.8–46.10), `PlanProposal` + accept/reject (§51). AI объясняет
+предложение, но не считает календарь (§46.9).
+AC: конфликт со fixed commitment отклоняется детерминированно, даже если
+предложен AI (§54.2); accept требует явного подтверждения (§54.3).
+Зависит от: AI002, AI003.
+
+## [ ] AI005 — Change proposals (habit edits)
+
+`POST /api/v1/ai/change-proposals` + confirm/reject (§50.4, §51):
+NL-правка → diff → before/after snapshot → подтверждение → HabitRevision.
+AC: без подтверждения мутации нет; тесты confirm/reject/edit.
+Зависит от: HB003, AI001.
+
+## [ ] AI006 — Adaptive suggestions
+
+Stage B/C персонализации (§47): поведенческая статистика → подтверждаемая
+подсказка; preference персистится только после подтверждения; target никогда
+не понижается молча (§47.2); персональные подсказки — только при достаточной
+выборке (analytics thresholds).
+Зависит от: M-series, AN005.
+
+## Тесты v3.0 (spec §54)
+
+parser / conflict / confirmation (нет мутации до подтверждения) /
+historical integrity / hallucination (нет окон вне контекста) /
+localization (ru, timezone-семантика).
+
+Порядок выполнения: PR001 → AV001 → HB003 → AI001 → AI002/AI003 → AI004 →
+AI005 → (AI006 после аналитики).
 
 ---
 
@@ -657,3 +763,4 @@ K001–K004 по spec §35. **Только при явно обоснованн�
 | 2026-09-17 | Access 15 мин / refresh 30 дней | A004–A006 |
 | 2026-09-17 | Email-верификация не нужна в MVP (личное приложение) | A003 |
 | 2026-09-17 | Rate limiting: in-memory на MVP, Redis-backed в Phase 9 | A003 |
+| 2026-09-20 | Принята спецификация v3.0: AI-персонализация (NL-создание привычек и доступности, proposals, подтверждение). Инвариант: AI предлагает → backend валидирует → пользователь подтверждает | spec v3.0 §0.4, §55.1 |

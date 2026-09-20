@@ -5,7 +5,7 @@
 и помогает находить личные закономерности продуктивности.
 
 > **Source of truth:** [`docs/product/personal-progress-system-spec.md`](docs/product/personal-progress-system-spec.md)
-> Спецификация v2.0. Продуктовые инварианты, метрики и архитектурные принципы
+> Спецификация v3.0. Продуктовые инварианты, метрики и архитектурные принципы
 > не меняются без явной команды владельца продукта.
 
 ## Основная цепочка продукта
@@ -66,6 +66,7 @@ personal-progress-system/
 | 1    | Data model: User, Goal, Area, Task, WorkSession, …  | —      |
 | 2    | Auth: register, login, JWT, refresh, ownership       | —      |
 | 3    | Tracking: timer, manual sessions, result notes       | —      |
+| 3.5  | Version 3.0: AI-personalization (NL habits, availability, proposals) | — |
 | 4    | Momentum: формула, snapshots, trend, streak, heatmap | —      |
 | 5    | Dashboard: Today, Progress, History, Goals           | —      |
 | 6    | Analytics: weekly report, best day/hour, baseline    | —      |

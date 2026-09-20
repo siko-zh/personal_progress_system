@@ -38,6 +38,10 @@ PostgreSQL
    секреты (spec §24.5).
 10. **Momentum** не изобретать в коде: формула живёт в `docs/analytics/momentum-spec.md`,
     веса — в конфигурации backend, не в mobile.
+11. **AI (v3.0):** изменения планирования — только через proposals
+    (`PlanProposal` / `ChangeProposal`): AI предлагает, backend валидирует,
+    пользователь подтверждает. AI-адаптер — за портом `PlanningModelProvider`,
+    не в domain. Ключи провайдера — через env.
 
 ## API
 

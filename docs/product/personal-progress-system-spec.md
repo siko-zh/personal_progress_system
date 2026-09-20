@@ -1,12 +1,34 @@
 # Personal Progress System — Product, UX, Architecture & AI Coding Specification
 
-**Версия:** 2.0  
-**Дата:** 16 сентября 2026  
+**Версия:** 3.0  
+**Дата:** 20 сентября 2026  
 **Статус:** source of truth for AI-assisted development  
 **Owner:** Sikich  
 **Primary development workflow:** OpenCode + DeepSeek + project skills + selected MCP servers
 
 > Этот документ является главным источником требований для реализации приложения. AI-агент не должен самостоятельно менять продуктовую концепцию, ключевые метрики или архитектурные принципы без явной команды пользователя.
+
+## 0.4. Version 3.0 major product addition — AI-assisted personalization
+
+Version 3.0 adds a central interaction model:
+
+```text
+USER DESCRIBES INTENT + REAL-LIFE CONSTRAINTS
+                 ↓
+        AI UNDERSTANDS THE TEXT
+                 ↓
+   STRUCTURED HABIT / TASK PROPOSAL
+                 ↓
+       SCHEDULE PROPOSAL
+                 ↓
+       USER CONFIRMS / EDITS
+                 ↓
+        SAVED PERSONAL PLAN
+```
+
+The application should minimize configuration burden. The user should not be required to manually fill every field of a habit or schedule before using it.
+
+AI is an assistant for interpretation and planning, not an autonomous controller of the user's schedule. It must propose changes and wait for confirmation.
 
 ---
 
@@ -229,6 +251,46 @@ created_at
 updated_at
 ```
 
+## 4.1A. User Profile and Personal Preferences
+
+The product must have a real user account and profile. Profile data personalizes planning and UX but must remain editable by the user.
+
+```text
+User
+├── account identity
+├── goals
+├── habits
+├── availability profile
+├── planning preferences
+├── feedback preferences
+└── integrations
+```
+
+Recommended profile fields:
+
+```text
+profile_display_name
+locale
+timezone
+planning_mode
+preferred_feedback_style
+default_session_lengths
+default_minimum_effort
+created_at
+updated_at
+```
+
+Example planning preferences:
+
+```text
+preferred_work_period = AFTERNOON
+long_session_preference = 50-90m
+late_evening_avoid = true
+minimum_day_enabled = true
+```
+
+Do not require the user to fill these fields manually during onboarding. The application may infer optional preferences from behavior later and ask for confirmation before changing persistent preferences.
+
 ## 4.2. Goal
 
 Большая жизненная/карьерная цель.
@@ -327,23 +389,82 @@ IMPORTED
 
 ## 4.6. Habit
 
-Повторяющееся действие.
-
-Habit вторична по отношению к Task/Work Session.
+Habit is a repeatable behavior specification. The user should be able to create and edit it with either a minimal form or natural language.
 
 ```text
 id
 user_id
 area_id
 title
+description
+measurement_type
 frequency_type
 frequency_config
 normal_target
 minimum_target
+target_unit
+preferred_time_windows
+avoid_time_windows
+priority
 active
 created_at
 updated_at
 ```
+
+`measurement_type`:
+
+```text
+TIME
+COUNT
+BOOLEAN
+OPTIONAL_RESULT
+```
+
+Examples:
+
+```text
+Study Java
+measurement_type = TIME
+normal_target = 60
+minimum_target = 20
+target_unit = MINUTES
+```
+
+```text
+LeetCode
+measurement_type = COUNT
+normal_target = 2
+minimum_target = 1
+target_unit = TASKS
+```
+
+```text
+Take creatine
+measurement_type = BOOLEAN
+```
+
+### Habit editing requirements
+
+The user must be able to edit a habit at any time. Editing future behavior must not rewrite historical Habit Entries or Work Sessions. Historical records preserve the values that were true when the activity occurred.
+
+A habit can be edited through either:
+
+```text
+Quick edit UI
+OR
+Natural-language edit
+```
+
+Examples:
+
+```text
+"Make Java 90 minutes instead of 60."
+"Only schedule English on Monday, Wednesday and Friday."
+"I don't want reminders for this one."
+"Move my algorithms habit to daytime."
+```
+
+The system converts the request into a proposed change and shows it before saving.
 
 ## 4.7. Habit Entry
 
@@ -2614,7 +2735,7 @@ These URLs are references for the coding agent; always prefer the latest officia
 
 ---
 
-# 45. Final AI instruction
+# 46. AI-assisted habit creation and personalization\n\n## 46.1. Core UX principle\n\nCreating a habit must feel like describing an intention, not filling out a database form.\n\nThe default path is:\n\n```text\n+ Add\n   ↓\nUser writes what they want to do\n   ↓\nAI extracts intent, target, frequency and context\n   ↓\nAI proposes a habit\n   ↓\nAI proposes realistic schedule slots\n   ↓\nUser confirms or edits\n   ↓\nHabit + schedule are saved\n```\n\nManual advanced configuration remains available, but it is not the default.\n\n## 46.2. Natural-language creation\n\nExample input:\n\n```text\nХочу учить Spring Boot по часу 4 раза в неделю, лучше днем, потому что вечером часто тренируюсь.\n```\n\nExpected interpretation:\n\n```text\nTitle: Spring Boot study\nMeasurement: TIME\nNormal target: 60 min\nFrequency: 4 / week\nPreference: daytime\nConstraint: avoid evening workout period\nArea: Spring Boot (if an existing matching area is available)\n```\n\nThe AI must not silently create or modify the record. It produces a structured proposal.\n\n## 46.3. Natural-language availability input\n\nThe user can describe free time in ordinary text, including irregular schedules, constraints, preferences and exceptions.\n\nExamples:\n\n```text\nПонедельник свободен с 13 до 16. Во вторник после 13 свободен, но вечером тренировка. В среду свободен с 11 до 15 и с 17:30 до 21. В четверг только с 14 до 18.\n```\n\nOr:\n\n```text\nЗавтра пары до двух, домой приеду к трем. После этого есть около двух часов, но я буду уставший, поэтому сложную Java лучше не ставить.\n```\n\nOr:\n\n```text\nПо будням могу заниматься, но понедельник и среда вечером заняты. В субботу могу делать длинную сессию. В воскресенье хочу отдыхать.\n```\n\nThe system should extract:\n\n```text\nAVAILABLE WINDOWS\nPREFERRED WINDOWS\nAVOID WINDOWS\nFIXED COMMITMENTS\nENERGY PREFERENCES\nDURATION CONSTRAINTS\nRECURRING RULES\nONE-OFF EXCEPTIONS\n```\n\n## 46.4. Availability Profile\n\nThe existing `Schedule Window` entity remains the persisted representation of availability. Version 3.0 adds richer semantics through structured constraints.\n\nRecommended conceptual model:\n\n```text\nAvailabilityProfile\n├── recurring_windows\n├── fixed_commitments\n├── preferred_windows\n├── avoided_windows\n├── energy_periods\n├── one_off_exceptions\n└── source_metadata\n```\n\nPossible source metadata:\n\n```text\nMANUAL\nNATURAL_LANGUAGE\nIMPORTED_CALENDAR\nDERIVED_FROM_BEHAVIOR\n```\n\n`DERIVED_FROM_BEHAVIOR` is advisory only and should require confirmation before becoming a persistent user preference.\n\n## 46.5. Availability is not the same as preference\n\nThe planner must distinguish: \n\n```text\nAVAILABLE\n= the user can physically do the activity.\n\nPREFERRED\n= the user would rather do it here.\n\nAVOID\n= the user does not want the activity here.\n\nFIXED\n= something else already occupies this time.\n```\n\nA preferred window should not override a fixed commitment. An available window should not be treated as preferred unless the user or system has evidence for that preference.\n\n## 46.6. Proposal UI\n\nThe AI response should be compact and editable.\n\nExample:\n\n```text\nI understood:\n\nSpring Boot\n60 min · 4x/week\nGoal → Junior Java Backend\n\nSuggested times:\nMon 14:00–15:00\nTue 14:00–15:00\nWed 12:00–13:00\nSat 11:00–12:00\n\nWhy:\nThese are your longer daytime windows and avoid your known evening commitments.\n\n[ Create ]   [ Edit ]\n```\n\nThe user must be able to modify individual fields without restarting the creation flow.\n\n## 46.7. No silent scheduling\n\nThe AI must never silently:\n\n```text\nmove an existing habit\nchange a target\nadd a recurring schedule\ndelete a slot\nchange a goal association\nadd a reminder\n```\n\nwithout explicit user confirmation.\n\n## 46.8. Planning should be constraint-aware\n\nA schedule proposal should consider, in order:\n\n```text\n1. Fixed commitments / hard constraints\n2. Existing scheduled work\n3. User's explicit avoid windows\n4. Required habit frequency\n5. Available windows\n6. Preferred windows\n7. Current capacity / energy\n8. Personal historical success patterns\n9. Spacing between demanding sessions\n```\n\nThe exact scoring implementation may be rule-based in MVP. AI may interpret user intent and explain proposals; it must not invent unavailable time slots.\n\n## 46.9. Planning algorithm — MVP\n\nThe backend should generate candidate slots from structured data. A candidate is valid only if it satisfies hard constraints.\n\nConceptual flow:\n\n```text\nraw user text\n   ↓\nAI parser\n   ↓\nstructured availability + habit intent\n   ↓\nvalidation\n   ↓\ncandidate time windows\n   ↓\nconstraint filtering\n   ↓\nrule-based scoring\n   ↓\nAI explanation / presentation\n   ↓\nuser confirmation\n```\n\nThe AI parser should not be the source of truth for calendar arithmetic. Dates, overlaps, duration and recurrence validation belong to deterministic application logic.\n\n## 46.10. Example scoring dimensions\n\nA candidate slot may receive normalized scores for:\n\n```text\nconstraint_fit\npreference_fit\nenergy_fit\nhistorical_success\nspacing_quality\ncontext_switch_cost\n```\n\nThese are planning features, not a user-facing single "AI score". The app should prefer explainable scheduling decisions.\n\n---\n\n# 47. Adaptive personalization over time\n\n## 47.1. Personalization has three stages\n\n### Stage A — User declared\n\nUse what the user explicitly says:\n\n```text\n"I prefer studying in the afternoon."\n"Don't schedule anything after training."\n```\n\nThis is the highest-confidence input.\n\n### Stage B — Behavioral evidence\n\nAfter enough data, derive observations such as:\n\n```text\nThe user completes 78% of Java sessions scheduled 13:00–16:00.\nThe user completes 42% of Java sessions scheduled after 20:00.\n```\n\nThese are descriptive statistics, not psychological judgments.\n\n### Stage C — Confirmed preference\n\nThe app asks:\n\n```text\nYou usually finish Java sessions in the afternoon.\nUse afternoon as your preferred window for new Java sessions?\n\n[ Use it ] [ Keep current settings ]\n```\n\nOnly after confirmation should the preference be persisted as an explicit preference.\n\n## 47.2. Personal baseline\n\nPlanning should learn the user's realistic capacity instead of assuming idealized targets.\n\nExample:\n\n```text\nConfigured target: 90 min\nObserved median completed session: 52 min\nObserved successful window: 13:00–17:00\n```\n\nPossible suggestion:\n\n```text\nYour current typical Java session is around 50–55 minutes.\nKeep 90m as the normal target or set a 20m minimum and ~60m normal target?\n```\n\nNever silently downgrade a user's target.\n\n## 47.3. Habit-level personalization\n\nDifferent habits may have different preferred windows.\n\nExample:\n\n```text\nJava deep work → afternoon\nEnglish listening → evening\nAlgorithms → weekend morning\nTraining → fixed schedule\n```\n\nDo not create a single global "best time" that overrides habit-specific patterns.\n\n---\n\n# 48. Unified quick-create UX\n\n## 48.1. Default Add flow\n\n```text\nToday\n  ↓\n+ Add\n  ↓\nWhat do you want to work on?\n  ↓\nNatural-language input\n  ↓\nAI proposal\n  ↓\nConfirm\n```\n\n## 48.2. Input examples\n\n```text\n"Учить английский 30 минут после учебы."\n"LeetCode по 2 задачи по будням."\n"По субботам хочу 2 часа работать над проектом."\n"Хочу читать перед сном, но не позже 23:00."\n```\n\nThe parser should support Russian first in the target UX, with language-agnostic domain representation.\n\n## 48.3. Quick edit\n\nEvery habit card should expose:\n\n```text\nStart\nPause\nComplete\nQuick edit\nMore\n```\n\nQuick edit may use short natural-language commands or a compact UI.\n\n## 48.4. Advanced settings\n\nThe full form remains available behind `Advanced`. It contains all fields necessary for precise control.\n\nThe advanced form is a fallback, not the primary experience.\n\n---\n\n# 49. Profile and personalization UX\n\n## 49.1. Profile tab\n\nProfile is a first-class navigation destination.\n\nRecommended structure:\n\n```text\nProfile\n├── Identity\n├── Goals\n├── Habits & routines\n├── Availability\n├── Planning preferences\n├── Integrations\n└── Privacy & data\n```\n\n## 49.2. Account\n\nMVP account capabilities:\n\n```text\nRegistration\nLogin\nRefresh session\nLogout\nChange password\nAccount deletion\nData export\n```\n\nAuthentication remains separate from productivity domain logic.\n\n## 49.3. Planning preferences\n\nExamples:\n\n```text\nPreferred productive periods\nPreferred session length\nAvoid late-evening work\nMinimum-day behavior\nReminder defaults\nFeedback tone\n```\n\nThese settings should be optional.\n\n## 49.4. Personalization transparency\n\nWhen a recommendation is influenced by observed behavior, show the basis when useful:\n\n```text\nBased on your last 20 sessions...\n```\n\nAvoid pretending the AI "knows" the user beyond the available data.\n\n---\n\n# 50. AI architecture and contracts\n\n## 50.1. Responsibilities\n\nAI may:\n\n```text\ninterpret natural-language intent\nextract schedules and constraints\npropose habit configuration\npropose candidate plans\nexplain recommendations\nsummarize personal patterns\nconvert free-form edits into structured change requests\n```\n\nAI must not be the authority for:\n\n```text\ncalendar arithmetic\nrecurrence correctness\nconflict detection\nMomentum formula\nhistorical metrics\nownership / permissions\nauthorization\nhealth-data access\n```\n\n## 50.2. Structured parser output\n\nThe model should return schema-validated JSON conceptually similar to:\n\n```json\n{\n  "intent": {\n    "title": "Study Spring Boot",\n    "measurementType": "TIME",\n    "normalTarget": 60,\n    "minimumTarget": null,\n    "frequency": {\n      "type": "TIMES_PER_WEEK",\n      "value": 4\n    }\n  },\n  "availability": {\n    "available": [],\n    "preferred": [],\n    "avoid": [],\n    "fixed": []\n  },\n  "constraints": [],\n  "suggestedArea": "Spring Boot"\n}\n```\n\nThe backend validates this object before applying any change.\n\n## 50.3. Plan proposal object\n\nConceptual DTO:\n\n```text\nPlanProposal\nid\nuser_id\nsource_input\nparsed_intent\ncandidate_slots\nexplanation\nexpires_at\nstatus\ncreated_at\n```\n\nStatuses:\n\n```text\nPENDING\nACCEPTED\nEDITED\nREJECTED\nEXPIRED\n```\n\n## 50.4. Change proposal object\n\nNatural-language edits should become explicit diffs:\n\n```text\nChangeProposal\n- target_entity\n- entity_id\n- requested_changes\n- validation_result\n- before_snapshot\n- after_snapshot\n- user_confirmation\n```\n\nThis improves auditability and prevents accidental destructive edits.\n\n## 50.5. Prompt context discipline\n\nDo not send the entire user database to the model for every interaction. Provide only the context needed for the request, such as:\n\n```text\ncurrent habit\nrelated goal / area\nrelevant availability\ncurrent schedule\nrecent planning preferences\nsmall relevant behavioral summary\n```\n\nSensitive health data should not be included in AI prompts unless there is an explicit product reason and the user has appropriate consent.\n\n---\n\n# 51. API additions for AI planning\n\nBase path remains `/api/v1`.\n\nRecommended endpoints:\n\n```text\nPOST   /ai/habit-proposals\nPOST   /ai/availability-parse\nPOST   /ai/plan-proposals\nPOST   /ai/change-proposals\nPOST   /ai/change-proposals/{id}/confirm\nPOST   /ai/change-proposals/{id}/reject\n\nGET    /availability\nPOST   /availability\nPATCH  /availability/{id}\nDELETE /availability/{id}\n\nGET    /planning/proposals\nPOST   /planning/proposals/{id}/accept\nPOST   /planning/proposals/{id}/reject\n```\n\nThe product may later consolidate these into domain-oriented endpoints; the important rule is that AI-generated changes are represented as proposals before mutation.\n\n---\n\n# 52. Data model additions\n\nRecommended additions:\n\n```text\nAvailabilityProfile\nAvailabilityRule\nFixedCommitment\nPlanningPreference\nPlanProposal\nChangeProposal\nHabitRevision\n```\n\n### HabitRevision\n\nUseful for preserving historical configuration and debugging personalization behavior:\n\n```text\nid\nhabit_id\nversion\nchanged_fields\nprevious_values\nnew_values\nsource\ncreated_at\n```\n\n`source` examples:\n\n```text\nUSER_UI\nUSER_NATURAL_LANGUAGE\nAI_PROPOSAL_CONFIRMED\nSYSTEM_MIGRATION\n```\n\n---\n\n# 53. MVP implementation scope for this feature\n\n## 53.1. MVP must include\n\n```text\nAccount + profile\nEditable habits\nNatural-language habit creation\nNatural-language availability input\nStructured AI proposal\nDeterministic schedule validation\nUser confirmation\nNatural-language habit edits\nRecurring availability windows\nSimple preferred / avoid windows\n\nBasic adaptive suggestions only after enough data exists\n```\n\n## 53.2. Defer until later\n\n```text\nCalendar provider sync\nComplex optimization solver\nAutomatic persistent preference changes\nPredictive capacity models\nAutonomous rescheduling\nCross-device scheduling negotiation\nAdvanced ML recommender\n```\n\nThe MVP should already feel intelligent without pretending to have a fully autonomous planner.\n\n---\n\n# 54. Testing requirements for AI personalization\n\nTesting must cover deterministic and model-assisted paths separately.\n\n## 54.1. Parser tests\n\nGiven text such as:\n\n```text\nВо вторник после 14 свободен, но после 19 тренировка.\n```\n\nverify that the structured output identifies:\n\n```text\nAVAILABLE Tuesday 14:00–19:00\nAVOID / FIXED after 19:00 depending on provided semantics\n```\n\n## 54.2. Conflict tests\n\nA proposed slot overlapping a fixed commitment must be rejected by deterministic backend validation even when an AI suggested it.\n\n## 54.3. Confirmation tests\n\nNo proposal may mutate the production schedule before explicit confirmation.\n\n## 54.4. Historical integrity tests\n\nEditing a habit must not mutate old Habit Entries, Work Sessions or historical Momentum snapshots.\n\n## 54.5. Hallucination tests\n\nThe AI must never create a time window that is absent from the structured availability context.\n\n## 54.6. Localization tests\n\nRussian natural-language inputs should be supported in MVP. Timezone and local date semantics must be deterministic.\n\n---\n\n# 55. OpenCode / AI coding instructions for personalization\n\nWhen implementing AI planning, the coding agent must follow this sequence:\n\n```text\nREAD PRODUCT RULES\n↓\nREAD DOMAIN TYPES / DTO SCHEMAS\n↓\nIMPLEMENT DETERMINISTIC VALIDATION FIRST\n↓\nIMPLEMENT AI ADAPTER\n↓\nVALIDATE AI OUTPUT\n↓\nIMPLEMENT PROPOSAL UI\n↓\nTEST CONFIRM / REJECT / EDIT\n↓\nRUN UNIT + INTEGRATION TESTS\n```\n\nNever put provider-specific AI calls directly into domain services. Hide them behind an application port/interface so the model provider can be changed.\n\nRecommended abstraction:\n\n```text\nNaturalLanguagePlanningService\n        ↓\nPlanningModelProvider\n        ↓\nDeepSeek / another provider\n```\n\nThe domain layer should consume validated structured objects, not raw model text.\n\n## 55.1. AI coding invariant\n\nThe coding agent must not weaken the following rule to simplify implementation:\n\n> **AI proposes; deterministic backend validates; user confirms; only then does the system mutate persisted planning data.**\n\n---\n\n# 56. Updated product loop\n\nThe complete intended product loop is now:\n\n```text\nUSER INTENT\n   ↓\nNATURAL LANGUAGE\n   ↓\nAI INTERPRETATION\n   ↓\nSTRUCTURED INTENT\n   ↓\nUSER'S REAL AVAILABILITY\n   ↓\nCONSTRAINT-AWARE PLAN\n   ↓\nUSER CONFIRMATION\n   ↓\nACTION / WORK SESSION\n   ↓\nRESULT\n   ↓\nMOMENTUM\n   ↓\nANALYTICS\n   ↓\nPERSONAL PATTERN\n   ↓\nBETTER PLAN\n```\n\nThis closes the original product loop: the application does not only record progress; it uses the user's stated goals, real schedule and observed behavior to help construct a realistic next action.\n\n---\n\n# 57. Version 3.0 acceptance criteria\n\nVersion 3.0 is considered product-complete for the personalization feature only when all of the following are true:\n\n```text\n[ ] User has an account and editable profile\n[ ] User can create a habit with minimal input\n[ ] User can describe a habit in natural language\n[ ] User can describe availability in natural language\n[ ] AI produces a structured proposal rather than directly mutating data\n[ ] Backend deterministically validates duration, recurrence and conflicts\n[ ] User can accept, edit or reject the proposal\n[ ] User can edit existing habits using natural language\n[ ] Historical activity remains immutable after habit edits\n[ ] Preferences are distinguished from hard availability constraints\n[ ] Behavioral personalization appears only with sufficient data\n[ ] AI never invents metrics, time windows or historical facts\n[ ] AI provider can be replaced without rewriting domain logic\n[ ] All critical flows have tests\n```\n\n# 45. Final AI instruction
 
 When operating inside this repository, the coding agent must follow this priority order:
 
