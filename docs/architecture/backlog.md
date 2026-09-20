@@ -360,10 +360,20 @@ AC:
 
 Зависит от: A005.
 
-## [ ] G001 — Goal entity
+## [x] G001 — Goal entity
 
-`V3__create_goals.sql` по spec §4.2.
-AC: entity, repository, ownership-тесты.
+`V3__create_goals.sql` по spec §4.2: `status`
+(ACTIVE/COMPLETED/ARCHIVED), `priority` (LOW/MEDIUM/HIGH), `start_date`,
+`target_date`, FK на `users` с cascade, check-constraints
+(включая `target_date >= start_date`), индексы `(user_id)` и `(user_id, status)`.
+
+AC:
+
+- [x] entity/repository: `findAllByUserIdOrderByCreatedAtDesc`,
+      `findByIdAndUserId` (ownership)
+- [x] тесты: defaults, ownership-фильтрация
+- [x] `./mvnw test` — 30/30 зелёные
+
 Зависит от: A005.
 
 ## [ ] G002 — Area entity
