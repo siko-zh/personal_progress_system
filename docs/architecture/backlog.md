@@ -536,25 +536,43 @@ AC:
 
 Зависит от: G003.
 
-## [ ] HB001 — Habit entity
+## [x] HB001 — Habit entity
 
-`V7__create_habits.sql` по spec v3.0 §4.6: `measurement_type`
-(TIME/COUNT/BOOLEAN/OPTIONAL_RESULT), `frequency_type/config`,
-`normal_target`, `minimum_target`, `target_unit`, `preferred_time_windows`,
-`avoid_time_windows`, `priority`, `description`, `active`.
-AC: entity/repository; тесты; правка привычки не переписывает историю (HB003).
+`V8__create_habits.sql` по spec v3.0 §4.6: `measurement_type`
+(TIME/COUNT/BOOLEAN/OPTIONAL_RESULT), `frequency_type`
+(DAILY/WEEKLY/TIMES_PER_WEEK/TIMES_PER_MONTH), `frequency_config` (jsonb),
+`normal/minimum_target` (+ check `minimum <= normal`), `target_unit`
+(MINUTES/HOURS/TASKS/TIMES), `preferred/avoid_time_windows` (jsonb),
+`priority`, `active`.
+
+AC:
+
+- [x] entity/repository: активные, по area, ownership
+- [x] `update()` для будущих правок (не переписывает историю — HB003)
+- [x] тесты (4): defaults, JSONB roundtrip, active-фильтр + ownership,
+      minimum ≤ normal (entity + DB-check)
+- [x] `./mvnw test` — 102/102 зелёные
+
 Зависит от: G002.
 
 ## [ ] HB002 — Habit entry API
 
-`V8__create_habit_entries.sql` по spec §4.7.
+`V9__create_habit_entries.sql` по spec §4.7.
 AC: upsert по (habit_id, local_date) в таймзоне пользователя; статусы;
 minimum/normal различаются; тесты на дневные границы.
 Зависит от: HB001.
 
+## [ ] HB004 — Habit CRUD API
+
+`GET/POST /api/v1/habits`, `GET/PATCH /api/v1/habits/{id}`, архивация через
+`active=false`. Нужен для ручной конфигурации (§48.4), AI002/AI005 и UI.
+AC: ownership; валидация measurement/frequency/targets; JSONB-поля
+принимаются и отдаются как JSON-строки; тесты.
+Зависит от: HB001.
+
 ## [ ] SCH001 — Schedule windows
 
-`V9__create_schedule_windows.sql` по spec §4.8 (day_of_week, start/end,
+`V10__create_schedule_windows.sql` по spec §4.8 (day_of_week, start/end,
 window_type, priority) + CRUD `/api/v1/schedule`.
 AC: тесты CRUD; валидация пересечений; Schedule Window остаётся persisted
 представлением доступности, расширенная семантика — в AV001 (v3.0).
