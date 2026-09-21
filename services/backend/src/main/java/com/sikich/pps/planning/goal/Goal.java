@@ -53,17 +53,54 @@ public class Goal {
 
 	public Goal(UUID id, UUID userId, String title, String description, GoalPriority priority, LocalDate startDate,
 			LocalDate targetDate) {
+		validateDates(startDate, targetDate);
 		Instant now = Instant.now();
 		this.id = id;
 		this.userId = userId;
 		this.title = title;
 		this.description = description;
 		this.status = GoalStatus.ACTIVE;
-		this.priority = priority;
+		this.priority = priority != null ? priority : GoalPriority.MEDIUM;
 		this.startDate = startDate;
 		this.targetDate = targetDate;
 		this.createdAt = now;
 		this.updatedAt = now;
+	}
+
+	public void update(String title, String description, GoalPriority priority, GoalStatus status,
+			LocalDate startDate, LocalDate targetDate) {
+		LocalDate effectiveStart = startDate != null ? startDate : this.startDate;
+		LocalDate effectiveTarget = targetDate != null ? targetDate : this.targetDate;
+		validateDates(effectiveStart, effectiveTarget);
+
+		if (title != null && !title.isBlank()) {
+			this.title = title;
+		}
+		if (description != null) {
+			this.description = description;
+		}
+		if (priority != null) {
+			this.priority = priority;
+		}
+		if (status != null) {
+			this.status = status;
+		}
+		if (startDate != null) {
+			this.startDate = startDate;
+		}
+		if (targetDate != null) {
+			this.targetDate = targetDate;
+		}
+	}
+
+	public void archive() {
+		this.status = GoalStatus.ARCHIVED;
+	}
+
+	private static void validateDates(LocalDate startDate, LocalDate targetDate) {
+		if (startDate != null && targetDate != null && targetDate.isBefore(startDate)) {
+			throw new IllegalArgumentException("Target date cannot be before start date");
+		}
 	}
 
 	@PreUpdate

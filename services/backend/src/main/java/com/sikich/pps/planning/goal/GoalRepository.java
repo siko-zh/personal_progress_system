@@ -10,5 +10,7 @@ public interface GoalRepository extends JpaRepository<Goal, UUID> {
 
 	List<Goal> findAllByUserIdOrderByCreatedAtDesc(UUID userId);
 
+	List<Goal> findAllByUserIdAndStatusOrderByCreatedAtDesc(UUID userId, GoalStatus status);
+
 	Optional<Goal> findByIdAndUserId(UUID id, UUID userId);
 }

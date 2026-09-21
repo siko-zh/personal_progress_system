@@ -53,4 +53,16 @@ public class GlobalExceptionHandler {
 	public ApiError handleInvalidTimezone(InvalidTimezoneException exception) {
 		return ApiError.of("invalid_timezone", exception.getMessage());
 	}
+
+	@ExceptionHandler(com.sikich.pps.planning.goal.GoalNotFoundException.class)
+	@ResponseStatus(HttpStatus.NOT_FOUND)
+	public ApiError handleGoalNotFound(com.sikich.pps.planning.goal.GoalNotFoundException exception) {
+		return ApiError.of("goal_not_found", exception.getMessage());
+	}
+
+	@ExceptionHandler(com.sikich.pps.planning.goal.InvalidGoalDatesException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public ApiError handleInvalidGoalDates(com.sikich.pps.planning.goal.InvalidGoalDatesException exception) {
+		return ApiError.of("invalid_goal_dates", exception.getMessage());
+	}
 }

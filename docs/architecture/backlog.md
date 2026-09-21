@@ -407,11 +407,18 @@ AC:
 
 Зависит от: G002.
 
-## [ ] G004 — Goal CRUD
+## [x] G004 — Goal CRUD
 
 `/api/v1/goals` (GET list, POST, GET id, PATCH, DELETE/archive).
-AC: ownership на каждом методе; archive вместо hard delete по умолчанию;
-тесты на чужой ресурс.
+
+AC:
+
+- [x] ownership на каждом методе: проверка `userId` через `CurrentUser` и `GoalRepository.findByIdAndUserId`
+- [x] archive вместо hard delete по умолчанию: `DELETE /api/v1/goals/{id}` переводит статус в `ARCHIVED` (с поддержкой `?hard=true`)
+- [x] валидация: `@NotBlank` на названии, проверка `target_date >= start_date`, централизованная обработка 400 и 404
+- [x] тесты на чужой ресурс: попытка чтения/обновления/удаления чужой цели возвращает 404 (предотвращение утечки ID)
+- [x] `./mvnw test` — 49/49 зелёные
+
 Зависит от: G001.
 
 ## [ ] G005 — Task CRUD
