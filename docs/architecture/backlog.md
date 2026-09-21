@@ -647,13 +647,26 @@ proposals, детерминированная валидация, подтвер
 Отложено — spec §53.2. Провайдер AI скрыт за портом (§55); календарная
 арифметика, recurrence и конфликты — только детерминированный код (§50.1).
 
-## [ ] PR001 — User profile & planning preferences
+## [x] PR001 — User profile & planning preferences
 
-Поля §4.1A (`profile_display_name`, `planning_mode`,
-`preferred_feedback_style`, `default_session_lengths`, `default_minimum_effort`,
-preferred/avoid периоды). Миграция + API профиля.
-AC: поля опциональны, не требуются при онбординге; PATCH-обновление;
-ownership; тесты.
+`V11__create_user_profiles.sql` + `GET/PATCH /api/v1/profile`.
+
+AC:
+
+- [x] отдельная таблица `user_profiles` 1:1 (identity отделён от профиля);
+      поля §4.1A: display_name, planning_mode, preferred_feedback_style,
+      default_session_lengths/minimum_effort (jsonb)
+- [x] поля опциональны, онбординг не требует заполнения; timezone/locale
+      остаются на `users` (не дублируются)
+- [x] `planning_mode`/`feedback_style` — свободный varchar (словарь значений
+      не зафиксирован в спеке; решение 2026-09-21); JSONB-поля — проверка
+      синтаксиса, структура — позже
+- [x] GET авто-создаёт пустой профиль (покрывает и регистрацию, и legacy);
+      PATCH частичный; ownership — профиль всегда свой (CurrentUser)
+- [x] тесты (6): 401, авто-создание, частичный PATCH, JSON-преференсы,
+      невалидный JSON, очистка display_name
+- [x] `./mvnw test` — 147/147 зелёные
+
 Зависит от: A006.
 
 ## [ ] AV001 — Availability model
