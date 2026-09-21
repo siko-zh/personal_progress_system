@@ -376,10 +376,18 @@ AC:
 
 Зависит от: A005.
 
-## [ ] G002 — Area entity
+## [x] G002 — Area entity
 
-`V4__create_areas.sql` по spec §4.3 (FK goal_id, weight, status).
-AC: entity/repository/тесты; каскады и ограничения продуманы.
+`V4__create_areas.sql` по spec §4.3: FK `goal_id` с cascade delete, `weight` (check > 0, default 1),
+`status` (ACTIVE/COMPLETED/ARCHIVED, default ACTIVE), индексы `(goal_id)` и `(goal_id, status)`.
+
+AC:
+
+- [x] entity/repository: `findAllByGoalIdOrderByCreatedAtAsc`,
+      `findAllByGoalIdAndStatusOrderByCreatedAtAsc`, `findByIdAndUserId`, `findAllByUserId`
+- [x] тесты: defaults, фильтрация по статусу, изоляция пользователей, каскадное удаление
+- [x] `./mvnw test` — 34/34 зелёные
+
 Зависит от: G001.
 
 ## [ ] G003 — Task entity
