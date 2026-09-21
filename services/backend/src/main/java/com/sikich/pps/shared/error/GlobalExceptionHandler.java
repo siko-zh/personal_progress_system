@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -23,10 +24,15 @@ import com.sikich.pps.tracking.worksession.SessionNotFoundException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+	@ExceptionHandler(HttpMessageNotReadableException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public ApiError handleNotReadable(HttpMessageNotReadableException exception) {
+		return ApiError.of("invalid_request", "Request body is missing or malformed");
+	}
+
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
-	public ApiError handleValidation(MethodArgumentNotValidException exception) {
-		Map<String, String> fieldErrors = new LinkedHashMap<>();
+	public ApiError handleValidation(MethodArgumentNotValidException exception) {		Map<String, String> fieldErrors = new LinkedHashMap<>();
 		for (FieldError error : exception.getBindingResult().getFieldErrors()) {
 			fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage());
 		}

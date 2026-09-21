@@ -515,10 +515,25 @@ AC:
 
 Зависит от: T003.
 
-## [ ] T005 — Skip reason API
+## [x] T005 — Skip reason API
 
 Skip reason по spec §4.13 (enum) для task/habit.
-AC: enum в БД/API; skip фиксируется без наказания (product-rules); тесты.
+
+AC:
+
+- [x] enum `SkipReason` в `tracking.skipreason` (пакет по spec §17.2):
+      NO_TIME/TIRED/TOO_HARD/DID_NOT_KNOW_WHAT_TO_DO/FORGOT/LOW_MOTIVATION/OTHER
+- [x] `V7__add_task_skip_reason.sql`: колонка + check; пропуск не наказывает:
+      только статус + причина, прогресс и Momentum не трогаются
+- [x] `PATCH /tasks` с `status=SKIPPED` + `skipReason`; без причины — null;
+      возврат из SKIPPED очищает причину; причина у SKIPPED обновляема отдельно
+- [x] `GET /api/v1/skip-reasons` (code + label) для UI-пикера; требует auth
+- [x] невалидное значение enum → 400 `invalid_request` (глобальный handler)
+- [x] тот же enum переиспользуется в HB002 для habit entries
+- [x] тесты (7): skip с/без причины, очистка при reopen, обновление причины,
+      невалидное значение, список причин, 401
+- [x] `./mvnw test` — 98/98 зелёные
+
 Зависит от: G003.
 
 ## [ ] HB001 — Habit entity

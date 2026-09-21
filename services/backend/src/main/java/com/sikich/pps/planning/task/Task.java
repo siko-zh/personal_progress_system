@@ -11,6 +11,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
+import com.sikich.pps.tracking.skipreason.SkipReason;
+
 @Entity
 @Table(name = "tasks")
 public class Task {
@@ -53,6 +55,10 @@ public class Task {
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	private TaskPriority priority;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "skip_reason")
+	private SkipReason skipReason;
 
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt;
@@ -116,7 +122,7 @@ public class Task {
 
 	public void update(String title, String description, TaskType taskType, Integer estimatedMinutes,
 			Integer minimumMinutes, Instant scheduledStart, Instant scheduledEnd, TaskPriority priority,
-			TaskStatus status, UUID areaId) {
+			TaskStatus status, SkipReason skipReason, UUID areaId) {
 		Integer effectiveEstimated = estimatedMinutes != null ? estimatedMinutes : this.estimatedMinutes;
 		Integer effectiveMinimum = minimumMinutes != null ? minimumMinutes : this.minimumMinutes;
 		validateMinutes(effectiveEstimated, effectiveMinimum);
@@ -154,6 +160,15 @@ public class Task {
 		}
 		if (status != null) {
 			applyStatus(status);
+			if (status == TaskStatus.SKIPPED) {
+				this.skipReason = skipReason;
+			}
+			else {
+				this.skipReason = null;
+			}
+		}
+		else if (skipReason != null && this.status == TaskStatus.SKIPPED) {
+			this.skipReason = skipReason;
 		}
 	}
 
@@ -183,8 +198,9 @@ public class Task {
 		this.completedAt = Instant.now();
 	}
 
-	public void skip() {
+	public void skip(SkipReason reason) {
 		this.status = TaskStatus.SKIPPED;
+		this.skipReason = reason;
 	}
 
 	public void cancel() {
@@ -237,6 +253,10 @@ public class Task {
 
 	public TaskPriority getPriority() {
 		return priority;
+	}
+
+	public SkipReason getSkipReason() {
+		return skipReason;
 	}
 
 	public Instant getCreatedAt() {

@@ -91,6 +91,7 @@ public class TaskService {
 					request.scheduledEnd(),
 					request.priority(),
 					request.status(),
+					request.skipReason(),
 					request.areaId());
 		}
 		catch (IllegalArgumentException exception) {

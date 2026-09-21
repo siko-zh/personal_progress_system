@@ -7,6 +7,7 @@ import com.sikich.pps.planning.task.Task;
 import com.sikich.pps.planning.task.TaskPriority;
 import com.sikich.pps.planning.task.TaskStatus;
 import com.sikich.pps.planning.task.TaskType;
+import com.sikich.pps.tracking.skipreason.SkipReason;
 
 public record TaskResponse(
 		UUID id,
@@ -21,6 +22,7 @@ public record TaskResponse(
 		Instant scheduledEnd,
 		TaskStatus status,
 		TaskPriority priority,
+		SkipReason skipReason,
 		Instant completedAt,
 		Instant createdAt,
 		Instant updatedAt) {
@@ -39,6 +41,7 @@ public record TaskResponse(
 				task.getScheduledEnd(),
 				task.getStatus(),
 				task.getPriority(),
+				task.getSkipReason(),
 				task.getCompletedAt(),
 				task.getCreatedAt(),
 				task.getUpdatedAt());

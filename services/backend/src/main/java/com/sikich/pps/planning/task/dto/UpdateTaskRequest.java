@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.sikich.pps.planning.task.TaskPriority;
 import com.sikich.pps.planning.task.TaskStatus;
 import com.sikich.pps.planning.task.TaskType;
+import com.sikich.pps.tracking.skipreason.SkipReason;
 
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -20,5 +21,6 @@ public record UpdateTaskRequest(
 		Instant scheduledStart,
 		Instant scheduledEnd,
 		TaskPriority priority,
-		TaskStatus status) {
+		TaskStatus status,
+		SkipReason skipReason) {
 }

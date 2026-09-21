@@ -271,8 +271,7 @@ class TaskApiTest extends AbstractIntegrationTest {
 	}
 
 	@Test
-	void responseDeserializesToTaskResponse() throws Exception {
-		String body = mockMvc.perform(post("/api/v1/tasks")
+	void responseDeserializesToTaskResponse() throws Exception {		String body = mockMvc.perform(post("/api/v1/tasks")
 						.header("Authorization", "Bearer " + token1)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"title\":\"DTO check\"}"))
@@ -286,6 +285,96 @@ class TaskApiTest extends AbstractIntegrationTest {
 		assertEquals("DTO check", response.title());
 		assertEquals(TaskStatus.TODO, response.status());
 		assertTrue(response.createdAt().isBefore(Instant.now().plusSeconds(5)));
+	}
+
+	@Test
+	void skipTaskWithReason() throws Exception {
+		UUID taskId = createTask(user1.getId(), area1.getId());
+
+		mockMvc.perform(patch("/api/v1/tasks/" + taskId)
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"status\":\"SKIPPED\",\"skipReason\":\"NO_TIME\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("SKIPPED"))
+				.andExpect(jsonPath("$.skipReason").value("NO_TIME"));
+	}
+
+	@Test
+	void skipTaskWithoutReason() throws Exception {
+		UUID taskId = createTask(user1.getId(), area1.getId());
+
+		mockMvc.perform(patch("/api/v1/tasks/" + taskId)
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"status\":\"SKIPPED\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("SKIPPED"))
+				.andExpect(jsonPath("$.skipReason", org.hamcrest.Matchers.nullValue()));
+	}
+
+	@Test
+	void reopenSkippedTaskClearsReason() throws Exception {
+		UUID taskId = createTask(user1.getId(), area1.getId());
+		mockMvc.perform(patch("/api/v1/tasks/" + taskId)
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"status\":\"SKIPPED\",\"skipReason\":\"TIRED\"}"))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(patch("/api/v1/tasks/" + taskId)
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"status\":\"TODO\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("TODO"))
+				.andExpect(jsonPath("$.skipReason", org.hamcrest.Matchers.nullValue()));
+	}
+
+	@Test
+	void reasonOfSkippedTaskCanBeUpdated() throws Exception {
+		UUID taskId = createTask(user1.getId(), area1.getId());
+		mockMvc.perform(patch("/api/v1/tasks/" + taskId)
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"status\":\"SKIPPED\",\"skipReason\":\"NO_TIME\"}"))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(patch("/api/v1/tasks/" + taskId)
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"skipReason\":\"FORGOT\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("SKIPPED"))
+				.andExpect(jsonPath("$.skipReason").value("FORGOT"));
+	}
+
+	@Test
+	void invalidSkipReasonIsRejected() throws Exception {
+		UUID taskId = createTask(user1.getId(), area1.getId());
+
+		mockMvc.perform(patch("/api/v1/tasks/" + taskId)
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"status\":\"SKIPPED\",\"skipReason\":\"LAZY\"}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("invalid_request"));
+	}
+
+	@Test
+	void listSkipReasons() throws Exception {
+		mockMvc.perform(get("/api/v1/skip-reasons")
+						.header("Authorization", "Bearer " + token1))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(7))
+				.andExpect(jsonPath("$[0].code").value("NO_TIME"))
+				.andExpect(jsonPath("$[0].label").value("No time"));
+	}
+
+	@Test
+	void listSkipReasonsRequiresAuth() throws Exception {
+		mockMvc.perform(get("/api/v1/skip-reasons"))
+				.andExpect(status().isUnauthorized());
 	}
 
 	private UUID createTask(UUID userId, UUID areaId) {
