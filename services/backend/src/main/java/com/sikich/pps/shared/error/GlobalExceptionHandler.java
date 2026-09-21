@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.sikich.pps.identity.user.InvalidProfileDataException;
+import com.sikich.pps.planning.availability.AvailabilityNotFoundException;
+import com.sikich.pps.planning.availability.InvalidAvailabilityException;
 import com.sikich.pps.planning.goal.GoalNotFoundException;
 import com.sikich.pps.planning.goal.InvalidGoalDatesException;
 import com.sikich.pps.planning.task.InvalidTaskDataException;
@@ -163,5 +165,17 @@ public class GlobalExceptionHandler {
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	public ApiError handleInvalidProfileData(InvalidProfileDataException exception) {
 		return ApiError.of("invalid_profile", exception.getMessage());
+	}
+
+	@ExceptionHandler(AvailabilityNotFoundException.class)
+	@ResponseStatus(HttpStatus.NOT_FOUND)
+	public ApiError handleAvailabilityNotFound(AvailabilityNotFoundException exception) {
+		return ApiError.of("availability_not_found", exception.getMessage());
+	}
+
+	@ExceptionHandler(InvalidAvailabilityException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public ApiError handleInvalidAvailability(InvalidAvailabilityException exception) {
+		return ApiError.of("invalid_availability", exception.getMessage());
 	}
 }

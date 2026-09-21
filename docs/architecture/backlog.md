@@ -669,13 +669,35 @@ AC:
 
 Зависит от: A006.
 
-## [ ] AV001 — Availability model
+## [x] AV001 — Availability model
 
 `AvailabilityProfile`, `AvailabilityRule`, `FixedCommitment` (§46.4, §52);
 семантика AVAILABLE / PREFERRED / AVOID / FIXED (§46.5); источник
 (MANUAL / NATURAL_LANGUAGE / IMPORTED_CALENDAR / DERIVED_FROM_BEHAVIOR).
 CRUD `/api/v1/availability`. `DERIVED_FROM_BEHAVIOR` — только advisory,
 персистится лишь после подтверждения.
+
+AC:
+
+- [x] `V12__create_availability_rules.sql`: recurring-правила (день 1–7,
+      AVAILABLE/PREFERRED/AVOID, source, active); `V13__create_fixed_commitments.sql`:
+      разовые (date) или повторяющиеся (day_of_week) — строго одно из двух
+- [x] перекрытия правил разрешены (preferred уточняет available — в отличие
+      от SCH001); перекрытия проверяет детерминированный AI004
+- [x] `DERIVED_FROM_BEHAVIOR` создаётся только неактивным; активация через
+      PATCH = подтверждение (§47)
+- [x] CRUD rules + commitments с ownership; фильтры дня/активности
+- [x] тесты (12): CRUD, DERIVED-lifecycle, перекрытия, XOR date/day,
+      переключение recurring↔one-off, ownership, 401
+- [x] `./mvnw test` — 159/159 зелёные
+
+Примечания:
+
+- пакет `planning.availability` (рядом со `schedule`); energy_periods и
+  one_off_exceptions как отдельные сущности отложены — энергия учитывается
+  в скоринге AI004, разовые «занят» покрыты commitments;
+- найден и исправлен баг слияния date/day при PATCH commitments.
+
 Зависит от: SCH001.
 
 ## [ ] HB003 — Habit revisions
