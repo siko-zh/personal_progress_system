@@ -1,9 +1,13 @@
 package com.sikich.pps.tracking.worksession;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -11,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +43,15 @@ class WorkSessionApiTest extends AbstractIntegrationTest {
 
 	@Autowired
 	private JwtTokenService jwtTokenService;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	private tools.jackson.databind.ObjectMapper objectMapper;
+
+	@Autowired
+	private jakarta.persistence.EntityManager entityManager;
 
 	private User user1;
 	private User user2;
@@ -87,6 +101,14 @@ class WorkSessionApiTest extends AbstractIntegrationTest {
 						.content("{}"))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.taskId", org.hamcrest.Matchers.nullValue()));
+	}
+
+	@Test
+	void startSessionWithoutBody() throws Exception {
+		mockMvc.perform(post("/api/v1/work-sessions")
+						.header("Authorization", "Bearer " + token1))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.status").value("RUNNING"));
 	}
 
 	@Test
@@ -141,5 +163,150 @@ class WorkSessionApiTest extends AbstractIntegrationTest {
 				"hash",
 				"Europe/Prague",
 				"ru"));
+	}
+
+	@Test
+	void completeRunningSessionComputesDurationOnServer() throws Exception {
+		UUID sessionId = startSession(token1, task1.getId());
+		backdateStart(sessionId, 90);
+
+		mockMvc.perform(post("/api/v1/work-sessions/" + sessionId + "/complete")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"resultNote\":\"Kafka consumer implemented\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("COMPLETED"))
+				.andExpect(jsonPath("$.durationMinutes").value(90))
+				.andExpect(jsonPath("$.endedAt").exists())
+				.andExpect(jsonPath("$.resultNote").value("Kafka consumer implemented"));
+	}
+
+	@Test
+	void completeWithoutNoteIsAllowed() throws Exception {
+		UUID sessionId = startSession(token1, task1.getId());
+
+		mockMvc.perform(post("/api/v1/work-sessions/" + sessionId + "/complete")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("COMPLETED"));
+	}
+
+	@Test
+	void completeWithTaskFlagCompletesLinkedTask() throws Exception {
+		UUID sessionId = startSession(token1, task1.getId());
+		backdateStart(sessionId, 30);
+
+		mockMvc.perform(post("/api/v1/work-sessions/" + sessionId + "/complete")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"completeTask\":true}"))
+				.andExpect(status().isOk());
+
+		Task task = taskRepository.findById(task1.getId()).orElseThrow();
+		assertEquals(com.sikich.pps.planning.task.TaskStatus.COMPLETED, task.getStatus());
+		assertNotNull(task.getCompletedAt());
+	}
+
+	@Test
+	void completeWithoutFlagKeepsTaskOpen() throws Exception {
+		UUID sessionId = startSession(token1, task1.getId());
+
+		mockMvc.perform(post("/api/v1/work-sessions/" + sessionId + "/complete")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isOk());
+
+		Task task = taskRepository.findById(task1.getId()).orElseThrow();
+		assertEquals(com.sikich.pps.planning.task.TaskStatus.TODO, task.getStatus());
+		assertNull(task.getCompletedAt());
+	}
+
+	@Test
+	void completeForeignSessionIsRejected() throws Exception {
+		UUID sessionId = startSession(token1, task1.getId());
+
+		mockMvc.perform(post("/api/v1/work-sessions/" + sessionId + "/complete")
+						.header("Authorization", "Bearer " + token2)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("session_not_found"));
+	}
+
+	@Test
+	void completeTwiceIsRejected() throws Exception {
+		UUID sessionId = startSession(token1, task1.getId());
+
+		mockMvc.perform(post("/api/v1/work-sessions/" + sessionId + "/complete")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(post("/api/v1/work-sessions/" + sessionId + "/complete")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("session_not_active"));
+	}
+
+	@Test
+	void abandonRunningSessionFreesTimerSlot() throws Exception {
+		UUID sessionId = startSession(token1, task1.getId());
+
+		mockMvc.perform(post("/api/v1/work-sessions/" + sessionId + "/abandon")
+						.header("Authorization", "Bearer " + token1))
+				.andExpect(status().isNoContent());
+
+		mockMvc.perform(post("/api/v1/work-sessions")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isCreated());
+	}
+
+	@Test
+	void abandonForeignSessionIsRejected() throws Exception {
+		UUID sessionId = startSession(token1, task1.getId());
+
+		mockMvc.perform(post("/api/v1/work-sessions/" + sessionId + "/abandon")
+						.header("Authorization", "Bearer " + token2))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void unauthenticatedCompleteIsRejected() throws Exception {
+		UUID sessionId = startSession(token1, task1.getId());
+
+		mockMvc.perform(post("/api/v1/work-sessions/" + sessionId + "/complete")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	private UUID startSession(String token, UUID taskId) throws Exception {
+		String content = taskId == null ? "{}" : "{\"taskId\":\"%s\"}".formatted(taskId);
+		String body = mockMvc.perform(post("/api/v1/work-sessions")
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(content))
+				.andExpect(status().isCreated())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+		return UUID.fromString(objectMapper.readTree(body).get("id").asText());
+	}
+
+	private void backdateStart(UUID sessionId, int minutesAgo) {
+		entityManager.flush();
+		jdbcTemplate.update(
+				"update work_sessions set started_at = ? where id = ?",
+				OffsetDateTime.now().minusMinutes(minutesAgo),
+				sessionId);
+		entityManager.clear();
 	}
 }

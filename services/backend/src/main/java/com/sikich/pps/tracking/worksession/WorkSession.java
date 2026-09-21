@@ -67,11 +67,8 @@ public class WorkSession {
 			throw new IllegalArgumentException("Session cannot end before it starts");
 		}
 		long minutes = Duration.between(startedAt, endedAt).toMinutes();
-		if (minutes <= 0) {
-			throw new IllegalArgumentException("Session duration must be positive");
-		}
 		this.endedAt = endedAt;
-		this.durationMinutes = Math.toIntExact(minutes);
+		this.durationMinutes = (int) Math.max(1, minutes);
 		this.resultNote = resultNote;
 		this.status = CompletionStatus.COMPLETED;
 	}

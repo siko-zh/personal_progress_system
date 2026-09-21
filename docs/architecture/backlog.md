@@ -477,11 +477,24 @@ AC:
 
 Зависит от: T001.
 
-## [ ] T003 — Complete session API
+## [x] T003 — Complete session API
 
-`POST /api/v1/work-sessions/{id}/complete`.
-AC: duration считается на сервере; result_note опционален; completion_status;
-обновление Task.completed_at; тесты.
+`POST /api/v1/work-sessions/{id}/complete` + `POST .../{id}/abandon` (иначе
+правило «один активный таймер» запирает пользователя без выхода).
+
+AC:
+
+- [x] duration считается на сервере из started/ended; субминутная сессия
+      округляется вверх до 1 минуты (`Math.max(1, floor)` — решение 2026-09-21)
+- [x] `result_note` опционален; тело запроса опционально целиком (и для start)
+- [x] флаг `completeTask`: true → задаче выставляется COMPLETED + completedAt;
+      без флага задача остаётся открытой
+- [x] повторный complete / complete чужой / несуществующей: 409/404
+- [x] abandon: 204, сессия ABANDONED, слот таймера освобождается
+- [x] тесты (16 в WorkSessionApiTest): complete/abandon, флаг, чужие, 401
+- [x] `./mvnw test` — 84/84 зелёные
+- [x] live smoke: complete/abandon/повторный старт без тела запроса
+
 Зависит от: T002.
 
 ## [ ] T004 — Manual session API

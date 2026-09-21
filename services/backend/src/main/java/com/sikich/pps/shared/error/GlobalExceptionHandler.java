@@ -15,7 +15,10 @@ import com.sikich.pps.planning.goal.GoalNotFoundException;
 import com.sikich.pps.planning.goal.InvalidGoalDatesException;
 import com.sikich.pps.planning.task.InvalidTaskDataException;
 import com.sikich.pps.planning.task.TaskNotFoundException;
+import com.sikich.pps.tracking.worksession.InvalidSessionDataException;
 import com.sikich.pps.tracking.worksession.SessionAlreadyActiveException;
+import com.sikich.pps.tracking.worksession.SessionNotActiveException;
+import com.sikich.pps.tracking.worksession.SessionNotFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -88,5 +91,23 @@ public class GlobalExceptionHandler {
 	@ResponseStatus(HttpStatus.CONFLICT)
 	public ApiError handleSessionAlreadyActive(SessionAlreadyActiveException exception) {
 		return ApiError.of("session_already_active", exception.getMessage());
+	}
+
+	@ExceptionHandler(SessionNotFoundException.class)
+	@ResponseStatus(HttpStatus.NOT_FOUND)
+	public ApiError handleSessionNotFound(SessionNotFoundException exception) {
+		return ApiError.of("session_not_found", exception.getMessage());
+	}
+
+	@ExceptionHandler(SessionNotActiveException.class)
+	@ResponseStatus(HttpStatus.CONFLICT)
+	public ApiError handleSessionNotActive(SessionNotActiveException exception) {
+		return ApiError.of("session_not_active", exception.getMessage());
+	}
+
+	@ExceptionHandler(InvalidSessionDataException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public ApiError handleInvalidSessionData(InvalidSessionDataException exception) {
+		return ApiError.of("invalid_session", exception.getMessage());
 	}
 }

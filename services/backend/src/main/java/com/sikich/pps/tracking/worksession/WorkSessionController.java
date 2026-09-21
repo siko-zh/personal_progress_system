@@ -1,8 +1,11 @@
 package com.sikich.pps.tracking.worksession;
 
+import java.util.UUID;
+
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -10,6 +13,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.sikich.pps.shared.security.CurrentUser;
+import com.sikich.pps.tracking.worksession.dto.CompleteSessionRequest;
 import com.sikich.pps.tracking.worksession.dto.StartSessionRequest;
 import com.sikich.pps.tracking.worksession.dto.WorkSessionResponse;
 
@@ -27,7 +31,23 @@ public class WorkSessionController {
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	public WorkSessionResponse start(@Valid @RequestBody StartSessionRequest request) {
-		return workSessionService.startSession(currentUser.id(), request);
+	public WorkSessionResponse start(
+			@RequestBody(required = false) @Valid StartSessionRequest request) {
+		return workSessionService.startSession(
+				currentUser.id(), request != null ? request : new StartSessionRequest(null));
+	}
+
+	@PostMapping("/{id}/complete")
+	public WorkSessionResponse complete(
+			@PathVariable UUID id,
+			@RequestBody(required = false) @Valid CompleteSessionRequest request) {
+		return workSessionService.completeSession(
+				currentUser.id(), id, request != null ? request : new CompleteSessionRequest(null, null));
+	}
+
+	@PostMapping("/{id}/abandon")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void abandon(@PathVariable UUID id) {
+		workSessionService.abandonSession(currentUser.id(), id);
 	}
 }

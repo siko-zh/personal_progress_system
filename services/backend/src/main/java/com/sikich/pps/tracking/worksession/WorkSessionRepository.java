@@ -11,6 +11,8 @@ public interface WorkSessionRepository extends JpaRepository<WorkSession, UUID> 
 
 	Optional<WorkSession> findByUserIdAndStatus(UUID userId, CompletionStatus status);
 
+	Optional<WorkSession> findByIdAndUserId(UUID id, UUID userId);
+
 	List<WorkSession> findAllByUserIdOrderByStartedAtDesc(UUID userId);
 
 	List<WorkSession> findAllByUserIdAndStartedAtBetweenOrderByStartedAtAsc(
