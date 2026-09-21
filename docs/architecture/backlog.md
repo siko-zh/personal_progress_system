@@ -595,12 +595,27 @@ AC:
 
 Зависит от: HB001.
 
-## [ ] SCH001 — Schedule windows
+## [x] SCH001 — Schedule windows
 
-`V10__create_schedule_windows.sql` по spec §4.8 (day_of_week, start/end,
-window_type, priority) + CRUD `/api/v1/schedule`.
-AC: тесты CRUD; валидация пересечений; Schedule Window остаётся persisted
-представлением доступности, расширенная семантика — в AV001 (v3.0).
+`V10__create_schedule_windows.sql` по spec §4.8: `day_of_week` ISO 1–7,
+`start/end_time`, `window_type` (DEEP_WORK/LIGHT_WORK/TRAINING/FLEXIBLE/REST),
+`priority` (LOW/MEDIUM/HIGH), check-constraints, индекс `(user_id, day)`.
+
+AC:
+
+- [x] CRUD `/api/v1/schedule` (+ фильтр `?dayOfWeek`); DELETE — жёсткое
+      удаление (окна — конфигурация, история не затрагивается)
+- [x] окна одного дня не пересекаются (детерминированная проверка при
+      create/update; решение 2026-09-21, AV001 может ослабить)
+- [x] тесты (13): CRUD, пересечения (create/update), инвертированное время,
+      неверный день, чужие окна, фильтры, 401, сериализация DTO
+- [x] `./mvnw test` — 141/141 зелёные
+
+Примечания:
+
+- `day_of_week` — `int` в БД (smallint не прошёл Hibernate validate);
+  расширенная семантика AVAILABLE/PREFERRED/AVOID/FIXED — в AV001.
+
 Зависит от: A005.
 
 ### Открытые вопросы к владельцу продукта

@@ -16,6 +16,8 @@ import com.sikich.pps.planning.goal.GoalNotFoundException;
 import com.sikich.pps.planning.goal.InvalidGoalDatesException;
 import com.sikich.pps.planning.task.InvalidTaskDataException;
 import com.sikich.pps.planning.task.TaskNotFoundException;
+import com.sikich.pps.planning.schedule.InvalidScheduleWindowException;
+import com.sikich.pps.planning.schedule.ScheduleWindowNotFoundException;
 import com.sikich.pps.tracking.habit.HabitNotFoundException;
 import com.sikich.pps.tracking.habit.InvalidHabitDataException;
 import com.sikich.pps.tracking.habit.InvalidHabitEntryException;
@@ -136,6 +138,18 @@ public class GlobalExceptionHandler {
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	public ApiError handleInvalidHabitData(InvalidHabitDataException exception) {
 		return ApiError.of("invalid_habit", exception.getMessage());
+	}
+
+	@ExceptionHandler(ScheduleWindowNotFoundException.class)
+	@ResponseStatus(HttpStatus.NOT_FOUND)
+	public ApiError handleScheduleWindowNotFound(ScheduleWindowNotFoundException exception) {
+		return ApiError.of("schedule_window_not_found", exception.getMessage());
+	}
+
+	@ExceptionHandler(InvalidScheduleWindowException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public ApiError handleInvalidScheduleWindow(InvalidScheduleWindowException exception) {
+		return ApiError.of("invalid_schedule_window", exception.getMessage());
 	}
 
 	@ExceptionHandler(UserNotFoundException.class)
