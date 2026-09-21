@@ -16,6 +16,8 @@ import com.sikich.pps.planning.goal.GoalNotFoundException;
 import com.sikich.pps.planning.goal.InvalidGoalDatesException;
 import com.sikich.pps.planning.task.InvalidTaskDataException;
 import com.sikich.pps.planning.task.TaskNotFoundException;
+import com.sikich.pps.tracking.habit.HabitNotFoundException;
+import com.sikich.pps.tracking.habit.InvalidHabitEntryException;
 import com.sikich.pps.tracking.worksession.InvalidSessionDataException;
 import com.sikich.pps.tracking.worksession.SessionAlreadyActiveException;
 import com.sikich.pps.tracking.worksession.SessionNotActiveException;
@@ -115,5 +117,23 @@ public class GlobalExceptionHandler {
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	public ApiError handleInvalidSessionData(InvalidSessionDataException exception) {
 		return ApiError.of("invalid_session", exception.getMessage());
+	}
+
+	@ExceptionHandler(HabitNotFoundException.class)
+	@ResponseStatus(HttpStatus.NOT_FOUND)
+	public ApiError handleHabitNotFound(HabitNotFoundException exception) {
+		return ApiError.of("habit_not_found", exception.getMessage());
+	}
+
+	@ExceptionHandler(InvalidHabitEntryException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public ApiError handleInvalidHabitEntry(InvalidHabitEntryException exception) {
+		return ApiError.of("invalid_entry", exception.getMessage());
+	}
+
+	@ExceptionHandler(UserNotFoundException.class)
+	@ResponseStatus(HttpStatus.NOT_FOUND)
+	public ApiError handleUserNotFound(UserNotFoundException exception) {
+		return ApiError.of("user_not_found", exception.getMessage());
 	}
 }

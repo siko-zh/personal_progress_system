@@ -555,11 +555,26 @@ AC:
 
 Зависит от: G002.
 
-## [ ] HB002 — Habit entry API
+## [x] HB002 — Habit entry API
 
-`V9__create_habit_entries.sql` по spec §4.7.
-AC: upsert по (habit_id, local_date) в таймзоне пользователя; статусы;
-minimum/normal различаются; тесты на дневные границы.
+`V9__create_habit_entries.sql` по spec §4.7 (upsert-ключ
+`(habit_id, local_date)`, статусы DONE/MINIMUM/SKIPPED, `skip_reason`).
+
+AC:
+
+- [x] `PUT /api/v1/habits/{id}/entries/{date}` — идемпотентный upsert
+      (повторная запись перезаписывает день); `GET .../entries?from&to`
+      (default — последние 30 дней)
+- [x] уровень DONE/MINIMUM валидируется сервером против normal/minimum
+      привычки; SKIPPED требует причину; причина только для SKIPPED
+- [x] BOOLEAN/OPTIONAL_RESULT — без value; TIME/COUNT — value обязателен
+- [x] дата — от клиента (mobile знает локальный день + офлайн-лог),
+      будущее в таймзоне пользователя — 400; дневные границы — таймзона
+      пользователя (решение 2026-09-21)
+- [x] тесты (14): DONE/MINIMUM, upsert-перезапись, валидации уровней,
+      SKIPPED-правила, BOOLEAN, будущее, чужая привычка, диапазон, 401
+- [x] `./mvnw test` — 116/116 зелёные
+
 Зависит от: HB001.
 
 ## [ ] HB004 — Habit CRUD API
