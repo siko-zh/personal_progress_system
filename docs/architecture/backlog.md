@@ -390,11 +390,21 @@ AC:
 
 Зависит от: G001.
 
-## [ ] G003 — Task entity
+## [x] G003 — Task entity
 
-`V5__create_tasks.sql` по spec §4.4 (task_type, estimated/minimum minutes,
-scheduled_start/end, status, priority, completed_at).
-AC: entity/repository; «minimum» не подаётся как normal.
+`V5__create_tasks.sql` по spec §4.4: FK `user_id` и `area_id` с cascade delete, `task_type` (DEEP_WORK/LIGHT_WORK/ROUTINE),
+`estimated_minutes` (> 0), `minimum_minutes` (> 0 и <= estimated_minutes), `scheduled_start`/`scheduled_end`,
+`status` (TODO/IN_PROGRESS/COMPLETED/SKIPPED/CANCELLED/ARCHIVED), `priority` (LOW/MEDIUM/HIGH), `completed_at`,
+индексы `(user_id)`, `(user_id, status)`, `(user_id, area_id)`, `(user_id, scheduled_start)`.
+
+AC:
+
+- [x] entity/repository: `findAllByUserIdOrderByCreatedAtDesc`, `findAllByUserIdAndStatusOrderByCreatedAtDesc`,
+      `findAllByUserIdAndAreaIdOrderByCreatedAtDesc`, `findByIdAndUserId`, `findAllByUserIdAndScheduledStartBetweenOrderByScheduledStartAsc`
+- [x] «minimum» не подаётся как normal: `minimum_minutes` четко отделен от `estimated_minutes` и валидируется на непревышение
+- [x] тесты: defaults, валидация лимитов времени и расписания, фильтрация по статусу/области, окно планирования, каскадное удаление
+- [x] `./mvnw test` — 40/40 зелёные
+
 Зависит от: G002.
 
 ## [ ] G004 — Goal CRUD

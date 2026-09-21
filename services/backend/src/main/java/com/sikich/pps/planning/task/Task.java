@@ -1,0 +1,209 @@
+package com.sikich.pps.planning.task;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "tasks")
+public class Task {
+
+	@Id
+	private UUID id;
+
+	@Column(name = "user_id", nullable = false)
+	private UUID userId;
+
+	@Column(name = "area_id")
+	private UUID areaId;
+
+	@Column(nullable = false)
+	private String title;
+
+	@Column
+	private String description;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "task_type", nullable = false)
+	private TaskType taskType;
+
+	@Column(name = "estimated_minutes")
+	private Integer estimatedMinutes;
+
+	@Column(name = "minimum_minutes")
+	private Integer minimumMinutes;
+
+	@Column(name = "scheduled_start")
+	private Instant scheduledStart;
+
+	@Column(name = "scheduled_end")
+	private Instant scheduledEnd;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false)
+	private TaskStatus status;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false)
+	private TaskPriority priority;
+
+	@Column(name = "created_at", nullable = false)
+	private Instant createdAt;
+
+	@Column(name = "updated_at", nullable = false)
+	private Instant updatedAt;
+
+	@Column(name = "completed_at")
+	private Instant completedAt;
+
+	protected Task() {
+	}
+
+	public Task(UUID id, UUID userId, UUID areaId, String title, String description, TaskType taskType,
+			Integer estimatedMinutes, Integer minimumMinutes, Instant scheduledStart, Instant scheduledEnd,
+			TaskPriority priority) {
+		validateMinutes(estimatedMinutes, minimumMinutes);
+		validateSchedule(scheduledStart, scheduledEnd);
+
+		Instant now = Instant.now();
+		this.id = id;
+		this.userId = userId;
+		this.areaId = areaId;
+		this.title = title;
+		this.description = description;
+		this.taskType = taskType != null ? taskType : TaskType.DEEP_WORK;
+		this.estimatedMinutes = estimatedMinutes;
+		this.minimumMinutes = minimumMinutes;
+		this.scheduledStart = scheduledStart;
+		this.scheduledEnd = scheduledEnd;
+		this.status = TaskStatus.TODO;
+		this.priority = priority != null ? priority : TaskPriority.MEDIUM;
+		this.createdAt = now;
+		this.updatedAt = now;
+	}
+
+	private static void validateMinutes(Integer estimatedMinutes, Integer minimumMinutes) {
+		if (estimatedMinutes != null && estimatedMinutes <= 0) {
+			throw new IllegalArgumentException("Estimated minutes must be positive");
+		}
+		if (minimumMinutes != null) {
+			if (minimumMinutes <= 0) {
+				throw new IllegalArgumentException("Minimum minutes must be positive");
+			}
+			if (estimatedMinutes != null && minimumMinutes > estimatedMinutes) {
+				throw new IllegalArgumentException("Minimum minutes cannot exceed estimated normal target");
+			}
+		}
+	}
+
+	private static void validateSchedule(Instant scheduledStart, Instant scheduledEnd) {
+		if (scheduledStart != null && scheduledEnd != null && scheduledEnd.isBefore(scheduledStart)) {
+			throw new IllegalArgumentException("Scheduled end cannot be before scheduled start");
+		}
+	}
+
+	@PreUpdate
+	void touchUpdatedAt() {
+		this.updatedAt = Instant.now();
+	}
+
+	public void markInProgress() {
+		this.status = TaskStatus.IN_PROGRESS;
+	}
+
+	public void complete() {
+		this.status = TaskStatus.COMPLETED;
+		this.completedAt = Instant.now();
+	}
+
+	public void skip() {
+		this.status = TaskStatus.SKIPPED;
+	}
+
+	public void cancel() {
+		this.status = TaskStatus.CANCELLED;
+	}
+
+	public UUID getId() {
+		return id;
+	}
+
+	public UUID getUserId() {
+		return userId;
+	}
+
+	public UUID getAreaId() {
+		return areaId;
+	}
+
+	public String getTitle() {
+		return title;
+	}
+
+	public String getDescription() {
+		return description;
+	}
+
+	public TaskType getTaskType() {
+		return taskType;
+	}
+
+	public Integer getEstimatedMinutes() {
+		return estimatedMinutes;
+	}
+
+	public Integer getMinimumMinutes() {
+		return minimumMinutes;
+	}
+
+	public Instant getScheduledStart() {
+		return scheduledStart;
+	}
+
+	public Instant getScheduledEnd() {
+		return scheduledEnd;
+	}
+
+	public TaskStatus getStatus() {
+		return status;
+	}
+
+	public TaskPriority getPriority() {
+		return priority;
+	}
+
+	public Instant getCreatedAt() {
+		return createdAt;
+	}
+
+	public Instant getUpdatedAt() {
+		return updatedAt;
+	}
+
+	public Instant getCompletedAt() {
+		return completedAt;
+	}
+
+	@Override
+	public boolean equals(Object other) {
+		if (this == other) {
+			return true;
+		}
+		if (!(other instanceof Task task)) {
+			return false;
+		}
+		return id != null && id.equals(task.id);
+	}
+
+	@Override
+	public int hashCode() {
+		return id == null ? 0 : id.hashCode();
+	}
+}
