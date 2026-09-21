@@ -37,3 +37,8 @@ app:
       secret: ${JWT_SECRET:}
       access-token-ttl: 15m
       refresh-token-ttl: 30d
+  ai:
+    deepseek:
+      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+      api-key: ${DEEPSEEK_API_KEY:}
+      model: ${DEEPSEEK_MODEL:deepseek-chat}

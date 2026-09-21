@@ -720,13 +720,33 @@ AC:
 
 Зависит от: HB002.
 
-## [ ] AI001 — PlanningModelProvider port + adapter
+## [x] AI001 — PlanningModelProvider port + adapter
 
 Порт `PlanningModelProvider` в application-слое, адаптер (DeepSeek) — в
 infrastructure (§55). Domain потребляет только валидированные структуры,
 не сырой текст. Ключ через env, без хардкода.
-AC: domain не зависит от провайдера; provider подменяется в тестах;
-интеграционный тест адаптера опционален (по ключу).
+
+AC:
+
+- [x] порт `PlanningModelProvider.generateStructuredJson(system, user)` в
+      `integrations.ai`; провайдер подменяется в тестах
+- [x] `DeepSeekPlanningModelProvider`: OpenAI-совместимый `/chat/completions`,
+      `response_format json_object`, конфиг (`base-url`, `api-key`, `model`,
+      timeouts) через `app.ai.deepseek.*`; без ключа — понятная ошибка при
+      вызове, приложение стартует
+- [x] ошибки провайдера → `AiProviderException` → 503 `ai_unavailable`
+      (без утечки деталей)
+- [x] тесты (5, чистые unit без Spring/Testcontainers): успех, нет ключа,
+      500 провайдера, неверная форма ответа, не-JSON — через JDK HttpServer
+- [x] `./mvnw test` — 170/170 зелёные
+
+Примечания:
+
+- adapter не вызывается из domain напрямую — только через порт;
+- живой вызов к настоящему DeepSeek API не выполнялся (тратит баланс ключа);
+  выполняется по готовности ключа в `.env`.
+
+Зависит от: нет (инфраструктурный задел для AI002).
 
 ## [ ] AI002 — NL habit proposal
 
@@ -983,3 +1003,4 @@ K001–K004 по spec §35. **Только при явно обоснованн�
 | 2026-09-20 | Принята спецификация v3.0: AI-персонализация (NL-создание привычек и доступности, proposals, подтверждение). Инвариант: AI предлагает → backend валидирует → пользователь подтверждает | spec v3.0 §0.4, §55.1 |
 | 2026-09-21 | G002–G004 (Gemini): `task_type` по умолчанию `DEEP_WORK` (спек не перечисляет типы); `area_id` в tasks nullable; статусы задач с `SKIPPED`/`CANCELLED`; `DELETE /goals` архивирует, `?hard=true` — жёсткое удаление; чужой ресурс → 404 без утечки ID | G002, G003, G004 |
 | 2026-09-21 | Одна активная сессия на пользователя: второй старт → 409 (защита аналитики от задвоения минут) | T002 |
+| 2026-09-21 | AI-провайдер: настоящий DeepSeek API, ключ в локальном `.env` (`DEEPSEEK_API_KEY`); траты ключа без команды не производить | AI001 |

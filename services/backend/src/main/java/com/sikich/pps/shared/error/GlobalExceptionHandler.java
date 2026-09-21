@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.sikich.pps.identity.user.InvalidProfileDataException;
+import com.sikich.pps.integrations.ai.AiProviderException;
 import com.sikich.pps.planning.availability.AvailabilityNotFoundException;
 import com.sikich.pps.planning.availability.InvalidAvailabilityException;
 import com.sikich.pps.planning.goal.GoalNotFoundException;
@@ -31,6 +32,12 @@ import com.sikich.pps.tracking.worksession.SessionNotFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+	@ExceptionHandler(AiProviderException.class)
+	@ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+	public ApiError handleAiProvider(AiProviderException exception) {
+		return ApiError.of("ai_unavailable", "AI service is temporarily unavailable");
+	}
 
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
