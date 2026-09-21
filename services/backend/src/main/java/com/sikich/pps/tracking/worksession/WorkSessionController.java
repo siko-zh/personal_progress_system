@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.sikich.pps.shared.security.CurrentUser;
 import com.sikich.pps.tracking.worksession.dto.CompleteSessionRequest;
+import com.sikich.pps.tracking.worksession.dto.ManualSessionRequest;
 import com.sikich.pps.tracking.worksession.dto.StartSessionRequest;
 import com.sikich.pps.tracking.worksession.dto.WorkSessionResponse;
 
@@ -49,5 +50,12 @@ public class WorkSessionController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void abandon(@PathVariable UUID id) {
 		workSessionService.abandonSession(currentUser.id(), id);
+	}
+
+	@PostMapping("/manual")
+	@ResponseStatus(HttpStatus.CREATED)
+	public WorkSessionResponse createManual(
+			@Valid @RequestBody ManualSessionRequest request) {
+		return workSessionService.createManualSession(currentUser.id(), request);
 	}
 }

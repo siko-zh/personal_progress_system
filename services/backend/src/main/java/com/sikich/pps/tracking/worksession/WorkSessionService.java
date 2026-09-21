@@ -1,6 +1,7 @@
 package com.sikich.pps.tracking.worksession;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -10,6 +11,7 @@ import com.sikich.pps.planning.task.Task;
 import com.sikich.pps.planning.task.TaskNotFoundException;
 import com.sikich.pps.planning.task.TaskRepository;
 import com.sikich.pps.tracking.worksession.dto.CompleteSessionRequest;
+import com.sikich.pps.tracking.worksession.dto.ManualSessionRequest;
 import com.sikich.pps.tracking.worksession.dto.StartSessionRequest;
 import com.sikich.pps.tracking.worksession.dto.WorkSessionResponse;
 
@@ -78,5 +80,31 @@ public class WorkSessionService {
 
 		session.abandon();
 		workSessionRepository.save(session);
+	}
+
+	public WorkSessionResponse createManualSession(UUID userId, ManualSessionRequest request) {
+		UUID taskId = request.taskId();
+		if (taskId != null) {
+			taskRepository.findByIdAndUserId(taskId, userId)
+					.orElseThrow(() -> new TaskNotFoundException(taskId));
+		}
+
+		Instant startedAt = request.startedAt() != null
+				? request.startedAt()
+				: Instant.now().minus(request.durationMinutes(), ChronoUnit.MINUTES);
+		if (startedAt.isAfter(Instant.now())) {
+			throw new InvalidSessionDataException("Session cannot start in the future");
+		}
+
+		try {
+			WorkSession session = new WorkSession(
+					UUID.randomUUID(), userId, taskId, startedAt, TrackingMethod.MANUAL);
+			session.completeManual(startedAt, request.durationMinutes(), request.resultNote());
+
+			return WorkSessionResponse.from(workSessionRepository.save(session));
+		}
+		catch (IllegalArgumentException exception) {
+			throw new InvalidSessionDataException(exception.getMessage());
+		}
 	}
 }

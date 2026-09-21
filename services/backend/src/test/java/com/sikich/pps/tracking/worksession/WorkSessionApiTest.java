@@ -3,11 +3,15 @@ package com.sikich.pps.tracking.worksession;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +47,9 @@ class WorkSessionApiTest extends AbstractIntegrationTest {
 
 	@Autowired
 	private JwtTokenService jwtTokenService;
+
+	@Autowired
+	private WorkSessionRepository workSessionRepository;
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
@@ -288,8 +295,125 @@ class WorkSessionApiTest extends AbstractIntegrationTest {
 				.andExpect(status().isUnauthorized());
 	}
 
-	private UUID startSession(String token, UUID taskId) throws Exception {
-		String content = taskId == null ? "{}" : "{\"taskId\":\"%s\"}".formatted(taskId);
+	@Test
+	void createManualSessionWithExplicitStart() throws Exception {
+		String payload = """
+				{"taskId":"%s","startedAt":"2026-09-21T10:00:00Z",
+				 "durationMinutes":60,"resultNote":"Java study"}
+				""".formatted(task1.getId());
+
+		String body = mockMvc.perform(post("/api/v1/work-sessions/manual")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(payload))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.status").value("COMPLETED"))
+				.andExpect(jsonPath("$.trackingMethod").value("MANUAL"))
+				.andExpect(jsonPath("$.durationMinutes").value(60))
+				.andExpect(jsonPath("$.taskId").value(task1.getId().toString()))
+				.andExpect(jsonPath("$.resultNote").value("Java study"))
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+
+		UUID sessionId = UUID.fromString(objectMapper.readTree(body).get("id").asText());
+		WorkSession session = workSessionRepository.findById(sessionId).orElseThrow();
+
+		assertEquals(Instant.parse("2026-09-21T10:00:00Z"), session.getStartedAt());
+		assertEquals(Instant.parse("2026-09-21T11:00:00Z"), session.getEndedAt());
+	}
+
+	@Test
+	void createManualSessionDefaultsStartToNow() throws Exception {
+		String body = mockMvc.perform(post("/api/v1/work-sessions/manual")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"durationMinutes\":45}"))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.durationMinutes").value(45))
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+
+		UUID sessionId = UUID.fromString(objectMapper.readTree(body).get("id").asText());
+		WorkSession session = workSessionRepository.findById(sessionId).orElseThrow();
+
+		assertTrue(Duration.between(session.getEndedAt(), Instant.now()).abs().toMinutes() < 2);
+		assertEquals(session.getStartedAt().plus(45, ChronoUnit.MINUTES), session.getEndedAt());
+	}
+
+	@Test
+	void manualSessionRejectsInvalidDuration() throws Exception {
+		mockMvc.perform(post("/api/v1/work-sessions/manual")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"durationMinutes\":0}"))
+				.andExpect(status().isBadRequest());
+
+		mockMvc.perform(post("/api/v1/work-sessions/manual")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"durationMinutes\":2000}"))
+				.andExpect(status().isBadRequest());
+
+		mockMvc.perform(post("/api/v1/work-sessions/manual")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void manualSessionRejectsFutureStart() throws Exception {
+		String future = Instant.now().plus(1, ChronoUnit.HOURS).toString();
+		String payload = """
+				{"startedAt":"%s","durationMinutes":30}
+				""".formatted(future);
+
+		mockMvc.perform(post("/api/v1/work-sessions/manual")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(payload))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("invalid_session"));
+	}
+
+	@Test
+	void manualSessionWithForeignTaskIsRejected() throws Exception {
+		Task foreignTask = taskRepository.save(new Task(
+				UUID.randomUUID(), user2.getId(), null, "Other", null,
+				TaskType.DEEP_WORK, 30, 10, null, null, TaskPriority.MEDIUM));
+		String payload = """
+				{"taskId":"%s","durationMinutes":30}
+				""".formatted(foreignTask.getId());
+
+		mockMvc.perform(post("/api/v1/work-sessions/manual")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(payload))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void manualSessionWorksWhileTimerIsActive() throws Exception {
+		startSession(token1, task1.getId());
+
+		mockMvc.perform(post("/api/v1/work-sessions/manual")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"durationMinutes\":20}"))
+				.andExpect(status().isCreated());
+	}
+
+	@Test
+	void unauthenticatedManualIsRejected() throws Exception {
+		mockMvc.perform(post("/api/v1/work-sessions/manual")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"durationMinutes\":20}"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	private UUID startSession(String token, UUID taskId) throws Exception {		String content = taskId == null ? "{}" : "{\"taskId\":\"%s\"}".formatted(taskId);
 		String body = mockMvc.perform(post("/api/v1/work-sessions")
 						.header("Authorization", "Bearer " + token)
 						.contentType(MediaType.APPLICATION_JSON)

@@ -497,10 +497,22 @@ AC:
 
 Зависит от: T002.
 
-## [ ] T004 — Manual session API
+## [x] T004 — Manual session API
 
-Ручная сессия (duration + optional result_note).
-AC: валидация duration > 0; tracking_method = MANUAL; тесты.
+`POST /api/v1/work-sessions/manual` (ручная сессия: duration + result_note).
+
+AC:
+
+- [x] валидация: duration обязателен, 1..1440 мин (защита от опечаток единиц);
+      `startedAt` опционален (default = now − duration), будущее — 400
+- [x] `tracking_method = MANUAL`, статус сразу COMPLETED, end = start + duration
+- [x] ручная сессия не требует отсутствия активного таймера (запись о прошлом,
+      не бегущий таймер) — решение 2026-09-21
+- [x] задача проверяется на принадлежность; тесты (7): 201 с явным/default
+      стартом, 400 на duration/будущее, 404 чужая задача, параллельно с
+      таймером, 401
+- [x] `./mvnw test` — 91/91 зелёные
+
 Зависит от: T003.
 
 ## [ ] T005 — Skip reason API
