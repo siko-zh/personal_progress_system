@@ -15,6 +15,7 @@ import com.sikich.pps.planning.goal.GoalNotFoundException;
 import com.sikich.pps.planning.goal.InvalidGoalDatesException;
 import com.sikich.pps.planning.task.InvalidTaskDataException;
 import com.sikich.pps.planning.task.TaskNotFoundException;
+import com.sikich.pps.tracking.worksession.SessionAlreadyActiveException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -81,5 +82,11 @@ public class GlobalExceptionHandler {
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	public ApiError handleInvalidTaskData(InvalidTaskDataException exception) {
 		return ApiError.of("invalid_task", exception.getMessage());
+	}
+
+	@ExceptionHandler(SessionAlreadyActiveException.class)
+	@ResponseStatus(HttpStatus.CONFLICT)
+	public ApiError handleSessionAlreadyActive(SessionAlreadyActiveException exception) {
+		return ApiError.of("session_already_active", exception.getMessage());
 	}
 }

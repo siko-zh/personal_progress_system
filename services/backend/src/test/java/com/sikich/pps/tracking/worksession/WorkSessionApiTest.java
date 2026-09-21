@@ -1,0 +1,145 @@
+package com.sikich.pps.tracking.worksession;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.sikich.pps.identity.user.User;
+import com.sikich.pps.identity.user.UserRepository;
+import com.sikich.pps.planning.task.Task;
+import com.sikich.pps.planning.task.TaskPriority;
+import com.sikich.pps.planning.task.TaskRepository;
+import com.sikich.pps.planning.task.TaskType;
+import com.sikich.pps.shared.security.JwtTokenService;
+import com.sikich.pps.support.AbstractIntegrationTest;
+
+@AutoConfigureMockMvc
+@Transactional
+class WorkSessionApiTest extends AbstractIntegrationTest {
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@Autowired
+	private UserRepository userRepository;
+
+	@Autowired
+	private TaskRepository taskRepository;
+
+	@Autowired
+	private JwtTokenService jwtTokenService;
+
+	private User user1;
+	private User user2;
+	private String token1;
+	private String token2;
+	private Task task1;
+
+	@BeforeEach
+	void setupData() {
+		user1 = createUser();
+		user2 = createUser();
+		token1 = jwtTokenService.createAccessToken(user1);
+		token2 = jwtTokenService.createAccessToken(user2);
+		task1 = taskRepository.save(new Task(
+				UUID.randomUUID(), user1.getId(), null, "Kafka consumer", null,
+				TaskType.DEEP_WORK, 90, 20, null, null, TaskPriority.HIGH));
+	}
+
+	@Test
+	void unauthenticatedRequestIsRejected() throws Exception {
+		mockMvc.perform(post("/api/v1/work-sessions")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"taskId\":null}"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void startSessionCreatesRunningTimer() throws Exception {
+		mockMvc.perform(post("/api/v1/work-sessions")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"taskId\":\"%s\"}".formatted(task1.getId())))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.id").isNotEmpty())
+				.andExpect(jsonPath("$.userId").value(user1.getId().toString()))
+				.andExpect(jsonPath("$.taskId").value(task1.getId().toString()))
+				.andExpect(jsonPath("$.status").value("RUNNING"))
+				.andExpect(jsonPath("$.trackingMethod").value("TIMER"))
+				.andExpect(jsonPath("$.startedAt").exists());
+	}
+
+	@Test
+	void startSessionWithoutTask() throws Exception {
+		mockMvc.perform(post("/api/v1/work-sessions")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.taskId", org.hamcrest.Matchers.nullValue()));
+	}
+
+	@Test
+	void secondStartWhileRunningIsRejected() throws Exception {
+		mockMvc.perform(post("/api/v1/work-sessions")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"taskId\":\"%s\"}".formatted(task1.getId())))
+				.andExpect(status().isCreated());
+
+		mockMvc.perform(post("/api/v1/work-sessions")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("session_already_active"));
+	}
+
+	@Test
+	void otherUserCanStartOwnSession() throws Exception {
+		mockMvc.perform(post("/api/v1/work-sessions")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isCreated());
+
+		mockMvc.perform(post("/api/v1/work-sessions")
+						.header("Authorization", "Bearer " + token2)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isCreated());
+	}
+
+	@Test
+	void startSessionWithForeignTaskIsRejected() throws Exception {
+		Task foreignTask = taskRepository.save(new Task(
+				UUID.randomUUID(), user2.getId(), null, "Other", null,
+				TaskType.DEEP_WORK, 30, 10, null, null, TaskPriority.MEDIUM));
+
+		mockMvc.perform(post("/api/v1/work-sessions")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"taskId\":\"%s\"}".formatted(foreignTask.getId())))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("task_not_found"));
+	}
+
+	private User createUser() {
+		return userRepository.save(new User(
+				UUID.randomUUID(),
+				"session-api-" + UUID.randomUUID() + "@example.com",
+				"hash",
+				"Europe/Prague",
+				"ru"));
+	}
+}
