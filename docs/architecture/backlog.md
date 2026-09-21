@@ -441,10 +441,23 @@ AC:
 
 Зависит от: G003.
 
-## [ ] T001 — Work session entity
+## [x] T001 — Work session entity
 
-`V6__create_work_sessions.sql` по spec §4.5 (tracking_method: TIMER/MANUAL/IMPORTED).
-AC: entity/repository; duration_minutes консистентен с started/ended.
+`V6__create_work_sessions.sql` по spec §4.5: `tracking_method`
+(TIMER/MANUAL/IMPORTED), `completion_status` (RUNNING/COMPLETED/ABANDONED),
+`task_id` nullable (ручная сессия может быть без задачи), check-constraints
+(duration > 0, ended ≥ started), индексы `(user_id, started_at)`,
+`(user_id, task_id)`.
+
+AC:
+
+- [x] entity/repository: активная сессия, история, окно по датам, по задаче
+- [x] `complete()` считает duration на entity из started/ended;
+      `completeManual()` — end из duration; `abandon()` — без результата
+- [x] тесты (7): RUNNING-defaults, активная сессия, консистентность duration,
+      инвертированный end, manual-математика, окно, abandon
+- [x] `./mvnw test` — 68/68 зелёные
+
 Зависит от: G003.
 
 ## [ ] T002 — Start session API
