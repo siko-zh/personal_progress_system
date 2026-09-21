@@ -577,12 +577,22 @@ AC:
 
 Зависит от: HB001.
 
-## [ ] HB004 — Habit CRUD API
+## [x] HB004 — Habit CRUD API
 
 `GET/POST /api/v1/habits`, `GET/PATCH /api/v1/habits/{id}`, архивация через
 `active=false`. Нужен для ручной конфигурации (§48.4), AI002/AI005 и UI.
-AC: ownership; валидация measurement/frequency/targets; JSONB-поля
-принимаются и отдаются как JSON-строки; тесты.
+
+AC:
+
+- [x] ownership везде; area проверяется на принадлежность
+- [x] валидация measurement/frequency/targets (+ minimum ≤ normal);
+      JSONB-поля — синтаксическая проверка JSON, хранятся/отдаются как строки
+- [x] DELETE архивирует (`active=false`), `?hard=true` — удаляет с каскадом
+      на entries
+- [x] тесты (12): CRUD, чужие ресурсы/area, валидации, фильтры active/areaId,
+      сериализация DTO, сквозной flow «создать привычку → записать entry»
+- [x] `./mvnw test` — 128/128 зелёные
+
 Зависит от: HB001.
 
 ## [ ] SCH001 — Schedule windows
