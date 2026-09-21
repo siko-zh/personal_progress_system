@@ -114,6 +114,66 @@ public class Task {
 		this.updatedAt = Instant.now();
 	}
 
+	public void update(String title, String description, TaskType taskType, Integer estimatedMinutes,
+			Integer minimumMinutes, Instant scheduledStart, Instant scheduledEnd, TaskPriority priority,
+			TaskStatus status, UUID areaId) {
+		Integer effectiveEstimated = estimatedMinutes != null ? estimatedMinutes : this.estimatedMinutes;
+		Integer effectiveMinimum = minimumMinutes != null ? minimumMinutes : this.minimumMinutes;
+		validateMinutes(effectiveEstimated, effectiveMinimum);
+
+		Instant effectiveStart = scheduledStart != null ? scheduledStart : this.scheduledStart;
+		Instant effectiveEnd = scheduledEnd != null ? scheduledEnd : this.scheduledEnd;
+		validateSchedule(effectiveStart, effectiveEnd);
+
+		if (title != null && !title.isBlank()) {
+			this.title = title;
+		}
+		if (description != null) {
+			this.description = description;
+		}
+		if (taskType != null) {
+			this.taskType = taskType;
+		}
+		if (estimatedMinutes != null) {
+			this.estimatedMinutes = estimatedMinutes;
+		}
+		if (minimumMinutes != null) {
+			this.minimumMinutes = minimumMinutes;
+		}
+		if (scheduledStart != null) {
+			this.scheduledStart = scheduledStart;
+		}
+		if (scheduledEnd != null) {
+			this.scheduledEnd = scheduledEnd;
+		}
+		if (priority != null) {
+			this.priority = priority;
+		}
+		if (areaId != null) {
+			this.areaId = areaId;
+		}
+		if (status != null) {
+			applyStatus(status);
+		}
+	}
+
+	public void archive() {
+		this.status = TaskStatus.ARCHIVED;
+	}
+
+	private void applyStatus(TaskStatus status) {
+		if (status == TaskStatus.COMPLETED && this.status != TaskStatus.COMPLETED) {
+			complete();
+		}
+		else if (this.status == TaskStatus.COMPLETED && status != TaskStatus.COMPLETED) {
+			this.completedAt = null;
+			this.status = status;
+		}
+		else {
+			this.status = status;
+		}
+	}
+
 	public void markInProgress() {
 		this.status = TaskStatus.IN_PROGRESS;
 	}

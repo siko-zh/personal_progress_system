@@ -1,0 +1,46 @@
+package com.sikich.pps.planning.task.dto;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import com.sikich.pps.planning.task.Task;
+import com.sikich.pps.planning.task.TaskPriority;
+import com.sikich.pps.planning.task.TaskStatus;
+import com.sikich.pps.planning.task.TaskType;
+
+public record TaskResponse(
+		UUID id,
+		UUID userId,
+		UUID areaId,
+		String title,
+		String description,
+		TaskType taskType,
+		Integer estimatedMinutes,
+		Integer minimumMinutes,
+		Instant scheduledStart,
+		Instant scheduledEnd,
+		TaskStatus status,
+		TaskPriority priority,
+		Instant completedAt,
+		Instant createdAt,
+		Instant updatedAt) {
+
+	public static TaskResponse from(Task task) {
+		return new TaskResponse(
+				task.getId(),
+				task.getUserId(),
+				task.getAreaId(),
+				task.getTitle(),
+				task.getDescription(),
+				task.getTaskType(),
+				task.getEstimatedMinutes(),
+				task.getMinimumMinutes(),
+				task.getScheduledStart(),
+				task.getScheduledEnd(),
+				task.getStatus(),
+				task.getPriority(),
+				task.getCompletedAt(),
+				task.getCreatedAt(),
+				task.getUpdatedAt());
+	}
+}

@@ -11,6 +11,11 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.sikich.pps.planning.goal.GoalNotFoundException;
+import com.sikich.pps.planning.goal.InvalidGoalDatesException;
+import com.sikich.pps.planning.task.InvalidTaskDataException;
+import com.sikich.pps.planning.task.TaskNotFoundException;
+
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -54,15 +59,27 @@ public class GlobalExceptionHandler {
 		return ApiError.of("invalid_timezone", exception.getMessage());
 	}
 
-	@ExceptionHandler(com.sikich.pps.planning.goal.GoalNotFoundException.class)
+	@ExceptionHandler(GoalNotFoundException.class)
 	@ResponseStatus(HttpStatus.NOT_FOUND)
-	public ApiError handleGoalNotFound(com.sikich.pps.planning.goal.GoalNotFoundException exception) {
+	public ApiError handleGoalNotFound(GoalNotFoundException exception) {
 		return ApiError.of("goal_not_found", exception.getMessage());
 	}
 
-	@ExceptionHandler(com.sikich.pps.planning.goal.InvalidGoalDatesException.class)
+	@ExceptionHandler(InvalidGoalDatesException.class)
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
-	public ApiError handleInvalidGoalDates(com.sikich.pps.planning.goal.InvalidGoalDatesException exception) {
+	public ApiError handleInvalidGoalDates(InvalidGoalDatesException exception) {
 		return ApiError.of("invalid_goal_dates", exception.getMessage());
+	}
+
+	@ExceptionHandler(TaskNotFoundException.class)
+	@ResponseStatus(HttpStatus.NOT_FOUND)
+	public ApiError handleTaskNotFound(TaskNotFoundException exception) {
+		return ApiError.of("task_not_found", exception.getMessage());
+	}
+
+	@ExceptionHandler(InvalidTaskDataException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public ApiError handleInvalidTaskData(InvalidTaskDataException exception) {
+		return ApiError.of("invalid_task", exception.getMessage());
 	}
 }

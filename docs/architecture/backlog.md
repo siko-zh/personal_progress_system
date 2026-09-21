@@ -421,10 +421,24 @@ AC:
 
 Зависит от: G001.
 
-## [ ] G005 — Task CRUD
+## [x] G005 — Task CRUD
 
-`/api/v1/tasks` + `PATCH /tasks/{id}`.
-AC: ownership; фильтры (status, area); тесты.
+`/api/v1/tasks`: GET list (фильтры `?status`, `?areaId`), POST 201,
+GET id, PATCH, DELETE (archive по умолчанию, `?hard=true`).
+
+AC:
+
+- [x] ownership: `CurrentUser.id()` + `findByIdAndUserId`; area проверяется
+      через `AreaRepository.findByIdAndUserId` — чужая area → 404
+- [x] частичный PATCH: COMPLETED выставляет `completed_at`, возврат из
+      COMPLETED — очищает; `minimum ≤ estimated`, окно расписания валидны
+      (domain-правила в `Task.update`, исключения → 400 `invalid_task`)
+- [x] фильтры статуса и области; DTO `TaskResponse`, не entity
+- [x] тесты (`TaskApiTest`, 12): CRUD, чужие ресурсы, чужая area, минуты,
+      расписание, completedAt-переходы, сериализация DTO
+- [x] `./mvnw test` — 61/61 зелёные
+- [x] live smoke: 201/200/401, complete с completedAt, archive 204
+
 Зависит от: G003.
 
 ## [ ] T001 — Work session entity
@@ -799,3 +813,4 @@ K001–K004 по spec §35. **Только при явно обоснованн�
 | 2026-09-17 | Email-верификация не нужна в MVP (личное приложение) | A003 |
 | 2026-09-17 | Rate limiting: in-memory на MVP, Redis-backed в Phase 9 | A003 |
 | 2026-09-20 | Принята спецификация v3.0: AI-персонализация (NL-создание привычек и доступности, proposals, подтверждение). Инвариант: AI предлагает → backend валидирует → пользователь подтверждает | spec v3.0 §0.4, §55.1 |
+| 2026-09-21 | G002–G004 (Gemini): `task_type` по умолчанию `DEEP_WORK` (спек не перечисляет типы); `area_id` в tasks nullable; статусы задач с `SKIPPED`/`CANCELLED`; `DELETE /goals` архивирует, `?hard=true` — жёсткое удаление; чужой ресурс → 404 без утечки ID | G002, G003, G004 |
