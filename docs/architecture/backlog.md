@@ -700,12 +700,24 @@ AC:
 
 Зависит от: SCH001.
 
-## [ ] HB003 — Habit revisions
+## [x] HB003 — Habit revisions
 
 `HabitRevision` (§52): version, changed_fields, previous/new values, source
 (USER_UI / USER_NATURAL_LANGUAGE / AI_PROPOSAL_CONFIRMED / SYSTEM_MIGRATION).
-AC: правка привычки не мутирует исторические Habit Entries / Work Sessions /
-Momentum snapshots (spec §4.6, §54.4); тесты historical integrity.
+
+AC:
+
+- [x] `V14__create_habit_revisions.sql`: unique `(habit_id, version)`,
+      `changed_fields text[]`, values — jsonb
+- [x] каждый PATCH привычки пишет ревизию только при реальных изменениях
+      (diff before/after); версии инкрементны; `GET /habits/{id}/revisions`
+- [x] источник фиксируется (UI → USER_UI; AI005 передаст свои)
+- [x] правка привычки не мутирует Habit Entries / Work Sessions — entries
+      хранят значения на момент записи; тест historical integrity
+- [x] тесты (6): diff-ревизия, no-change без ревизии, инкремент версий,
+      неизменяемость entry, чужая привычка 404, 401
+- [x] `./mvnw test` — 165/165 зелёные
+
 Зависит от: HB002.
 
 ## [ ] AI001 — PlanningModelProvider port + adapter

@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.sikich.pps.shared.security.CurrentUser;
 import com.sikich.pps.tracking.habit.dto.CreateHabitRequest;
 import com.sikich.pps.tracking.habit.dto.HabitResponse;
+import com.sikich.pps.tracking.habit.dto.HabitRevisionResponse;
 import com.sikich.pps.tracking.habit.dto.UpdateHabitRequest;
 
 @RestController
@@ -54,7 +55,12 @@ public class HabitController {
 
 	@PatchMapping("/{id}")
 	public HabitResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateHabitRequest request) {
-		return habitService.updateHabit(currentUser.id(), id, request);
+		return habitService.updateHabit(currentUser.id(), id, request, RevisionSource.USER_UI);
+	}
+
+	@GetMapping("/{id}/revisions")
+	public List<HabitRevisionResponse> listRevisions(@PathVariable UUID id) {
+		return habitService.listRevisions(currentUser.id(), id);
 	}
 
 	@DeleteMapping("/{id}")

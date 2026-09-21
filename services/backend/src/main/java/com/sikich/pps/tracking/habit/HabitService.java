@@ -1,7 +1,11 @@
 package com.sikich.pps.tracking.habit;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.sikich.pps.planning.area.AreaRepository;
 import com.sikich.pps.tracking.habit.dto.CreateHabitRequest;
 import com.sikich.pps.tracking.habit.dto.HabitResponse;
+import com.sikich.pps.tracking.habit.dto.HabitRevisionResponse;
 import com.sikich.pps.tracking.habit.dto.UpdateHabitRequest;
 
 import tools.jackson.core.JacksonException;
@@ -19,12 +24,14 @@ import tools.jackson.databind.ObjectMapper;
 public class HabitService {
 
 	private final HabitRepository habitRepository;
+	private final HabitRevisionRepository habitRevisionRepository;
 	private final AreaRepository areaRepository;
 	private final ObjectMapper objectMapper;
 
-	public HabitService(HabitRepository habitRepository, AreaRepository areaRepository,
-			ObjectMapper objectMapper) {
+	public HabitService(HabitRepository habitRepository, HabitRevisionRepository habitRevisionRepository,
+			AreaRepository areaRepository, ObjectMapper objectMapper) {
 		this.habitRepository = habitRepository;
+		this.habitRevisionRepository = habitRevisionRepository;
 		this.areaRepository = areaRepository;
 		this.objectMapper = objectMapper;
 	}
@@ -84,7 +91,7 @@ public class HabitService {
 				.orElseThrow(() -> new HabitNotFoundException(id)));
 	}
 
-	public HabitResponse updateHabit(UUID userId, UUID id, UpdateHabitRequest request) {
+	public HabitResponse updateHabit(UUID userId, UUID id, UpdateHabitRequest request, RevisionSource source) {
 		Habit habit = habitRepository.findByIdAndUserId(id, userId)
 				.orElseThrow(() -> new HabitNotFoundException(id));
 
@@ -95,6 +102,7 @@ public class HabitService {
 		validateJson(request.preferredTimeWindows(), "preferredTimeWindows");
 		validateJson(request.avoidTimeWindows(), "avoidTimeWindows");
 
+		Map<String, Object> before = snapshot(habit, request);
 		try {
 			habit.update(
 					request.title() != null ? request.title().trim() : null,
@@ -114,8 +122,21 @@ public class HabitService {
 		catch (IllegalArgumentException exception) {
 			throw new InvalidHabitDataException(exception.getMessage());
 		}
+		Map<String, Object> after = snapshot(habit, request);
+		recordRevision(habit.getId(), before, after, source);
 
 		return HabitResponse.from(habitRepository.save(habit));
+	}
+
+	@Transactional(readOnly = true)
+	public List<HabitRevisionResponse> listRevisions(UUID userId, UUID habitId) {
+		habitRepository.findByIdAndUserId(habitId, userId)
+				.orElseThrow(() -> new HabitNotFoundException(habitId));
+
+		return habitRevisionRepository.findAllByHabitIdOrderByVersionAsc(habitId)
+				.stream()
+				.map(HabitRevisionResponse::from)
+				.toList();
 	}
 
 	public void deleteHabit(UUID userId, UUID id, boolean hard) {
@@ -134,6 +155,82 @@ public class HabitService {
 	private void requireAreaOfUser(UUID areaId, UUID userId) {
 		areaRepository.findByIdAndUserId(areaId, userId)
 				.orElseThrow(() -> new HabitNotFoundException(areaId));
+	}
+
+	private void recordRevision(UUID habitId, Map<String, Object> before, Map<String, Object> after,
+			RevisionSource source) {
+		Map<String, Object> previousValues = new LinkedHashMap<>();
+		Map<String, Object> newValues = new LinkedHashMap<>();
+		for (String field : before.keySet()) {
+			if (!Objects.equals(before.get(field), after.get(field))) {
+				previousValues.put(field, before.get(field));
+				newValues.put(field, after.get(field));
+			}
+		}
+		if (previousValues.isEmpty()) {
+			return;
+		}
+
+		int version = habitRevisionRepository.findTopByHabitIdOrderByVersionDesc(habitId)
+				.map(revision -> revision.getVersion() + 1)
+				.orElse(1);
+
+		habitRevisionRepository.save(new HabitRevision(
+				UUID.randomUUID(),
+				habitId,
+				version,
+				previousValues.keySet().stream().collect(Collectors.toList()),
+				previousValues,
+				newValues,
+				source));
+	}
+
+	private Map<String, Object> snapshot(Habit habit, UpdateHabitRequest request) {
+		Map<String, Object> values = new LinkedHashMap<>();
+		if (request.title() != null) {
+			values.put("title", habit.getTitle());
+		}
+		if (request.description() != null) {
+			values.put("description", habit.getDescription());
+		}
+		if (request.areaId() != null) {
+			values.put("areaId", stringify(habit.getAreaId()));
+		}
+		if (request.measurementType() != null) {
+			values.put("measurementType", habit.getMeasurementType().name());
+		}
+		if (request.frequencyType() != null) {
+			values.put("frequencyType", habit.getFrequencyType().name());
+		}
+		if (request.frequencyConfig() != null) {
+			values.put("frequencyConfig", habit.getFrequencyConfig());
+		}
+		if (request.normalTarget() != null) {
+			values.put("normalTarget", habit.getNormalTarget());
+		}
+		if (request.minimumTarget() != null) {
+			values.put("minimumTarget", habit.getMinimumTarget());
+		}
+		if (request.targetUnit() != null) {
+			values.put("targetUnit", stringify(habit.getTargetUnit()));
+		}
+		if (request.preferredTimeWindows() != null) {
+			values.put("preferredTimeWindows", habit.getPreferredTimeWindows());
+		}
+		if (request.avoidTimeWindows() != null) {
+			values.put("avoidTimeWindows", habit.getAvoidTimeWindows());
+		}
+		if (request.priority() != null) {
+			values.put("priority", habit.getPriority().name());
+		}
+		if (request.active() != null) {
+			values.put("active", habit.isActive());
+		}
+		return values;
+	}
+
+	private String stringify(Object value) {
+		return value == null ? null : value.toString();
 	}
 
 	private void validateJson(String value, String field) {
