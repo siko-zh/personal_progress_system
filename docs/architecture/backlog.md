@@ -1096,9 +1096,18 @@ AC:
 
 Зависит от: UI001.
 
-## [ ] UI003 — Navigation shell
+## [x] UI003 — Navigation shell
 
 4–5 табов, тема, states.
+
+AC:
+
+- [x] 5 табов (Today/Progress/Analytics/Goals/Profile); таб-бар на токенах
+      (active = accent, inactive = textSecondary, фон + граница из темы)
+- [x] плейсхолдеры переведены на `Screen` + `EmptyView` (состояния wired)
+- [x] добавлен недостающий UI011 (Auth screens) — без него API недоступно
+- [x] `lint` + `typecheck` + `test` (16/16) + `expo export` зелёные
+
 Зависит от: UI001.
 
 ## [ ] UI004 — Today screen
@@ -1135,6 +1144,13 @@ Best days/hours, sleep ↔ productivity, skip reasons (spec §13.6).
 
 Единые состояния для всех экранов (spec §36).
 Зависит от: UI004–UI009.
+
+## [ ] UI011 — Auth screens
+
+Login/register экраны: формы (RHF + Zod), хранение токенов (SecureStore),
+авто-refresh через TanStack Query, редирект на табы после входа.
+Без этого приложение не может получать данные API.
+Зависит от: UI002.
 
 ---
 
