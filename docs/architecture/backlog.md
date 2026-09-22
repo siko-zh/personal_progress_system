@@ -986,9 +986,23 @@ AC:
 
 Зависит от: M002.
 
-## [ ] M005 — Contribution heatmap data
+## [x] M005 — Contribution heatmap data
 
 API для heatmap по spec §12; метрика (Momentum или work effort) явно подписана.
+
+AC:
+
+- [x] `GET /api/v1/progress/heatmap?from&to&metric`: `MOMENTUM` (default)
+      или `WORK_MINUTES`; метрика — первым полем ответа
+- [x] ячейка дня: value + momentumScore + workMinutes + tasks + habits +
+      minimumDay (null там, где нет снапшота)
+- [x] диапазон default — 180 дней, max 366; `to` клампится к сегодня;
+      сегодняшний день считается живьём (идемпотентно)
+- [x] дни без снапшотов — 0 (история до M002 отсутствует как класс;
+      nightly job покрывает будущее)
+- [x] тесты (7): обе метрики, нули пропусков, default/max/inverted диапазоны, 401
+- [x] `./mvnw test` — 245/245 зелёные
+
 Зависит от: M002.
 
 ## [ ] D001 — `GET /dashboard/today`

@@ -21,6 +21,7 @@ import com.sikich.pps.planning.ai.ProposalNotPendingException;
 import com.sikich.pps.planning.ai.SuggestionNotFoundException;
 import com.sikich.pps.planning.availability.AvailabilityNotFoundException;
 import com.sikich.pps.planning.availability.InvalidAvailabilityException;
+import com.sikich.pps.progress.InvalidProgressException;
 import com.sikich.pps.planning.goal.GoalNotFoundException;
 import com.sikich.pps.planning.goal.InvalidGoalDatesException;
 import com.sikich.pps.planning.task.InvalidTaskDataException;
@@ -219,5 +220,11 @@ public class GlobalExceptionHandler {
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	public ApiError handleInvalidAvailability(InvalidAvailabilityException exception) {
 		return ApiError.of("invalid_availability", exception.getMessage());
+	}
+
+	@ExceptionHandler(InvalidProgressException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public ApiError handleInvalidProgress(InvalidProgressException exception) {
+		return ApiError.of("invalid_progress", exception.getMessage());
 	}
 }
