@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.sikich.pps.identity.user.InvalidProfileDataException;
 import com.sikich.pps.integrations.ai.AiProviderException;
+import com.sikich.pps.planning.ai.InvalidProposalException;
 import com.sikich.pps.planning.availability.AvailabilityNotFoundException;
 import com.sikich.pps.planning.availability.InvalidAvailabilityException;
 import com.sikich.pps.planning.goal.GoalNotFoundException;
@@ -172,6 +173,12 @@ public class GlobalExceptionHandler {
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	public ApiError handleInvalidProfileData(InvalidProfileDataException exception) {
 		return ApiError.of("invalid_profile", exception.getMessage());
+	}
+
+	@ExceptionHandler(InvalidProposalException.class)
+	@ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+	public ApiError handleInvalidProposal(InvalidProposalException exception) {
+		return ApiError.of("invalid_proposal", exception.getMessage());
 	}
 
 	@ExceptionHandler(AvailabilityNotFoundException.class)

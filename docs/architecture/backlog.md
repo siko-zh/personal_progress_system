@@ -748,11 +748,34 @@ AC:
 
 Зависит от: нет (инфраструктурный задел для AI002).
 
-## [ ] AI002 — NL habit proposal
+## [x] AI002 — NL habit proposal
 
 `POST /api/v1/ai/habit-proposals`: свободный текст → schema-validated JSON
 (§50.2) → валидация схемы → proposal (без мутации). Русский язык — first
 (§48.2, §54.6). При невалидном ответе модели — понятная ошибка, не мутация.
+
+AC:
+
+- [x] `HabitProposalService`: промпт (RU-first, схема §50.2) → порт →
+      ручной разбор JsonNode с точными ошибками → `HabitProposalResponse`
+- [x] нормализация: enum case-insensitive; DAILY/WEEKLY → frequencyValue=1;
+      TIME→MINUTES, COUNT→TASKS по умолчанию; minimum ≤ normal
+- [x] `suggestedArea` матчится к area пользователя (exact → contains);
+      несовпадение — warning, areaId null
+- [x] proposals не персистятся (transient); подтверждение = клиент создаёт
+      привычку через HB004 (решение 2026-09-21)
+- [x] невалидный ответ модели → 422 `invalid_proposal` (не-JSON, null intent,
+      неизвестный enum, нет frequency, min>normal)
+- [x] `/api/v1/ai/**` под отдельным hourly rate limit (60/час, защита
+      бюджета ключа) + 429-тест
+- [x] тесты (9, fake-провайдер): RU-интент + match area, warning, 5×422,
+      401, rate limit
+- [x] `./mvnw test` — 179/179 зелёные
+
+Примечания:
+
+- живой вызов к DeepSeek не выполнялся (баланс ключа); проверка — по команде.
+
 Зависит от: AI001.
 
 ## [ ] AI003 — NL availability parse
@@ -1004,3 +1027,4 @@ K001–K004 по spec §35. **Только при явно обоснованн�
 | 2026-09-21 | G002–G004 (Gemini): `task_type` по умолчанию `DEEP_WORK` (спек не перечисляет типы); `area_id` в tasks nullable; статусы задач с `SKIPPED`/`CANCELLED`; `DELETE /goals` архивирует, `?hard=true` — жёсткое удаление; чужой ресурс → 404 без утечки ID | G002, G003, G004 |
 | 2026-09-21 | Одна активная сессия на пользователя: второй старт → 409 (защита аналитики от задвоения минут) | T002 |
 | 2026-09-21 | AI-провайдер: настоящий DeepSeek API, ключ в локальном `.env` (`DEEPSEEK_API_KEY`); траты ключа без команды не производить | AI001 |
+| 2026-09-21 | Режим работы: агент идёт по бэклогу автономно, останавливается только для архитектурных/продуктовых решений (AGENTS.md §9) | — |
