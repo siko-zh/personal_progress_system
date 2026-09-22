@@ -1005,10 +1005,23 @@ AC:
 
 Зависит от: M002.
 
-## [ ] D001 — `GET /dashboard/today`
+## [x] D001 — `GET /dashboard/today`
 
 Сегодняшний план, Momentum, capacity-заготовка (spec §13.4).
-AC: DTO, ownership, тесты.
+
+AC:
+
+- [x] DTO: date, momentum {score, weekChange, streak, trend7d}, todayTasks,
+      activeSession?, capacity
+- [x] todayTasks: запланированные на сегодня + IN_PROGRESS (без scheduled);
+      COMPLETED/CANCELLED/ARCHIVED исключены
+- [x] weekChange — всегда число (недельный снапшот бэкфиллится идемпотентно)
+- [x] capacity — честная заглушка `UNKNOWN` (health-данных ещё нет, H-фаза)
+- [x] dashboard — read-модель в `progress` (фасад, не домен); ownership
+- [x] тесты (6): блоки ответа, weekChange, фильтры задач, активная сессия,
+      null-сессия, 401
+- [x] `./mvnw test` — 251/251 зелёные
+
 Зависит от: T003, M003, SCH001.
 
 ## [ ] D002 — `GET /progress/momentum`
