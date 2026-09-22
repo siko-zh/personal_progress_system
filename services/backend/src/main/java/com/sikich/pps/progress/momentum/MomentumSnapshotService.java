@@ -158,12 +158,18 @@ public class MomentumSnapshotService {
 				today.goals.size(),
 				activeGoals,
 				momentum.minimumDayMaintained(),
-				rollingAverage(previousScores, momentum.score(), 7),
-				rollingAverage(previousScores, momentum.score(), 14),
-				rollingAverage(previousScores, momentum.score(), 30),
+				TrendCalculator.average(appended(previousScores, momentum.score()), 7),
+				TrendCalculator.average(appended(previousScores, momentum.score()), 14),
+				TrendCalculator.average(appended(previousScores, momentum.score()), 30),
 				properties.getAlgorithmVersion());
 
 		return snapshotRepository.save(snapshot);
+	}
+
+	private List<Integer> appended(List<Integer> previousScores, int currentScore) {
+		List<Integer> all = new ArrayList<>(previousScores);
+		all.add(currentScore);
+		return all;
 	}
 
 	private void collectGoal(UUID taskId, Map<UUID, Task> tasksById, Map<UUID, UUID> areaToGoal,
@@ -184,15 +190,6 @@ public class MomentumSnapshotService {
 	private boolean isActive(DayActivity activity) {
 		return activity != null
 				&& (activity.workMinutes > 0 || activity.completedTasks > 0 || activity.completedHabits > 0);
-	}
-
-	private double rollingAverage(List<Integer> previousScores, int currentScore, int window) {
-		List<Integer> relevant = previousScores.size() >= window - 1
-				? previousScores.subList(previousScores.size() - (window - 1), previousScores.size())
-				: previousScores;
-		List<Integer> all = new ArrayList<>(relevant);
-		all.add(currentScore);
-		return all.stream().mapToInt(Integer::intValue).average().orElse(currentScore);
 	}
 
 	private ZoneId userZone(UUID userId) {
