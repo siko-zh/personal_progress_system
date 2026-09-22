@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.sikich.pps.progress.dto.HeatmapResponse;
+import com.sikich.pps.progress.dto.HistoryResponse;
 import com.sikich.pps.progress.dto.MomentumDetailResponse;
 import com.sikich.pps.shared.security.CurrentUser;
 
@@ -18,12 +19,14 @@ public class ProgressController {
 
 	private final HeatmapService heatmapService;
 	private final MomentumDetailService momentumDetailService;
+	private final HistoryService historyService;
 	private final CurrentUser currentUser;
 
 	public ProgressController(HeatmapService heatmapService, MomentumDetailService momentumDetailService,
-			CurrentUser currentUser) {
+			HistoryService historyService, CurrentUser currentUser) {
 		this.heatmapService = heatmapService;
 		this.momentumDetailService = momentumDetailService;
+		this.historyService = historyService;
 		this.currentUser = currentUser;
 	}
 
@@ -38,5 +41,10 @@ public class ProgressController {
 	@GetMapping("/momentum")
 	public MomentumDetailResponse momentum() {
 		return momentumDetailService.currentMomentum(currentUser.id());
+	}
+
+	@GetMapping("/history")
+	public HistoryResponse history(@RequestParam(required = false) HistoryRange range) {
+		return historyService.history(currentUser.id(), range);
 	}
 }

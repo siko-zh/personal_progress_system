@@ -1040,9 +1040,21 @@ AC:
 
 Зависит от: M003.
 
-## [ ] D003 — `GET /progress/history`
+## [x] D003 — `GET /progress/history`
 
 История для Progress/History экранов (spec §11).
+
+AC:
+
+- [x] `GET /api/v1/progress/history?range=` (THREE/SIX/TWELVE_MONTHS/ALL,
+      default 3 месяца; ALL — от создания аккаунта)
+- [x] totals: минуты, сессии, задачи, привычки, results с note
+- [x] byArea с goal-контекстом + честный `null`-бакет для непривязанной
+      активности; сортировка по минутам
+- [x] baseline: средний продуктивный день первой половины vs второй
+- [x] тесты (5): агрегация, baseline, фильтр диапазона, default, 401
+- [x] `./mvnw test` — 259/259 зелёные
+
 Зависит от: M005.
 
 ---
