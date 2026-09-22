@@ -3,7 +3,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 type ScreenPlaceholderProps = {
   title: string;
@@ -11,11 +11,13 @@ type ScreenPlaceholderProps = {
 };
 
 export function ScreenPlaceholder({ title, question }: ScreenPlaceholderProps) {
+  const theme = useTheme();
+
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.content}>
-        <ThemedText type="title">{title}</ThemedText>
-        <ThemedText type="subtitle" themeColor="textSecondary">
+      <SafeAreaView style={[styles.content, { gap: theme.spacing.md, paddingHorizontal: theme.spacing.md }]}>
+        <ThemedText variant="title">{title}</ThemedText>
+        <ThemedText variant="subtitle" color="textSecondary">
           {question}
         </ThemedText>
       </SafeAreaView>
@@ -31,7 +33,5 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.four,
   },
 });

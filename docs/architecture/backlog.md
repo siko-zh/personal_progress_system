@@ -1061,9 +1061,22 @@ AC:
 
 # Phase 5 — Dashboard UI
 
-## [ ] UI001 — Design tokens
+## [x] UI001 — Design tokens
 
 Цвета, типографика, spacing, radius, elevation (spec §14).
+
+AC:
+
+- [x] `src/theme/`: палитры light/dark с семантическими именами
+      (background/text/accent/status/momentum), шкала типографики
+      (7 вариантов), spacing, radius, elevation
+- [x] `ThemedText`/`ThemedView` переведены на токены
+      (`variant` + `color`); шаблонный `constants/theme.ts` удалён,
+      `global.css` подключается в `_layout`
+- [x] raw hex только в `colors.ts`; тесты: паритет палитр, валидность hex,
+      обязательные ключи, консистентность шкал
+- [x] `lint` + `typecheck` + `test` (7/7) + `expo export` зелёные
+
 Зависит от: P005.
 
 ## [ ] UI002 — Typography + primitives

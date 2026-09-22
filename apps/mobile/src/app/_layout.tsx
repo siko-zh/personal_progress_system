@@ -1,3 +1,5 @@
+import '@/global.css';
+
 import { Ionicons } from '@expo/vector-icons';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Tabs, ThemeProvider } from 'expo-router';
