@@ -1145,11 +1145,26 @@ Best days/hours, sleep ↔ productivity, skip reasons (spec §13.6).
 Единые состояния для всех экранов (spec §36).
 Зависит от: UI004–UI009.
 
-## [ ] UI011 — Auth screens
+## [x] UI011 — Auth screens
 
 Login/register экраны: формы (RHF + Zod), хранение токенов (SecureStore),
 авто-refresh через TanStack Query, редирект на табы после входа.
 Без этого приложение не может получать данные API.
+Выполняется раньше UI004 (зависимость данных).
+
+AC:
+
+- [x] `/(auth)/login`, `/(auth)/register`: RHF + Zod (email, пароль 8+),
+      серверные ошибки, loading; timezone устройства — автоматически
+- [x] токены в SecureStore; Zustand-стор (loading/signedIn/signedOut),
+      restore при старте, logout с отзывом
+- [x] `authedFetch`: Authorization + одиночный retry через refresh,
+      провал refresh → signOut
+- [x] маршруты regrouped: `(tabs)` + `(auth)`; gate с редиректами в корне
+- [x] тесты (11): схемы, стор (restore/signIn/fail/signUp/signOut),
+      refresh-retry; `lint` + `typecheck` + `test` (28/28) + `expo export`
+- [x] README: `EXPO_PUBLIC_API_URL` для LAN-запуска
+
 Зависит от: UI002.
 
 ---

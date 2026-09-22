@@ -1,75 +1,41 @@
 import '@/global.css';
 
-import { Ionicons } from '@expo/vector-icons';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { DarkTheme, DefaultTheme, Tabs, ThemeProvider } from 'expo-router';
+import { useEffect } from 'react';
+import { DarkTheme, DefaultTheme, Redirect, Slot, ThemeProvider, useSegments } from 'expo-router';
 import { useColorScheme } from 'react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import { useTheme } from '@/hooks/use-theme';
+import { LoadingView } from '@/components/ui/states';
+import { ThemedView } from '@/components/themed-view';
+import { useAuth } from '@/store/auth';
 
 const queryClient = new QueryClient();
 
-function ThemedTabs() {
-  const theme = useTheme();
+function Gate() {
+  const status = useAuth((state) => state.status);
+  const restore = useAuth((state) => state.restore);
+  const segments = useSegments();
 
-  return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: theme.colors.accentPrimary,
-        tabBarInactiveTintColor: theme.colors.textSecondary,
-        tabBarStyle: {
-          backgroundColor: theme.colors.backgroundPrimary,
-          borderTopColor: theme.colors.backgroundSecondary,
-        },
-      }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Today',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="today-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="progress"
-        options={{
-          title: 'Progress',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="trending-up-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="analytics"
-        options={{
-          title: 'Analytics',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="analytics-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="goals"
-        options={{
-          title: 'Goals',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="flag-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person-outline" size={size} color={color} />
-          ),
-        }}
-      />
-    </Tabs>
-  );
+  useEffect(() => {
+    void restore();
+  }, [restore]);
+
+  if (status === 'loading') {
+    return (
+      <ThemedView style={{ flex: 1, justifyContent: 'center' }}>
+        <LoadingView text="Loading…" />
+      </ThemedView>
+    );
+  }
+
+  const inAuthGroup = segments[0] === '(auth)';
+  if (status === 'signedOut' && !inAuthGroup) {
+    return <Redirect href="/login" />;
+  }
+  if (status === 'signedIn' && inAuthGroup) {
+    return <Redirect href="/" />;
+  }
+  return <Slot />;
 }
 
 export default function RootLayout() {
@@ -78,7 +44,7 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <ThemedTabs />
+        <Gate />
       </ThemeProvider>
     </QueryClientProvider>
   );

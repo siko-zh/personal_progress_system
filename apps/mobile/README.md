@@ -32,6 +32,15 @@ npm test           # Jest (jest-expo + React Native Testing Library)
 npm run export     # сборка бандла
 ```
 
+## Подключение к backend
+
+```bash
+EXPO_PUBLIC_API_URL=http://<lan-ip>:8080/api/v1 npm start
+```
+
+По умолчанию `http://localhost:8080/api/v1`. Для запуска на реальном
+устройстве укажите LAN-адрес машины с backend.
+
 ## Примечания
 
 - Перед написанием кода сверяться с versioned docs: https://docs.expo.dev/versions/v57.0.0/
