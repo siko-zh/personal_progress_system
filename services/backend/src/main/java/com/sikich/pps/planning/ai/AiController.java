@@ -1,11 +1,11 @@
 package com.sikich.pps.planning.ai;
 
-import java.util.UUID;
-
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
 
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,6 +18,7 @@ import com.sikich.pps.planning.ai.dto.ChangeProposalRequest;
 import com.sikich.pps.planning.ai.dto.ChangeProposalResponse;
 import com.sikich.pps.planning.ai.dto.HabitProposalRequest;
 import com.sikich.pps.planning.ai.dto.HabitProposalResponse;
+import com.sikich.pps.planning.ai.dto.SuggestionResponse;
 import com.sikich.pps.shared.security.CurrentUser;
 
 @RestController
@@ -27,14 +28,17 @@ public class AiController {
 	private final HabitProposalService habitProposalService;
 	private final AvailabilityProposalService availabilityProposalService;
 	private final ChangeProposalService changeProposalService;
+	private final SuggestionService suggestionService;
 	private final CurrentUser currentUser;
 
 	public AiController(HabitProposalService habitProposalService,
 			AvailabilityProposalService availabilityProposalService,
-			ChangeProposalService changeProposalService, CurrentUser currentUser) {
+			ChangeProposalService changeProposalService,
+			SuggestionService suggestionService, CurrentUser currentUser) {
 		this.habitProposalService = habitProposalService;
 		this.availabilityProposalService = availabilityProposalService;
 		this.changeProposalService = changeProposalService;
+		this.suggestionService = suggestionService;
 		this.currentUser = currentUser;
 	}
 
@@ -62,5 +66,20 @@ public class AiController {
 	@PostMapping("/change-proposals/{id}/reject")
 	public ChangeProposalResponse rejectChange(@PathVariable UUID id) {
 		return changeProposalService.rejectChange(currentUser.id(), id);
+	}
+
+	@GetMapping("/suggestions")
+	public List<SuggestionResponse> listSuggestions() {
+		return suggestionService.refreshSuggestions(currentUser.id());
+	}
+
+	@PostMapping("/suggestions/{id}/accept")
+	public SuggestionResponse acceptSuggestion(@PathVariable UUID id) {
+		return suggestionService.acceptSuggestion(currentUser.id(), id);
+	}
+
+	@PostMapping("/suggestions/{id}/reject")
+	public SuggestionResponse rejectSuggestion(@PathVariable UUID id) {
+		return suggestionService.rejectSuggestion(currentUser.id(), id);
 	}
 }

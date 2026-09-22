@@ -18,6 +18,7 @@ import com.sikich.pps.planning.ai.InvalidProposalException;
 import com.sikich.pps.planning.ai.ProposalExpiredException;
 import com.sikich.pps.planning.ai.ProposalNotFoundException;
 import com.sikich.pps.planning.ai.ProposalNotPendingException;
+import com.sikich.pps.planning.ai.SuggestionNotFoundException;
 import com.sikich.pps.planning.availability.AvailabilityNotFoundException;
 import com.sikich.pps.planning.availability.InvalidAvailabilityException;
 import com.sikich.pps.planning.goal.GoalNotFoundException;
@@ -200,6 +201,12 @@ public class GlobalExceptionHandler {
 	@ResponseStatus(HttpStatus.GONE)
 	public ApiError handleProposalExpired(ProposalExpiredException exception) {
 		return ApiError.of("proposal_expired", exception.getMessage());
+	}
+
+	@ExceptionHandler(SuggestionNotFoundException.class)
+	@ResponseStatus(HttpStatus.NOT_FOUND)
+	public ApiError handleSuggestionNotFound(SuggestionNotFoundException exception) {
+		return ApiError.of("suggestion_not_found", exception.getMessage());
 	}
 
 	@ExceptionHandler(AvailabilityNotFoundException.class)

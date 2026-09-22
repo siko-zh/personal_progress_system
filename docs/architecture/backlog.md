@@ -855,13 +855,29 @@ AC:
 
 Зависит от: HB003, AI001.
 
-## [ ] AI006 — Adaptive suggestions
+## [x] AI006 — Adaptive suggestions
 
 Stage B/C персонализации (§47): поведенческая статистика → подтверждаемая
 подсказка; preference персистится только после подтверждения; target никогда
 не понижается молча (§47.2); персональные подсказки — только при достаточной
 выборке (analytics thresholds).
-Зависит от: M-series, AN005.
+
+AC:
+
+- [x] `V17__create_ai_suggestions.sql` + `GET /ai/suggestions`
+      (пересчёт + дедупликация NEW) + accept/reject
+- [x] анализатор Stage B: COMPLETED-сессии по area (через задачи), лучший
+      3-часовой блок по будням; пороги: ≥10 сессий, доля ≥40%
+- [x] accept → `AvailabilityRule` PREFERRED + `DERIVED_FROM_BEHAVIOR` active
+      (подтверждение дано); защита от дублей (перекрытие ≥60 мин, dedupe NEW)
+- [x] честные границы MVP: минуты приписаны часу старта; топ-1 блок на area;
+      entry-статистика и energy — позже (AN006/AI004); target'ы не трогаем
+- [x] тесты (8): генерация, дедупликация, accept с правилом, reject,
+      порог, suppression существующим preferred, чужие, 401
+- [x] `./mvnw test` — 215/215 зелёные
+
+Зависит от: M-series, AN005 (частично покрыто собственными порогами;
+полноценные бейзлайны — в AN005).
 
 ## Тесты v3.0 (spec §54)
 
