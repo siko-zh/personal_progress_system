@@ -831,11 +831,28 @@ AC:
 
 Зависит от: AI002, AI003.
 
-## [ ] AI005 — Change proposals (habit edits)
+## [x] AI005 — Change proposals (habit edits)
 
 `POST /api/v1/ai/change-proposals` + confirm/reject (§50.4, §51):
 NL-правка → diff → before/after snapshot → подтверждение → HabitRevision.
-AC: без подтверждения мутации нет; тесты confirm/reject/edit.
+
+AC:
+
+- [x] `V16__create_change_proposals.sql`: target/entity, requested_changes,
+      validation_result, before/after snapshots, status
+      PENDING/CONFIRMED/REJECTED
+- [x] модель переводит NL-правку в `{"changes": {...}}` (whitelist 13 полей);
+      детерминированная валидация типов/диапазонов/enum/area/JSON;
+      невалидное → proposal с `valid=false`, не мутация
+- [x] confirm — только PENDING + valid → `HabitService.updateHabit` с
+      источником `AI_PROPOSAL_CONFIRMED` (ревизия пишется); иначе 422/409;
+      reject — без мутации
+- [x] тесты (7, fake-провайдер): diff без мутации + reject, confirm с
+      ревизией AI-источника, invalid confirm, double confirm, чужая
+      привычка, неподдерживаемый target
+- [x] `./mvnw test` — 207/207 зелёные
+- [x] live smoke пропущен осознанно (вызовы /ai тратят баланс ключа)
+
 Зависит от: HB003, AI001.
 
 ## [ ] AI006 — Adaptive suggestions
