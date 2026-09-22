@@ -797,13 +797,38 @@ AC:
 
 Зависит от: AV001, AI001.
 
-## [ ] AI004 — Plan proposal
+## [x] AI004 — Plan proposal
 
 Детерминированный генератор candidate slots + rule-based scoring
 (§46.8–46.10), `PlanProposal` + accept/reject (§51). AI объясняет
 предложение, но не считает календарь (§46.9).
-AC: конфликт со fixed commitment отклоняется детерминированно, даже если
-предложен AI (§54.2); accept требует явного подтверждения (§54.3).
+
+AC:
+
+- [x] `V15__create_plan_proposals.sql`: habit snapshot, candidates (jsonb),
+      explanation, warnings, expires_at (+7d), status
+      PENDING/ACCEPTED/EDITED/REJECTED/EXPIRED
+- [x] `POST /planning/proposals {habitId, weekStart?}`: usable =
+      AVAILABLE∪PREFERRED − FIXED − AVOID − scheduled tasks; нарезка слотов
+      (TIME→normalTarget, иначе 30 мин); лимит = частота привычки
+- [x] скоринг только по объяснимым измерениям: preference_fit + spacing;
+      energy/historical — позже с данными (AI006); total только для порядка,
+      наружу — измерения + reasons
+- [x] объяснение детерминированное (без вызова модели — дешевле, без
+      галлюцинаций); accept создаёт scheduled Tasks; reject без мутации
+- [x] accept — только PENDING + свежий + явный список слотов, иначе
+      409/410/422; reject — PENDING/EXPIRED
+- [x] тесты (13): генерация, fixed/avoid/scheduled исключены, preferred-boost,
+      пустое окно + warning, accept/reject/double/expired/invalid, фильтры
+- [x] `./mvnw test` — 200/200 зелёные
+
+Примечания:
+
+- найден и исправлен баг клиппинга конца интервала к началу суток;
+- minimum в создаваемые tasks передаётся только для TIME-привычек
+  (иначе смешение единиц);
+- EDITED в схеме зарезервирован под AI005.
+
 Зависит от: AI002, AI003.
 
 ## [ ] AI005 — Change proposals (habit edits)

@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.sikich.pps.identity.user.InvalidProfileDataException;
 import com.sikich.pps.integrations.ai.AiProviderException;
 import com.sikich.pps.planning.ai.InvalidProposalException;
+import com.sikich.pps.planning.ai.ProposalExpiredException;
+import com.sikich.pps.planning.ai.ProposalNotFoundException;
+import com.sikich.pps.planning.ai.ProposalNotPendingException;
 import com.sikich.pps.planning.availability.AvailabilityNotFoundException;
 import com.sikich.pps.planning.availability.InvalidAvailabilityException;
 import com.sikich.pps.planning.goal.GoalNotFoundException;
@@ -179,6 +182,24 @@ public class GlobalExceptionHandler {
 	@ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
 	public ApiError handleInvalidProposal(InvalidProposalException exception) {
 		return ApiError.of("invalid_proposal", exception.getMessage());
+	}
+
+	@ExceptionHandler(ProposalNotFoundException.class)
+	@ResponseStatus(HttpStatus.NOT_FOUND)
+	public ApiError handleProposalNotFound(ProposalNotFoundException exception) {
+		return ApiError.of("proposal_not_found", exception.getMessage());
+	}
+
+	@ExceptionHandler(ProposalNotPendingException.class)
+	@ResponseStatus(HttpStatus.CONFLICT)
+	public ApiError handleProposalNotPending(ProposalNotPendingException exception) {
+		return ApiError.of("proposal_not_pending", exception.getMessage());
+	}
+
+	@ExceptionHandler(ProposalExpiredException.class)
+	@ResponseStatus(HttpStatus.GONE)
+	public ApiError handleProposalExpired(ProposalExpiredException exception) {
+		return ApiError.of("proposal_expired", exception.getMessage());
 	}
 
 	@ExceptionHandler(AvailabilityNotFoundException.class)
