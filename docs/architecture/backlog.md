@@ -926,10 +926,31 @@ AC:
 
 Зависит от: M000.
 
-## [ ] M002 — Daily snapshot
+## [x] M002 — Daily snapshot
 
 `momentum_snapshots` (spec §4.12) + `momentum_algorithm_version` +
 фоновый расчёт (Spring scheduling) + тесты.
+
+AC:
+
+- [x] `V18__create_momentum_snapshots.sql`: score, work/tasks/habits,
+      goal_coverage + active_goals (знаменатель для прозрачности),
+      minimum_day, trend_7/14/30d, версия алгоритма, unique (user, date)
+- [x] агрегация в таймзоне пользователя; сессии атрибутированы по started_at;
+      цели — через задачи→area→goal; тренды — среднее по снапшотам + текущий
+- [x] nightly job (01:00 UTC, вчерашний день каждого) + идемпотентный
+      `computeSnapshot` (пересчёт не дублирует)
+- [x] тесты (7): полный день (64), tz-атрибуция, тренды, идемпотентность,
+      пустой день, recovery через streak, покрытие 2 целей
+- [x] `./mvnw test` — 228/228 зелёные
+
+Примечания:
+
+- `trend_*` — `double precision` (Hibernate validate не принимает numeric);
+- nightly job рассчитан на одного пользователя (Prague); multi-tz
+  планирование — позже;
+- streak для recovery ограничен окном 30 дней (дальше всё равно 0).
+
 Зависит от: M001.
 
 ## [ ] M003 — Trend calculations

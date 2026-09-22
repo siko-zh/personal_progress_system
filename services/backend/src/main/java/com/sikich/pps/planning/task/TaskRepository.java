@@ -18,4 +18,6 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
 	Optional<Task> findByIdAndUserId(UUID id, UUID userId);
 
 	List<Task> findAllByUserIdAndScheduledStartBetweenOrderByScheduledStartAsc(UUID userId, Instant from, Instant to);
+
+	List<Task> findAllByUserIdAndCompletedAtBetween(UUID userId, Instant from, Instant to);
 }

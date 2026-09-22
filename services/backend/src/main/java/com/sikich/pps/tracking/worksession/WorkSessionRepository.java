@@ -17,6 +17,5 @@ public interface WorkSessionRepository extends JpaRepository<WorkSession, UUID> 
 
 	List<WorkSession> findAllByUserIdAndStartedAtBetweenOrderByStartedAtAsc(
 			UUID userId, Instant from, Instant to);
-
 	List<WorkSession> findAllByUserIdAndTaskIdOrderByStartedAtDesc(UUID userId, UUID taskId);
 }
