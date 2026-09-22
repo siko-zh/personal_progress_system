@@ -892,7 +892,7 @@ AI005 → (AI006 после аналитики).
 
 # Phase 4 — Momentum
 
-## [ ] M000 — Create `docs/analytics/momentum-spec.md`
+## [~] M000 — Create `docs/analytics/momentum-spec.md`
 
 Цель: зафиксировать формулу до кода (spec §37). **Требует решения владельца.**
 
