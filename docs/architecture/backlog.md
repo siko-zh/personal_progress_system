@@ -1024,9 +1024,20 @@ AC:
 
 Зависит от: T003, M003, SCH001.
 
-## [ ] D002 — `GET /progress/momentum`
+## [x] D002 — `GET /progress/momentum`
 
 Текущий Momentum + trend.
+
+AC:
+
+- [x] `GET /api/v1/progress/momentum`: живой пересчёт (score, breakdown
+      4 компонентов, streak, trend7/14/30, weekChange, minimumDay, версия)
+- [x] score/breakdown консистентны (один расчёт); тренды — снапшоты +
+      живое значение; недельный снапшот бэкфиллится
+- [x] Dashboard переведён на тот же сервис (единая семантика «текущего»)
+- [x] тесты (3): полный разбор, пустой день, 401
+- [x] `./mvnw test` — 254/254 зелёные
+
 Зависит от: M003.
 
 ## [ ] D003 — `GET /progress/history`

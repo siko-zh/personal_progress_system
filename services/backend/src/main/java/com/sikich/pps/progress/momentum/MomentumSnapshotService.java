@@ -41,6 +41,16 @@ public class MomentumSnapshotService {
 				.orElseGet(() -> calculateAndSave(userId, date));
 	}
 
+	@Transactional(readOnly = true)
+	public List<Integer> previousScores(UUID userId, LocalDate fromInclusive, LocalDate toExclusive) {
+		return snapshotRepository
+				.findAllByUserIdAndLocalDateBetweenOrderByLocalDateAsc(
+						userId, fromInclusive, toExclusive.minusDays(1))
+				.stream()
+				.map(MomentumSnapshot::getScore)
+				.toList();
+	}
+
 	private MomentumSnapshot calculateAndSave(UUID userId, LocalDate date) {
 		LocalDate windowStart = date.minusDays(HISTORY_DAYS - 1);
 		Map<LocalDate, DailyActivity> activityByDate =

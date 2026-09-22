@@ -17,10 +17,7 @@ import com.sikich.pps.progress.dto.CapacityBlock;
 import com.sikich.pps.progress.dto.CapacityLevel;
 import com.sikich.pps.progress.dto.DashboardTodayResponse;
 import com.sikich.pps.progress.dto.MomentumBlock;
-import com.sikich.pps.progress.momentum.MomentumSnapshot;
-import com.sikich.pps.progress.momentum.MomentumSnapshotRepository;
-import com.sikich.pps.progress.momentum.MomentumSnapshotService;
-import com.sikich.pps.progress.streak.StreakService;
+import com.sikich.pps.progress.dto.MomentumDetailResponse;
 import com.sikich.pps.tracking.worksession.CompletionStatus;
 import com.sikich.pps.tracking.worksession.WorkSessionRepository;
 
@@ -28,18 +25,15 @@ import com.sikich.pps.tracking.worksession.WorkSessionRepository;
 @Transactional
 public class DashboardService {
 
-	private final MomentumSnapshotService snapshotService;
-	private final StreakService streakService;
+	private final MomentumDetailService momentumDetailService;
 	private final TaskRepository taskRepository;
 	private final WorkSessionRepository workSessionRepository;
 	private final DailyActivityService activityService;
 
-	public DashboardService(MomentumSnapshotService snapshotService,
-			StreakService streakService,
+	public DashboardService(MomentumDetailService momentumDetailService,
 			TaskRepository taskRepository, WorkSessionRepository workSessionRepository,
 			DailyActivityService activityService) {
-		this.snapshotService = snapshotService;
-		this.streakService = streakService;
+		this.momentumDetailService = momentumDetailService;
 		this.taskRepository = taskRepository;
 		this.workSessionRepository = workSessionRepository;
 		this.activityService = activityService;
@@ -49,10 +43,7 @@ public class DashboardService {
 		ZoneId zone = activityService.userZone(userId);
 		LocalDate today = LocalDate.now(zone);
 
-		MomentumSnapshot snapshot = snapshotService.computeSnapshot(userId, today);
-		MomentumSnapshot weekAgo = snapshotService.computeSnapshot(userId, today.minusDays(7));
-		int weekChange = snapshot.getScore() - weekAgo.getScore();
-		int streak = streakService.currentStreak(userId, today);
+		MomentumDetailResponse momentum = momentumDetailService.currentMomentum(userId);
 
 		List<TaskResponse> todayTasks = taskRepository.findAllByUserIdOrderByCreatedAtDesc(userId).stream()
 				.filter(task -> isTodayTask(task, today, zone))
@@ -67,7 +58,8 @@ public class DashboardService {
 
 		return new DashboardTodayResponse(
 				today,
-				new MomentumBlock(snapshot.getScore(), weekChange, streak, snapshot.getTrend7d()),
+				new MomentumBlock(momentum.score(), momentum.weekChange(), momentum.streak(),
+						momentum.trend7d()),
 				todayTasks,
 				activeSession,
 				new CapacityBlock(CapacityLevel.UNKNOWN,
