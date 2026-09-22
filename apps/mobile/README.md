@@ -36,3 +36,6 @@ npm run export     # сборка бандла
 
 - Перед написанием кода сверяться с versioned docs: https://docs.expo.dev/versions/v57.0.0/
 - Нативный код (позже, Huawei) требует development build — Expo Go не подходит.
+- В тестах один рендер на тест: не использовать `rerender` и не делать
+  несколько `render` в одном тесте — это ломает последующие рендеры в том же
+  файле (особенность React Native Testing Library 14 + React 19).

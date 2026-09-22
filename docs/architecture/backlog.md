@@ -1079,9 +1079,21 @@ AC:
 
 Зависит от: P005.
 
-## [ ] UI002 — Typography + primitives
+## [x] UI002 — Typography + primitives
 
 Базовые компоненты: Button, Input, Card, states (spec §14).
+
+AC:
+
+- [x] `src/components/ui/`: Button (primary/secondary/ghost, disabled,
+      loading), TextField (label/error/focused/disabled), Card, Screen
+      (SafeArea + maxWidth), Loading/Error/Empty views — всё на токенах,
+      без raw-значений
+- [x] тесты (9): варианты кнопок, disabled/loading, ошибки поля, card,
+      состояния; `lint` + `typecheck` + `test` (16/16) + `expo export`
+- [x] найдено ограничение RNTL 14 + React 19: один рендер на тест
+      (зафиксировано в mobile README)
+
 Зависит от: UI001.
 
 ## [ ] UI003 — Navigation shell
