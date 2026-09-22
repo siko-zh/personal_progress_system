@@ -1,35 +1,18 @@
 package com.sikich.pps.progress.momentum;
 
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.sikich.pps.identity.user.User;
-import com.sikich.pps.identity.user.UserRepository;
-import com.sikich.pps.planning.area.Area;
-import com.sikich.pps.planning.area.AreaRepository;
-import com.sikich.pps.planning.goal.Goal;
 import com.sikich.pps.planning.goal.GoalRepository;
 import com.sikich.pps.planning.goal.GoalStatus;
-import com.sikich.pps.planning.task.Task;
-import com.sikich.pps.planning.task.TaskRepository;
-import com.sikich.pps.shared.error.UserNotFoundException;
-import com.sikich.pps.tracking.habit.HabitEntry;
-import com.sikich.pps.tracking.habit.HabitEntryRepository;
-import com.sikich.pps.tracking.habit.HabitEntryStatus;
-import com.sikich.pps.tracking.worksession.CompletionStatus;
-import com.sikich.pps.tracking.worksession.WorkSession;
-import com.sikich.pps.tracking.worksession.WorkSessionRepository;
+import com.sikich.pps.progress.DailyActivity;
+import com.sikich.pps.progress.DailyActivityService;
 
 @Service
 @Transactional
@@ -40,26 +23,16 @@ public class MomentumSnapshotService {
 	private final MomentumSnapshotRepository snapshotRepository;
 	private final MomentumCalculator calculator;
 	private final MomentumProperties properties;
-	private final UserRepository userRepository;
-	private final WorkSessionRepository workSessionRepository;
-	private final TaskRepository taskRepository;
-	private final HabitEntryRepository habitEntryRepository;
-	private final AreaRepository areaRepository;
+	private final DailyActivityService activityService;
 	private final GoalRepository goalRepository;
 
 	public MomentumSnapshotService(MomentumSnapshotRepository snapshotRepository,
-			MomentumCalculator calculator, MomentumProperties properties, UserRepository userRepository,
-			WorkSessionRepository workSessionRepository, TaskRepository taskRepository,
-			HabitEntryRepository habitEntryRepository, AreaRepository areaRepository,
-			GoalRepository goalRepository) {
+			MomentumCalculator calculator, MomentumProperties properties,
+			DailyActivityService activityService, GoalRepository goalRepository) {
 		this.snapshotRepository = snapshotRepository;
 		this.calculator = calculator;
 		this.properties = properties;
-		this.userRepository = userRepository;
-		this.workSessionRepository = workSessionRepository;
-		this.taskRepository = taskRepository;
-		this.habitEntryRepository = habitEntryRepository;
-		this.areaRepository = areaRepository;
+		this.activityService = activityService;
 		this.goalRepository = goalRepository;
 	}
 
@@ -69,52 +42,11 @@ public class MomentumSnapshotService {
 	}
 
 	private MomentumSnapshot calculateAndSave(UUID userId, LocalDate date) {
-		ZoneId zone = userZone(userId);
 		LocalDate windowStart = date.minusDays(HISTORY_DAYS - 1);
-		Instant rangeStart = windowStart.atStartOfDay(zone).toInstant();
-		Instant rangeEnd = date.plusDays(1).atStartOfDay(zone).toInstant();
+		Map<LocalDate, DailyActivity> activityByDate =
+				activityService.loadActivityBetween(userId, windowStart, date);
 
-		List<WorkSession> sessions = workSessionRepository
-				.findAllByUserIdAndStartedAtBetweenOrderByStartedAtAsc(userId, rangeStart, rangeEnd);
-		List<Task> completedTasks = taskRepository
-				.findAllByUserIdAndCompletedAtBetween(userId, rangeStart, rangeEnd);
-		List<HabitEntry> entries = habitEntryRepository
-				.findAllByUserIdAndLocalDateBetweenOrderByLocalDateAsc(userId, windowStart, date);
-
-		Map<UUID, Task> tasksById = new HashMap<>();
-		taskRepository.findAllByUserIdOrderByCreatedAtDesc(userId)
-				.forEach(task -> tasksById.put(task.getId(), task));
-		Map<UUID, UUID> areaToGoal = new HashMap<>();
-		areaRepository.findAllByUserId(userId).forEach(area -> areaToGoal.put(area.getId(), area.getGoalId()));
-
-		Map<LocalDate, DayActivity> activityByDate = new HashMap<>();
-		for (WorkSession session : sessions) {
-			if (session.getStatus() != CompletionStatus.COMPLETED || session.getDurationMinutes() == null) {
-				continue;
-			}
-			LocalDate day = session.getStartedAt().atZone(zone).toLocalDate();
-			DayActivity activity = activityByDate.computeIfAbsent(day, key -> new DayActivity());
-			activity.workMinutes += session.getDurationMinutes();
-			collectGoal(session.getTaskId(), tasksById, areaToGoal, activity.goals);
-		}
-		for (Task task : completedTasks) {
-			if (task.getCompletedAt() == null) {
-				continue;
-			}
-			LocalDate day = task.getCompletedAt().atZone(zone).toLocalDate();
-			DayActivity activity = activityByDate.computeIfAbsent(day, key -> new DayActivity());
-			activity.completedTasks++;
-			collectGoal(task.getId(), tasksById, areaToGoal, activity.goals);
-		}
-		for (HabitEntry entry : entries) {
-			if (entry.getStatus() != HabitEntryStatus.DONE && entry.getStatus() != HabitEntryStatus.MINIMUM) {
-				continue;
-			}
-			DayActivity activity = activityByDate.computeIfAbsent(entry.getLocalDate(), key -> new DayActivity());
-			activity.completedHabits++;
-		}
-
-		DayActivity today = activityByDate.getOrDefault(date, new DayActivity());
+		DailyActivity today = activityByDate.getOrDefault(date, new DailyActivity());
 		int activeGoals = (int) goalRepository.findAllByUserIdOrderByCreatedAtDesc(userId).stream()
 				.filter(goal -> goal.getStatus() == GoalStatus.ACTIVE)
 				.count();
@@ -166,43 +98,13 @@ public class MomentumSnapshotService {
 		return snapshotRepository.save(snapshot);
 	}
 
+	private boolean isActive(DailyActivity activity) {
+		return activity != null && activity.isActive();
+	}
+
 	private List<Integer> appended(List<Integer> previousScores, int currentScore) {
 		List<Integer> all = new ArrayList<>(previousScores);
 		all.add(currentScore);
 		return all;
-	}
-
-	private void collectGoal(UUID taskId, Map<UUID, Task> tasksById, Map<UUID, UUID> areaToGoal,
-			Set<UUID> goals) {
-		if (taskId == null) {
-			return;
-		}
-		Task task = tasksById.get(taskId);
-		if (task == null || task.getAreaId() == null) {
-			return;
-		}
-		UUID goalId = areaToGoal.get(task.getAreaId());
-		if (goalId != null) {
-			goals.add(goalId);
-		}
-	}
-
-	private boolean isActive(DayActivity activity) {
-		return activity != null
-				&& (activity.workMinutes > 0 || activity.completedTasks > 0 || activity.completedHabits > 0);
-	}
-
-	private ZoneId userZone(UUID userId) {
-		User user = userRepository.findById(userId)
-				.orElseThrow(() -> new UserNotFoundException(userId));
-		return ZoneId.of(user.getTimezone());
-	}
-
-	private static class DayActivity {
-
-		int workMinutes;
-		int completedTasks;
-		int completedHabits;
-		final Set<UUID> goals = new HashSet<>();
 	}
 }
