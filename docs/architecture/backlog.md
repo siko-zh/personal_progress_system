@@ -1477,7 +1477,20 @@ AC:
 - [ ] сам деплой и секреты — действие владельца (нужны Railway-аккаунт,
       подключение репозитория, `JWT_SECRET`)
 
-## [ ] PROD004 — Observability: structured logs, request IDs, health
+## [x] PROD004 — Observability: structured logs, request IDs, health
+
+AC:
+
+- [x] `RequestIdFilter` (новый `shared.web`): генерация/проброс
+      `X-Request-Id`, MDC, заголовок в ответе; тесты (2)
+- [x] локально — читаемый pattern-лог с requestId;
+      `prod`-профиль — JSON через logstash-encoder 9.0 (на Jackson 3,
+      в пару к Boot 4); секреты/health-payloads не логируются
+- [x] health endpoint есть (`/actuator/health`, используется Railway +
+      DEPLOY.md); error tracking (Sentry) — позже, нужен аккаунт/DSN
+- [x] `./mvnw test` — 310/310 зелёные
+
+Зависит от: PROD001.
 
 Зависит от: Phase 0–7.
 
