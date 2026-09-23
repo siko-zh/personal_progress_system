@@ -25,6 +25,9 @@ public class WorkSession {
 	@Column(name = "task_id")
 	private UUID taskId;
 
+	@Column(name = "habit_id")
+	private UUID habitId;
+
 	@Column(name = "started_at", nullable = false)
 	private Instant startedAt;
 
@@ -52,9 +55,15 @@ public class WorkSession {
 	}
 
 	public WorkSession(UUID id, UUID userId, UUID taskId, Instant startedAt, TrackingMethod trackingMethod) {
+		this(id, userId, taskId, null, startedAt, trackingMethod);
+	}
+
+	public WorkSession(UUID id, UUID userId, UUID taskId, UUID habitId, Instant startedAt,
+			TrackingMethod trackingMethod) {
 		this.id = id;
 		this.userId = userId;
 		this.taskId = taskId;
+		this.habitId = habitId;
 		this.startedAt = startedAt;
 		this.trackingMethod = trackingMethod != null ? trackingMethod : TrackingMethod.TIMER;
 		this.status = CompletionStatus.RUNNING;
@@ -106,6 +115,10 @@ public class WorkSession {
 
 	public UUID getTaskId() {
 		return taskId;
+	}
+
+	public UUID getHabitId() {
+		return habitId;
 	}
 
 	public Instant getStartedAt() {

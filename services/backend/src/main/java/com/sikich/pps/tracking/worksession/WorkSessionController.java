@@ -38,7 +38,7 @@ public class WorkSessionController {
 	@ResponseStatus(HttpStatus.CREATED)
 	public WorkSessionResponse start(
 			@RequestBody(required = false) @Valid StartSessionRequest request) {
-		return workSessionService.startSession(currentUser.id(), request != null ? request : new StartSessionRequest(null));
+		return workSessionService.startSession(currentUser.id(), request != null ? request : new StartSessionRequest(null, null));
 	}
 
 	@GetMapping

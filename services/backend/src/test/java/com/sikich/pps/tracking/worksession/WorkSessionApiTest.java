@@ -29,6 +29,11 @@ import com.sikich.pps.planning.task.Task;
 import com.sikich.pps.planning.task.TaskPriority;
 import com.sikich.pps.planning.task.TaskRepository;
 import com.sikich.pps.planning.task.TaskType;
+import com.sikich.pps.tracking.habit.FrequencyType;
+import com.sikich.pps.tracking.habit.Habit;
+import com.sikich.pps.tracking.habit.HabitRepository;
+import com.sikich.pps.tracking.habit.MeasurementType;
+import com.sikich.pps.tracking.habit.TargetUnit;
 import com.sikich.pps.shared.security.JwtTokenService;
 import com.sikich.pps.support.AbstractIntegrationTest;
 
@@ -44,6 +49,9 @@ class WorkSessionApiTest extends AbstractIntegrationTest {
 
 	@Autowired
 	private TaskRepository taskRepository;
+
+	@Autowired
+	private HabitRepository habitRepository;
 
 	@Autowired
 	private JwtTokenService jwtTokenService;
@@ -161,6 +169,38 @@ class WorkSessionApiTest extends AbstractIntegrationTest {
 						.content("{\"taskId\":\"%s\"}".formatted(foreignTask.getId())))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("task_not_found"));
+	}
+
+	@Test
+	void startSessionWithHabitLinksIt() throws Exception {
+		Habit habit = habitRepository.save(new Habit(
+				UUID.randomUUID(), user1.getId(), null, "Study Java", null,
+				MeasurementType.TIME, FrequencyType.DAILY, null,
+				60, 20, TargetUnit.MINUTES, null, null, null));
+
+		mockMvc.perform(post("/api/v1/work-sessions")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"habitId\":\"%s\"}".formatted(habit.getId())))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.habitId").value(habit.getId().toString()))
+				.andExpect(jsonPath("$.taskId", org.hamcrest.Matchers.nullValue()))
+				.andExpect(jsonPath("$.status").value("RUNNING"));
+	}
+
+	@Test
+	void startSessionWithForeignHabitIsRejected() throws Exception {
+		Habit foreignHabit = habitRepository.save(new Habit(
+				UUID.randomUUID(), user2.getId(), null, "Other", null,
+				MeasurementType.TIME, FrequencyType.DAILY, null,
+				60, 20, TargetUnit.MINUTES, null, null, null));
+
+		mockMvc.perform(post("/api/v1/work-sessions")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"habitId\":\"%s\"}".formatted(foreignHabit.getId())))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("habit_not_found"));
 	}
 
 	private User createUser() {
@@ -392,6 +432,43 @@ class WorkSessionApiTest extends AbstractIntegrationTest {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(payload))
 				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void manualSessionWithHabitLinksIt() throws Exception {
+		Habit habit = habitRepository.save(new Habit(
+				UUID.randomUUID(), user1.getId(), null, "Study Java", null,
+				MeasurementType.TIME, FrequencyType.DAILY, null,
+				60, 20, TargetUnit.MINUTES, null, null, null));
+		String payload = """
+				{"habitId":"%s","durationMinutes":30}
+				""".formatted(habit.getId());
+
+		mockMvc.perform(post("/api/v1/work-sessions/manual")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(payload))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.habitId").value(habit.getId().toString()))
+				.andExpect(jsonPath("$.trackingMethod").value("MANUAL"));
+	}
+
+	@Test
+	void manualSessionWithForeignHabitIsRejected() throws Exception {
+		Habit foreignHabit = habitRepository.save(new Habit(
+				UUID.randomUUID(), user2.getId(), null, "Other", null,
+				MeasurementType.TIME, FrequencyType.DAILY, null,
+				60, 20, TargetUnit.MINUTES, null, null, null));
+		String payload = """
+				{"habitId":"%s","durationMinutes":30}
+				""".formatted(foreignHabit.getId());
+
+		mockMvc.perform(post("/api/v1/work-sessions/manual")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(payload))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("habit_not_found"));
 	}
 
 	@Test

@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 
 public record ManualSessionRequest(
 		UUID taskId,
+		UUID habitId,
 		Instant startedAt,
 		@NotNull @Positive @Max(1440) Integer durationMinutes,
 		@Size(max = 2000) String resultNote) {

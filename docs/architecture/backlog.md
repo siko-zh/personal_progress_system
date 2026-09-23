@@ -1618,7 +1618,7 @@ AC:
 
 Решение 2026-09-24: вариант A.
 
-## [ ] T006 — habit_id в work sessions (backend)
+## [x] T006 — habit_id в work sessions (backend)
 
 Связь сессии с привычкой по варианту A: nullable FK `habit_id`,
 ownership через habit пользователя, `POST /work-sessions` принимает
@@ -1626,10 +1626,11 @@ ownership через habit пользователя, `POST /work-sessions` пр�
 
 AC:
 
-- [ ] spec §4.5 дополнен полем `habit_id` (nullable)
-- [ ] миграция: FK на habits (cascade), индекс `(user_id, habit_id)`
-- [ ] старт с чужим habit → 404; сессия без habit/task — разрешена
-- [ ] `./mvnw test` зелёные + live smoke
+- [x] spec §4.5 дополнен полем `habit_id` (nullable)
+- [x] миграция `V19`: FK на habits (cascade), индекс `(user_id, habit_id)`
+- [x] старт/manual с чужим habit → 404 `habit_not_found`; без habit — ок
+- [x] `./mvnw test` — 316/316 зелёные
+- [x] live smoke: start 201 + habitId, manual 201, foreign 404, abandon 204
 
 Зависит от: HB004, T002.
 

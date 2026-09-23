@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.sikich.pps.planning.task.Task;
 import com.sikich.pps.planning.task.TaskNotFoundException;
 import com.sikich.pps.planning.task.TaskRepository;
+import com.sikich.pps.tracking.habit.HabitNotFoundException;
+import com.sikich.pps.tracking.habit.HabitRepository;
 import com.sikich.pps.tracking.worksession.dto.CompleteSessionRequest;
 import com.sikich.pps.tracking.worksession.dto.ManualSessionRequest;
 import com.sikich.pps.tracking.worksession.dto.StartSessionRequest;
@@ -25,10 +27,13 @@ public class WorkSessionService {
 
 	private final WorkSessionRepository workSessionRepository;
 	private final TaskRepository taskRepository;
+	private final HabitRepository habitRepository;
 
-	public WorkSessionService(WorkSessionRepository workSessionRepository, TaskRepository taskRepository) {
+	public WorkSessionService(WorkSessionRepository workSessionRepository, TaskRepository taskRepository,
+			HabitRepository habitRepository) {
 		this.workSessionRepository = workSessionRepository;
 		this.taskRepository = taskRepository;
+		this.habitRepository = habitRepository;
 	}
 
 	public WorkSessionResponse startSession(UUID userId, StartSessionRequest request) {
@@ -42,9 +47,10 @@ public class WorkSessionService {
 			taskRepository.findByIdAndUserId(taskId, userId)
 					.orElseThrow(() -> new TaskNotFoundException(taskId));
 		}
+		UUID habitId = requireHabitOfUser(userId, request.habitId());
 
 		WorkSession session = new WorkSession(
-				UUID.randomUUID(), userId, taskId, Instant.now(), TrackingMethod.TIMER);
+				UUID.randomUUID(), userId, taskId, habitId, Instant.now(), TrackingMethod.TIMER);
 
 		return WorkSessionResponse.from(workSessionRepository.save(session));
 	}
@@ -104,6 +110,7 @@ public class WorkSessionService {
 			taskRepository.findByIdAndUserId(taskId, userId)
 					.orElseThrow(() -> new TaskNotFoundException(taskId));
 		}
+		UUID habitId = requireHabitOfUser(userId, request.habitId());
 
 		Instant startedAt = request.startedAt() != null
 				? request.startedAt()
@@ -114,7 +121,7 @@ public class WorkSessionService {
 
 		try {
 			WorkSession session = new WorkSession(
-					UUID.randomUUID(), userId, taskId, startedAt, TrackingMethod.MANUAL);
+					UUID.randomUUID(), userId, taskId, habitId, startedAt, TrackingMethod.MANUAL);
 			session.completeManual(startedAt, request.durationMinutes(), request.resultNote());
 
 			return WorkSessionResponse.from(workSessionRepository.save(session));
@@ -122,5 +129,14 @@ public class WorkSessionService {
 		catch (IllegalArgumentException exception) {
 			throw new InvalidSessionDataException(exception.getMessage());
 		}
+	}
+
+	private UUID requireHabitOfUser(UUID userId, UUID habitId) {
+		if (habitId == null) {
+			return null;
+		}
+		habitRepository.findByIdAndUserId(habitId, userId)
+				.orElseThrow(() -> new HabitNotFoundException(habitId));
+		return habitId;
 	}
 }

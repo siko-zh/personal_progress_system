@@ -370,6 +370,7 @@ completed_at
 id
 user_id
 task_id
+habit_id
 started_at
 ended_at
 duration_minutes
@@ -378,6 +379,10 @@ result_note
 completion_status
 created_at
 ```
+
+`habit_id` — nullable ссылка на привычку пользователя (T006): сессия
+может относиться к задаче, к привычке, к обоим или ни к чему (ручной
+свободный лог). Чужой `habit_id` отклоняется без утечки существования.
 
 `tracking_method`:
 
