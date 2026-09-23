@@ -1429,10 +1429,88 @@ AC:
 
 ---
 
-# Phase 8 — UI polish
+# Phase 8 — UI polish (redesign по `PPS_UI_REDESIGN_PLAN.md`)
 
-Figma design system, Figma MCP, извлечение компонентов, Expo MCP визуальная
-проверка, accessibility. Зависит от: Phase 5. Детализируется перед фазой.
+Цель: визуальная трансформация без изменения продуктовой концепции
+и бизнес-логики. Один акцент, тёмная тема слоями, типографика как иерархия,
+три signature-концепта (Momentum, Contribution, Trajectory). Экраны — по
+одному, порядок: Today → Progress → Goals → Analytics → Profile.
+Проверка визуала — Expo Go (скриншоты от владельца).
+
+## [~] UI200 — Redesign foundation
+
+Токены и signature-компоненты поверх существующего `src/theme`
+(расширять в его идиоме, второй системы не вводить).
+
+AC:
+
+- [ ] `spacing.sm2 = 12` (аудит: `gap: 12` повторяется ~10 раз)
+- [ ] `typography.section` (компактные подписи секций) + `theme/motion.ts`
+- [ ] `MomentumView`: score + pace-метр из сегментов (не fitness-ring),
+      trend, state, streak отдельно (Momentum != Streak)
+- [ ] `SectionLabel`, `Divider`; сырой hex/fontSize вне `src/theme` — 0
+- [ ] `lint` + `typecheck` + `test` + `expo export` зелёные
+
+Зависит от: UI006 (переиспользует MomentumCard до переезда Progress).
+
+## [ ] UI201 — Today redesign (план §9–§10)
+
+Композиция: контекст → Momentum → capacity → NOW → LATER → план дня.
+NOW доминирует, одно первичное действие. Без выдуманных данных:
+capacity UNKNOWN — честно, прогресс дня — только из реальных полей DTO.
+Паузы сессии нет в API — только Start/Stop.
+
+AC:
+
+- [ ] приветствие → SectionLabel; задачи делятся на NOW (первая) / LATER
+- [ ] активная сессия — доминантный NOW-блок со Stop
+- [ ] состояния loading / error+retry / empty сохранены
+- [ ] `lint` + `typecheck` + `test` + `expo export` зелёные
+- [ ] визуальная проверка в Expo Go владельцем
+
+Зависит от: UI200.
+
+## [ ] UI202 — Progress redesign (план §11, §7.2)
+
+ContributionGraph как signature-компонент + TOTAL EFFORT + Trajectory.
+Метрика heatmap явно подписана.
+
+Зависит от: UI201.
+
+## [ ] UI203 — Goals redesign (план §12, §7.3)
+
+Направление вместо списка; только честные числа (часы/сессии/задачи),
+проценты — лишь на реальных измеримых основаниях.
+
+Зависит от: UI202.
+
+## [ ] UI204 — Analytics redesign (план §13)
+
+По одному вопросу на визуализацию; формулировки «observed association»;
+small-sample warnings.
+
+Зависит от: UI203.
+
+## [ ] UI205 — Profile redesign (план §14)
+
+«Моя система», не админка.
+
+Зависит от: UI204.
+
+## [ ] UI206 — AI proposal + availability UI (план §15–§17)
+
+Спокойный proposal-флоу: Accept/Edit, подтверждение перед применением.
+
+Зависит от: UI205.
+
+## [ ] UI207 — Polish pass (план §18–§21)
+
+Скелетоны, сдержанный motion (Reanimated, reduced motion), haptics на
+ключевых действиях, пустые состояния с действием. Только после всех экранов.
+
+Зависит от: UI206.
+
+Зависит от: Phase 5. Не блокирует backend.
 
 ---
 
