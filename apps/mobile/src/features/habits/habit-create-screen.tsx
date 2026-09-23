@@ -15,7 +15,12 @@ import { habitSchema, type HabitForm } from './validation';
 
 export function HabitCreateScreen() {
   const router = useRouter();
-  const { areaId } = useLocalSearchParams<{ areaId: string }>();
+  const { areaId, title, normal, minimum } = useLocalSearchParams<{
+    areaId: string;
+    title?: string;
+    normal?: string;
+    minimum?: string;
+  }>();
   const createHabit = useCreateHabit();
   const [serverError, setServerError] = useState<string | null>(null);
   const {
@@ -24,7 +29,11 @@ export function HabitCreateScreen() {
     formState: { errors },
   } = useForm<HabitForm>({
     resolver: zodResolver(habitSchema),
-    defaultValues: { title: '', normalMinutes: '60', minimumMinutes: '20' },
+    defaultValues: {
+      title: title ?? '',
+      normalMinutes: normal ?? '60',
+      minimumMinutes: minimum ?? '20',
+    },
   });
 
   const onSubmit = (values: HabitForm) => {

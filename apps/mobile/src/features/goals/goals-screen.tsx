@@ -130,6 +130,12 @@ function AreaBlock({ area, evidence }: { area: AreaDto; evidence?: AreaHistoryDt
         onPress={() => router.push(`/goals/habits/new?areaId=${area.id}`)}
         testID={`add-habit-${area.id}`}
       />
+      <Button
+        title="Describe in words"
+        variant="ghost"
+        onPress={() => router.push(`/ai-habit?areaId=${area.id}`)}
+        testID={`ai-habit-${area.id}`}
+      />
       {tasks.isPending ? (
         <ThemedText variant="small" color="textSecondary">
           Loading tasks…

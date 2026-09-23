@@ -18,11 +18,12 @@ export type HabitDto = {
 
 export type CreateHabitPayload = {
   title: string;
-  areaId: string;
+  areaId?: string;
   measurementType: 'TIME';
-  frequencyType: 'DAILY';
+  frequencyType: 'DAILY' | 'WEEKLY' | 'TIMES_PER_WEEK' | 'TIMES_PER_MONTH';
+  frequencyConfig?: string;
   normalTarget: number;
-  minimumTarget: number;
+  minimumTarget?: number;
   targetUnit: 'MINUTES';
 };
 
