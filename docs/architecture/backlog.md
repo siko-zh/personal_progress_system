@@ -1146,9 +1146,21 @@ AC:
 
 Зависит от: D002, UI002.
 
-## [ ] UI006 — Progress screen
+## [x] UI006 — Progress screen
 
 Heatmap + cumulative effort + goal progress (spec §13.5).
+
+AC:
+
+- [x] экран Progress: `MomentumCard` (reuse) + переключатель диапазона
+      (3M/6M/1Y) + cumulative effort + heatmap + «Where time went»
+- [x] heatmap на View-сетке (без chart-библиотек): GitHub-раскладка
+      пн–вс, 4 уровня интенсивности, подпись метрики, tap по дню
+      с деталями (spec §12)
+- [x] хуки `useHistory` / `useHeatmap` на живых API; loading/error/empty
+- [x] тесты (4): рендер блоков, tap-детали, смена диапазона (параметр
+      запроса), ошибка; `lint` + `typecheck` + `test` (39/39) + export
+
 Зависит от: D003, UI002.
 
 ## [ ] UI007 — Analytics screen
