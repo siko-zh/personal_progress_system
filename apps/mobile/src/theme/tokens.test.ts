@@ -1,5 +1,6 @@
 import { darkColors, lightColors } from './colors';
 import { radius, spacing } from './spacing';
+import { motion } from './motion';
 import { themeForScheme } from './index';
 import { typography } from './typography';
 
@@ -54,6 +55,12 @@ describe('design tokens', () => {
     for (const variant of Object.values(typography)) {
       expect(variant.fontSize).toBeGreaterThan(0);
       expect(variant.lineHeight).toBeGreaterThanOrEqual(variant.fontSize);
+    }
+  });
+
+  it('motion durations are positive', () => {
+    for (const value of Object.values(motion)) {
+      expect(value).toBeGreaterThan(0);
     }
   });
 });

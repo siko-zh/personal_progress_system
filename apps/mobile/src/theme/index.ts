@@ -1,5 +1,6 @@
 import { darkColors, lightColors, type ThemeColors } from './colors';
 import { elevation, maxContentWidth, radius, spacing } from './spacing';
+import { motion } from './motion';
 import { typography } from './typography';
 
 export type Theme = {
@@ -8,6 +9,7 @@ export type Theme = {
   radius: typeof radius;
   elevation: typeof elevation;
   typography: typeof typography;
+  motion: typeof motion;
   maxContentWidth: number;
 };
 
@@ -17,6 +19,7 @@ export const lightTheme: Theme = {
   radius,
   elevation,
   typography,
+  motion,
   maxContentWidth,
 };
 
@@ -26,6 +29,7 @@ export const darkTheme: Theme = {
   radius,
   elevation,
   typography,
+  motion,
   maxContentWidth,
 };
 

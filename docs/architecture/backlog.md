@@ -1437,23 +1437,23 @@ AC:
 одному, порядок: Today → Progress → Goals → Analytics → Profile.
 Проверка визуала — Expo Go (скриншоты от владельца).
 
-## [~] UI200 — Redesign foundation
+## [x] UI200 — Redesign foundation
 
 Токены и signature-компоненты поверх существующего `src/theme`
 (расширять в его идиоме, второй системы не вводить).
 
 AC:
 
-- [ ] `spacing.sm2 = 12` (аудит: `gap: 12` повторяется ~10 раз)
-- [ ] `typography.section` (компактные подписи секций) + `theme/motion.ts`
-- [ ] `MomentumView`: score + pace-метр из сегментов (не fitness-ring),
+- [x] `spacing.sm2 = 12` (аудит: `gap: 12` повторяется ~10 раз)
+- [x] `typography.section` + `typography.hero` + `theme/motion.ts`
+- [x] `MomentumView`: score + pace-метр из сегментов (не fitness-ring),
       trend, state, streak отдельно (Momentum != Streak)
-- [ ] `SectionLabel`, `Divider`; сырой hex/fontSize вне `src/theme` — 0
-- [ ] `lint` + `typecheck` + `test` + `expo export` зелёные
+- [x] `SectionLabel`, `Divider`; сырой hex/fontSize вне `src/theme` — 0
+- [x] `lint` + `typecheck` + `test` + `expo export` зелёные
 
 Зависит от: UI006 (переиспользует MomentumCard до переезда Progress).
 
-## [ ] UI201 — Today redesign (план §9–§10)
+## [~] UI201 — Today redesign (план §9–§10)
 
 Композиция: контекст → Momentum → capacity → NOW → LATER → план дня.
 NOW доминирует, одно первичное действие. Без выдуманных данных:
