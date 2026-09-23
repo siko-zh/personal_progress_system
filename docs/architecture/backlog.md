@@ -1314,7 +1314,21 @@ AC:
 
 Зависит от: AN001.
 
-## [ ] AN007 — `GET /analytics/weekly`
+## [x] AN007 — `GET /analytics/weekly`
+
+AC:
+
+- [x] `GET /api/v1/analytics/weekly?weekOffset=`: overview (spec §10.1),
+      byArea (§10.2), bestDay (§10.3), bestTime (§10.4), realResults из
+      result_note (§10.5), только strong-паттерны ≥20 (§10.6), baseline,
+      максимум 3 рекомендации (§10.7)
+- [x] рекомендации детерминированные (пустая неделя / просадка >20% /
+      лучший день / лучшие часы); тексты нейтральные EN — на ревью
+      копирайта в UI-фазе
+- [x] тесты (4): полный отчёт, пустая неделя, просадка, 401
+- [x] `./mvnw test` — 293/293 зелёные
+
+Зависит от: AN001–AN006.
 
 ## [ ] AN008 — `GET /analytics/patterns`
 
