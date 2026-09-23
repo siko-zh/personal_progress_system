@@ -114,4 +114,32 @@ describe('TodayScreen', () => {
     fireEvent.press(await findByText('Start'));
     expect(await findByText('Session running')).toBeOnTheScreen();
   });
+
+  it('splits scheduled tasks into now and later', async () => {
+    const twoTasks: DashboardTodayDto = {
+      ...dashboardFixture,
+      todayTasks: [
+        dashboardFixture.todayTasks[0],
+        {
+          ...dashboardFixture.todayTasks[0],
+          id: 'task-2',
+          title: 'English listening',
+          scheduledStart: '2026-09-22T14:30:00Z',
+          scheduledEnd: '2026-09-22T15:00:00Z',
+          estimatedMinutes: 30,
+        },
+      ],
+    };
+    globalThis.fetch = jest.fn(() =>
+      Promise.resolve(jsonResponse(200, twoTasks)),
+    ) as jest.Mock;
+
+    const { findByText } = await renderToday();
+
+    expect(await findByText('Now')).toBeOnTheScreen();
+    expect(await findByText('Later')).toBeOnTheScreen();
+    expect(await findByText('Kafka consumer')).toBeOnTheScreen();
+    expect(await findByText('English listening')).toBeOnTheScreen();
+    expect(await findByText('2 tasks · 2h planned')).toBeOnTheScreen();
+  });
 });

@@ -1453,7 +1453,7 @@ AC:
 
 Зависит от: UI006 (переиспользует MomentumCard до переезда Progress).
 
-## [~] UI201 — Today redesign (план §9–§10)
+## [x] UI201 — Today redesign (план §9–§10)
 
 Композиция: контекст → Momentum → capacity → NOW → LATER → план дня.
 NOW доминирует, одно первичное действие. Без выдуманных данных:
@@ -1462,10 +1462,10 @@ capacity UNKNOWN — честно, прогресс дня — только из
 
 AC:
 
-- [ ] приветствие → SectionLabel; задачи делятся на NOW (первая) / LATER
-- [ ] активная сессия — доминантный NOW-блок со Stop
-- [ ] состояния loading / error+retry / empty сохранены
-- [ ] `lint` + `typecheck` + `test` + `expo export` зелёные
+- [x] приветствие → SectionLabel; задачи делятся на NOW (первая) / LATER
+- [x] активная сессия — доминантный NOW-блок со Stop
+- [x] состояния loading / error+retry / empty сохранены
+- [x] `lint` + `typecheck` + `test` + `expo export` зелёные
 - [ ] визуальная проверка в Expo Go владельцем
 
 Зависит от: UI200.
