@@ -53,3 +53,9 @@ app:
     minimum-day-minutes: 60
     recovery-penalty-per-day: 2
     algorithm-version: "1.0"
+  recovery:
+    momentum-threshold: 40
+    window-days: 3
+    baseline-ratio: 0.5
+    skipped-tasks-threshold: 3
+    min-active-days: 3

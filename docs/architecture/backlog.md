@@ -1383,7 +1383,21 @@ AC для AN001–AN008: source data, calculation, sample size, period, baseline
 
 # Phase 7 — Recovery
 
-## [ ] R001 — Recovery activation (пороги конфигурируемые)
+## [x] R001 — Recovery activation (пороги конфигурируемые)
+
+AC:
+
+- [x] `GET /api/v1/recovery/status`: reasons LOW_MOMENTUM (<40, 3 дня),
+      BELOW_BASELINE, SKIPPED_TASKS (≥3 за 7 дней) — всё в `app.recovery.*`
+- [x] guard от ложного срабатывания: LOW_MOMENTUM только при ≥3 активных
+      днях за 30; BELOW — только при существующем baseline
+- [x] BELOW_BASELINE сравнивает средние активных дней (а не неделю
+      с дневной нормой — иначе редкие дни всегда «ниже»)
+- [x] recovery вместо guilt: только флаг + причины, без наказаний
+- [x] тесты (5): 401, новичок вне recovery, 3 правила по отдельности
+- [x] `./mvnw test` — 304/304 зелёные
+
+Зависит от: M003, AN005.
 
 ## [ ] R002 — Recovery plan (minimum-day, 1–3 маленьких шага)
 
