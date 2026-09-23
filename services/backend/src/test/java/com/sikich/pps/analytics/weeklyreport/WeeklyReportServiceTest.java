@@ -2,6 +2,7 @@ package com.sikich.pps.analytics.weeklyreport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -129,6 +130,37 @@ class WeeklyReportServiceTest extends AbstractIntegrationTest {
 
 		assertEquals(monday.minusDays(7), report.from());
 		assertEquals(45, report.totals().workMinutes());
+	}
+
+	@Test
+	void bestDayFindsMaxWorkDay() {
+		LocalDate monday = LocalDate.now(ZONE).with(java.time.DayOfWeek.MONDAY);
+		completeSessionOn(monday, 60);
+		completeSessionOn(monday.plusDays(1), 150);
+		completeSessionOn(monday.plusDays(2), 30);
+
+		var best = weeklyReportService.bestDay(user.getId(), monday, monday.plusDays(6));
+
+		assertEquals(monday.plusDays(1), best.date());
+		assertEquals(150, best.workMinutes());
+	}
+
+	@Test
+	void bestDayTieBreaksToEarliest() {
+		LocalDate monday = LocalDate.now(ZONE).with(java.time.DayOfWeek.MONDAY);
+		completeSessionOn(monday, 60);
+		completeSessionOn(monday.plusDays(2), 60);
+
+		var best = weeklyReportService.bestDay(user.getId(), monday, monday.plusDays(6));
+
+		assertEquals(monday, best.date());
+	}
+
+	@Test
+	void bestDayIsNullWithoutActivity() {
+		LocalDate monday = LocalDate.now(ZONE).with(java.time.DayOfWeek.MONDAY);
+
+		assertNull(weeklyReportService.bestDay(user.getId(), monday, monday.plusDays(6)));
 	}
 
 	private void completeSessionOn(LocalDate date, int minutes) {

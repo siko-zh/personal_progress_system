@@ -5,18 +5,23 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.WeekFields;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.sikich.pps.analytics.weeklyreport.dto.BestDay;
 import com.sikich.pps.analytics.weeklyreport.dto.WeeklyReportResponse;
 import com.sikich.pps.analytics.weeklyreport.dto.WeeklyTotals;
 import com.sikich.pps.identity.user.User;
 import com.sikich.pps.identity.user.UserRepository;
 import com.sikich.pps.planning.task.Task;
 import com.sikich.pps.planning.task.TaskRepository;
+import com.sikich.pps.progress.DailyActivity;
+import com.sikich.pps.progress.DailyActivityService;
 import com.sikich.pps.shared.error.UserNotFoundException;
 import com.sikich.pps.tracking.habit.HabitEntry;
 import com.sikich.pps.tracking.habit.HabitEntryRepository;
@@ -33,13 +38,16 @@ public class WeeklyReportService {
 	private final WorkSessionRepository workSessionRepository;
 	private final TaskRepository taskRepository;
 	private final HabitEntryRepository habitEntryRepository;
+	private final DailyActivityService activityService;
 
 	public WeeklyReportService(UserRepository userRepository, WorkSessionRepository workSessionRepository,
-			TaskRepository taskRepository, HabitEntryRepository habitEntryRepository) {
+			TaskRepository taskRepository, HabitEntryRepository habitEntryRepository,
+			DailyActivityService activityService) {
 		this.userRepository = userRepository;
 		this.workSessionRepository = workSessionRepository;
 		this.taskRepository = taskRepository;
 		this.habitEntryRepository = habitEntryRepository;
+		this.activityService = activityService;
 	}
 
 	public WeeklyReportResponse report(UUID userId, int weekOffset) {
@@ -66,6 +74,27 @@ public class WeeklyReportService {
 				totals,
 				previous,
 				changePercent);
+	}
+
+	public BestDay bestDay(UUID userId, LocalDate from, LocalDate to) {
+		Map<LocalDate, DailyActivity> activity =
+				activityService.loadActivityBetween(userId, from, to);
+
+		LocalDate bestDate = null;
+		int bestMinutes = 0;
+		List<LocalDate> days = new ArrayList<>(activity.keySet());
+		days.sort(LocalDate::compareTo);
+		for (LocalDate day : days) {
+			int minutes = activity.get(day).workMinutes;
+			if (minutes > bestMinutes) {
+				bestMinutes = minutes;
+				bestDate = day;
+			}
+		}
+		if (bestDate == null) {
+			return null;
+		}
+		return new BestDay(bestDate, bestMinutes);
 	}
 
 	private WeeklyTotals totals(UUID userId, LocalDate from, LocalDate to, ZoneId zone) {

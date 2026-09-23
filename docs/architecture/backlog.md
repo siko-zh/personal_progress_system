@@ -1247,7 +1247,16 @@ AC:
 
 Зависит от: Phase 4, Phase 1–3.
 
-## [ ] AN002 — Best-day calculation
+## [x] AN002 — Best-day calculation
+
+AC:
+
+- [x] `bestDay(userId, from, to)`: день с максимумом рабочих минут
+      (поверх `DailyActivityService`); tie — самый ранний; пусто — null
+- [x] тесты (3): максимум, tie-break, пустой диапазон
+- [x] `./mvnw test` — 275/275 зелёные
+
+Зависит от: AN001.
 
 ## [ ] AN003 — Best-time calculation
 
