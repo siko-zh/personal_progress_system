@@ -61,6 +61,30 @@ function mockApi() {
     if (url.includes('/areas?goalId=')) return Promise.resolve(jsonResponse(200, areasFixture));
     if (url.includes('/tasks?areaId=')) return Promise.resolve(jsonResponse(200, tasksFixture));
     if (url.includes('/habits?')) return Promise.resolve(jsonResponse(200, []));
+    if (url.includes('/progress/history')) {
+      return Promise.resolve(
+        jsonResponse(200, {
+          range: 'THREE_MONTHS',
+          workMinutes: 200,
+          sessions: 3,
+          tasksCompleted: 3,
+          habitsLogged: 0,
+          resultsRecorded: 0,
+          byArea: [
+            {
+              areaId: 'area-1',
+              areaTitle: 'Spring',
+              goalId: 'goal-1',
+              goalTitle: 'Java Backend',
+              workMinutes: 200,
+              sessions: 3,
+              tasksCompleted: 3,
+            },
+          ],
+          baseline: { thenAvgMinutes: 60, nowAvgMinutes: 90 },
+        }),
+      );
+    }
     if (url.includes('/goals')) return Promise.resolve(jsonResponse(200, goalsFixture));
     if (url.includes('/tasks/task-1') && init?.method === 'PATCH') {
       return Promise.resolve(jsonResponse(200, { ...tasksFixture[0], status: 'COMPLETED' }));
@@ -108,6 +132,15 @@ describe('GoalsScreen', () => {
     fireEvent.press(await findByText('Java Backend'));
     expect(await findByText('Spring')).toBeOnTheScreen();
     expect(await findByText('Kafka consumer')).toBeOnTheScreen();
+  });
+
+  it('shows last-3-months evidence per area', async () => {
+    const { findByText, findByTestId } = await renderGoals();
+
+    fireEvent.press(await findByText('Java Backend'));
+
+    expect(await findByTestId('area-evidence-area-1')).toBeOnTheScreen();
+    expect(await findByText('3h 20m · 3 sessions · 3 tasks')).toBeOnTheScreen();
   });
 
   it('toggles task completion', async () => {

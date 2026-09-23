@@ -7,12 +7,22 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyView, ErrorView, LoadingView } from '@/components/ui/states';
 import { Screen } from '@/components/ui/screen';
+import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { useAreas, useAreaTasks, useGoals, useToggleTask } from './use-goals';
 import { useAreaHabits } from '@/features/habits/use-habits';
+import type { AreaHistoryDto } from '@/features/progress/use-history';
+import { useHistory } from '@/features/progress/use-history';
 import type { HabitDto } from '@/features/habits/types';
 import type { AreaDto, GoalDto, GoalTaskDto } from './types';
+
+function formatMinutes(minutes: number): string {
+  if (minutes < 60) return `${Math.round(minutes)}m`;
+  const hours = Math.floor(minutes / 60);
+  const rest = Math.round(minutes % 60);
+  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+}
 
 function TaskRow({ task }: { task: GoalTaskDto }) {
   const theme = useTheme();
@@ -86,14 +96,31 @@ function HabitRow({ habit }: { habit: HabitDto }) {
   );
 }
 
-function AreaBlock({ area }: { area: AreaDto }) {
+function AreaBlock({ area, evidence }: { area: AreaDto; evidence?: AreaHistoryDto }) {
   const router = useRouter();
   const tasks = useAreaTasks(area.id);
   const habits = useAreaHabits(area.id);
 
+  const evidenceLine = evidence
+    ? `${formatMinutes(evidence.workMinutes)} · ${evidence.sessions} sessions · ${evidence.tasksCompleted} tasks`
+    : null;
+  const countsLine =
+    !evidence && tasks.data && habits.data
+      ? `${tasks.data.length} ${tasks.data.length === 1 ? 'task' : 'tasks'} · ${habits.data.length} ${habits.data.length === 1 ? 'habit' : 'habits'}`
+      : null;
+
   return (
     <View style={styles.area}>
       <ThemedText variant="subtitle">{area.title}</ThemedText>
+      {evidenceLine ? (
+        <ThemedText variant="small" color="textSecondary" testID={`area-evidence-${area.id}`}>
+          {evidenceLine}
+        </ThemedText>
+      ) : countsLine ? (
+        <ThemedText variant="small" color="textSecondary">
+          {countsLine}
+        </ThemedText>
+      ) : null}
       {habits.data && habits.data.length > 0
         ? habits.data.map((habit) => <HabitRow key={habit.id} habit={habit} />)
         : null}
@@ -114,7 +141,19 @@ function AreaBlock({ area }: { area: AreaDto }) {
   );
 }
 
-function GoalCard({ goal, expanded, onToggle }: { goal: GoalDto; expanded: boolean; onToggle: () => void }) {
+function GoalCard({
+  goal,
+  expanded,
+  onToggle,
+  evidenceByArea,
+  historyReady,
+}: {
+  goal: GoalDto;
+  expanded: boolean;
+  onToggle: () => void;
+  evidenceByArea: Map<string | null, AreaHistoryDto>;
+  historyReady: boolean;
+}) {
   const theme = useTheme();
   const areas = useAreas(expanded ? goal.id : null);
 
@@ -142,7 +181,12 @@ function GoalCard({ goal, expanded, onToggle }: { goal: GoalDto; expanded: boole
               Loading areas…
             </ThemedText>
           ) : areas.data?.length ? (
-            areas.data.map((area) => <AreaBlock key={area.id} area={area} />)
+            <View style={styles.areas}>
+              {historyReady ? <SectionLabel>Last 3 months</SectionLabel> : null}
+              {areas.data.map((area) => (
+                <AreaBlock key={area.id} area={area} evidence={evidenceByArea.get(area.id)} />
+              ))}
+            </View>
           ) : (
             <EmptyView title="No areas yet" hint="Break this goal into areas" />
           )}
@@ -156,6 +200,7 @@ export function GoalsScreen() {
   const [expandedGoalId, setExpandedGoalId] = useState<string | null>(null);
   const router = useRouter();
   const goals = useGoals();
+  const history = useHistory('THREE_MONTHS');
 
   if (goals.isPending) {
     return (
@@ -175,6 +220,10 @@ export function GoalsScreen() {
       </Screen>
     );
   }
+
+  const evidenceByArea = new Map(
+    (history.data?.byArea ?? []).map((area) => [area.areaId, area]),
+  );
 
   return (
     <Screen>
@@ -205,6 +254,8 @@ export function GoalsScreen() {
               goal={goal}
               expanded={expandedGoalId === goal.id}
               onToggle={() => setExpandedGoalId(expandedGoalId === goal.id ? null : goal.id)}
+              evidenceByArea={evidenceByArea}
+              historyReady={!history.isPending && !history.isError}
             />
           ))
         )}
