@@ -1,9 +1,12 @@
 package com.sikich.pps.analytics.weeklyreport;
 
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.time.temporal.WeekFields;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sikich.pps.analytics.weeklyreport.dto.BestDay;
+import com.sikich.pps.analytics.weeklyreport.dto.BestTime;
 import com.sikich.pps.analytics.weeklyreport.dto.WeeklyReportResponse;
 import com.sikich.pps.analytics.weeklyreport.dto.WeeklyTotals;
 import com.sikich.pps.identity.user.User;
@@ -95,6 +99,48 @@ public class WeeklyReportService {
 			return null;
 		}
 		return new BestDay(bestDate, bestMinutes);
+	}
+
+	public BestTime bestTime(UUID userId, LocalDate from, LocalDate to) {
+		ZoneId zone = activityService.userZone(userId);
+		Instant rangeStart = from.atStartOfDay(zone).toInstant();
+		Instant rangeEnd = to.plusDays(1).atStartOfDay(zone).toInstant();
+
+		int[] minutesByHour = new int[24];
+		int total = 0;
+		for (WorkSession session : workSessionRepository
+				.findAllByUserIdAndStartedAtBetweenOrderByStartedAtAsc(userId, rangeStart, rangeEnd)) {
+			if (session.getStatus() != CompletionStatus.COMPLETED || session.getDurationMinutes() == null) {
+				continue;
+			}
+			Instant sessionEnd = session.getEndedAt() != null
+					? session.getEndedAt()
+					: session.getStartedAt().plus(session.getDurationMinutes(), ChronoUnit.MINUTES);
+			Instant cursor = session.getStartedAt().isBefore(rangeStart) ? rangeStart : session.getStartedAt();
+			Instant end = sessionEnd.isAfter(rangeEnd) ? rangeEnd : sessionEnd;
+			while (cursor.isBefore(end)) {
+				Instant hourEnd = cursor.truncatedTo(ChronoUnit.HOURS).plus(1, ChronoUnit.HOURS);
+				Instant sliceEnd = hourEnd.isBefore(end) ? hourEnd : end;
+				int minutes = (int) Duration.between(cursor, sliceEnd).toMinutes();
+				minutesByHour[cursor.atZone(zone).getHour()] += minutes;
+				total += minutes;
+				cursor = sliceEnd;
+			}
+		}
+		if (total == 0) {
+			return null;
+		}
+
+		int bestHour = 0;
+		int bestMinutes = -1;
+		for (int hour = 0; hour + 3 <= 24; hour++) {
+			int windowMinutes = minutesByHour[hour] + minutesByHour[hour + 1] + minutesByHour[hour + 2];
+			if (windowMinutes > bestMinutes) {
+				bestMinutes = windowMinutes;
+				bestHour = hour;
+			}
+		}
+		return new BestTime(LocalTime.of(bestHour, 0), LocalTime.of(bestHour + 3, 0), bestMinutes);
 	}
 
 	private WeeklyTotals totals(UUID userId, LocalDate from, LocalDate to, ZoneId zone) {

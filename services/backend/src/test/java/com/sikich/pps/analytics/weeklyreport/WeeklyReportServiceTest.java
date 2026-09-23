@@ -163,11 +163,41 @@ class WeeklyReportServiceTest extends AbstractIntegrationTest {
 		assertNull(weeklyReportService.bestDay(user.getId(), monday, monday.plusDays(6)));
 	}
 
+	@Test
+	void bestTimeFindsBusiestThreeHours() {
+		LocalDate monday = LocalDate.now(ZONE).with(java.time.DayOfWeek.MONDAY);
+		completeSessionAt(monday, 13, 0, 60);
+		completeSessionAt(monday, 14, 30, 60);
+		completeSessionAt(monday.plusDays(1), 9, 0, 60);
+		completeSessionAt(monday.plusDays(2), 15, 0, 30);
+
+		var best = weeklyReportService.bestTime(user.getId(), monday, monday.plusDays(6));
+
+		assertEquals(java.time.LocalTime.of(13, 0), best.startTime());
+		assertEquals(java.time.LocalTime.of(16, 0), best.endTime());
+		assertEquals(150, best.workMinutes());
+	}
+
+	@Test
+	void bestTimeIsNullWithoutActivity() {
+		LocalDate monday = LocalDate.now(ZONE).with(java.time.DayOfWeek.MONDAY);
+
+		assertNull(weeklyReportService.bestTime(user.getId(), monday, monday.plusDays(6)));
+	}
+
 	private void completeSessionOn(LocalDate date, int minutes) {
 		var start = date.atTime(10, 0).atZone(ZONE).toInstant();
 		WorkSession session = new WorkSession(
 				UUID.randomUUID(), user.getId(), task.getId(), start, TrackingMethod.TIMER);
 		session.complete(start.plus(minutes, ChronoUnit.MINUTES), null);
+		workSessionRepository.saveAndFlush(session);
+	}
+
+	private void completeSessionAt(LocalDate date, int hour, int minute, int durationMinutes) {
+		var start = date.atTime(hour, minute).atZone(ZONE).toInstant();
+		WorkSession session = new WorkSession(
+				UUID.randomUUID(), user.getId(), task.getId(), start, TrackingMethod.TIMER);
+		session.complete(start.plus(durationMinutes, ChronoUnit.MINUTES), null);
 		workSessionRepository.saveAndFlush(session);
 	}
 
