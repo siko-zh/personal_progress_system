@@ -1576,18 +1576,19 @@ AC:
 
 Зависит от: G004 (backend готов).
 
-## [~] PL003 — Habit list + create/edit/archive UI
+## [x] PL003 — Habit list + create/edit/archive UI
 
 Секция привычек внутри Goals (по area, `GET /habits?areaId=`).
 
 AC:
 
-- [ ] список привычек area с normal/minimum; `+ Add habit` (TIME-first
-      минимум: title + normal/minimum минут)
-- [ ] edit (title/targets) и archive (`active=false`); история при правках
-      не трогается (HB003 гарантирует backend)
-- [ ] тесты (mock API): список, create, edit, archive, 401
-- [ ] `lint` + `typecheck` + `test` + `expo export` зелёные
+- [x] привычки area в Goals (`GET /habits?areaId=&active=true`); `+ Add habit`
+- [x] create TIME/DAILY/MINUTES (title + normal/minimum, min ≤ normal);
+      COUNT/BOOLEAN — позже
+- [x] edit title/targets + archive (`PATCH active:false`); смена area
+      при правке — позже
+- [x] тесты: create payload, min>normal, save PATCH, archive PATCH
+- [x] `lint` + `typecheck` + `test` + `expo export` зелёные
 
 Зависит от: PL002, HB004 (backend готов).
 

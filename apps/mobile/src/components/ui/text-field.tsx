@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
@@ -12,6 +12,7 @@ export type TextFieldProps = {
   error?: string;
   secureTextEntry?: boolean;
   editable?: boolean;
+  keyboardType?: TextInputProps['keyboardType'];
   testID?: string;
 };
 
@@ -23,6 +24,7 @@ export function TextField({
   error,
   secureTextEntry = false,
   editable = true,
+  keyboardType,
   testID,
 }: TextFieldProps) {
   const theme = useTheme();
@@ -49,6 +51,7 @@ export function TextField({
         placeholderTextColor={theme.colors.textSecondary}
         secureTextEntry={secureTextEntry}
         editable={editable}
+        keyboardType={keyboardType}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={[

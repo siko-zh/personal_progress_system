@@ -10,6 +10,8 @@ import { Screen } from '@/components/ui/screen';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { useAreas, useAreaTasks, useGoals, useToggleTask } from './use-goals';
+import { useAreaHabits } from '@/features/habits/use-habits';
+import type { HabitDto } from '@/features/habits/types';
 import type { AreaDto, GoalDto, GoalTaskDto } from './types';
 
 function TaskRow({ task }: { task: GoalTaskDto }) {
@@ -46,12 +48,46 @@ function TaskRow({ task }: { task: GoalTaskDto }) {
   );
 }
 
+function HabitRow({ habit }: { habit: HabitDto }) {
+  const router = useRouter();
+  const theme = useTheme();
+
+  return (
+    <Pressable
+      testID={`habit-${habit.id}`}
+      accessibilityRole="button"
+      onPress={() => router.push(`/goals/habits/${habit.id}`)}
+      style={styles.taskRow}>
+      <Ionicons name="repeat-outline" size={22} color={theme.colors.textSecondary} />
+      <View style={styles.taskInfo}>
+        <ThemedText variant="body">{habit.title}</ThemedText>
+        {habit.normalTarget ? (
+          <ThemedText variant="small" color="textSecondary">
+            {habit.normalTarget}m{habit.minimumTarget ? ` · min ${habit.minimumTarget}m` : ''}
+          </ThemedText>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
 function AreaBlock({ area }: { area: AreaDto }) {
+  const router = useRouter();
   const tasks = useAreaTasks(area.id);
+  const habits = useAreaHabits(area.id);
 
   return (
     <View style={styles.area}>
       <ThemedText variant="subtitle">{area.title}</ThemedText>
+      {habits.data && habits.data.length > 0
+        ? habits.data.map((habit) => <HabitRow key={habit.id} habit={habit} />)
+        : null}
+      <Button
+        title="+ Add habit"
+        variant="ghost"
+        onPress={() => router.push(`/goals/habits/new?areaId=${area.id}`)}
+        testID={`add-habit-${area.id}`}
+      />
       {tasks.isPending ? (
         <ThemedText variant="small" color="textSecondary">
           Loading tasks…

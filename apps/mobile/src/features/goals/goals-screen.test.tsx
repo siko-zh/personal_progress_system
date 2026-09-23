@@ -60,6 +60,7 @@ function mockApi() {
     if (typeof url !== 'string') return Promise.resolve(jsonResponse(404, null));
     if (url.includes('/areas?goalId=')) return Promise.resolve(jsonResponse(200, areasFixture));
     if (url.includes('/tasks?areaId=')) return Promise.resolve(jsonResponse(200, tasksFixture));
+    if (url.includes('/habits?')) return Promise.resolve(jsonResponse(200, []));
     if (url.includes('/goals')) return Promise.resolve(jsonResponse(200, goalsFixture));
     if (url.includes('/tasks/task-1') && init?.method === 'PATCH') {
       return Promise.resolve(jsonResponse(200, { ...tasksFixture[0], status: 'COMPLETED' }));
