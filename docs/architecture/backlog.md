@@ -1523,6 +1523,96 @@ System / Light / Dark (default System) + опционально Reduce motion.
 
 ---
 
+# Product Loop Restoration (план v3 §28)
+
+Контекст: mobile использует ~30% backend-цикла (GET-экраны + start/stop
+сессий + toggle задач). Habit CRUD (HB004), entries (HB002), skip (T005),
+recovery (R001–R003), manual log (T004), result_note (T003) в backend
+готовы, в mobile не используются. Привычки решено держать внутри
+Goals/Today без нового таба (решение 2026-09-24).
+
+Порядок — по плану v3 §28. После PL-серии — возврат к UI202+.
+
+## [ ] PL001 — Navigation audit close-out
+
+Артефакт `progress/...` в коде не воспроизводится: табы чистые
+(Today/Progress/Analytics/Goals/Profile), заголовки скрыты, у History
+свой заголовок. Нужен скриншот владельца с местом артефакта.
+
+AC:
+
+- [ ] владелец прислал скриншот ИЛИ подтверждено отсутствие артефакта
+- [ ] найденный артефакт удалён, видимых route-имён нет
+
+## [ ] PL002 — Goal creation UI
+
+Кнопка создания на экране Goals → минимальная форма → `POST /goals`.
+
+AC:
+
+- [ ] `+ Create goal`: title (обязательно), description/priority опционально;
+      серверные 400 показаны у полей
+- [ ] после создания список обновляется (refetch), новая цель раскрывается
+- [ ] тесты (mock POST): успех, 400, ошибка сети + retry
+- [ ] `lint` + `typecheck` + `test` + `expo export` зелёные
+
+Зависит от: G004 (backend готов).
+
+## [ ] PL003 — Habit list + create/edit/archive UI
+
+Секция привычек внутри Goals (по area, `GET /habits?areaId=`).
+
+AC:
+
+- [ ] список привычек area с normal/minimum; `+ Add habit` (TIME-first
+      минимум: title + normal/minimum минут)
+- [ ] edit (title/targets) и archive (`active=false`); история при правках
+      не трогается (HB003 гарантирует backend)
+- [ ] тесты (mock API): список, create, edit, archive, 401
+- [ ] `lint` + `typecheck` + `test` + `expo export` зелёные
+
+Зависит от: PL002, HB004 (backend готов).
+
+## [ ] PL004 — Timer association + result + manual log
+
+Привязка таймера к системе + `result_note` при завершении + ручной лог.
+Открытый вопрос: связь сессии с привычкой (см. ниже).
+
+AC:
+
+- [ ] Stop сессии предлагает опциональный result (backend T003 принимает)
+- [ ] `+ Log work`: habit/task, duration 1..1440, optional result (T004)
+- [ ] запись появляется в History как MANUAL
+- [ ] тесты + `lint` + `typecheck` + `expo export` зелёные
+
+Зависит от: PL003, T003–T004 (backend готов).
+
+Открытый вопрос (требует решения владельца, меняет доменную модель):
+
+```text
+Вариант A: habit_id в work_sessions (nullable FK, миграция) — сессия
+           хранит habit_id/task_id, история привычки строится точно.
+           Требует правки spec §4.5.
+Вариант B: без схемы — старт по привычке = сессия без задачи + отдельная
+           запись entry; связь только по времени (нечёткая история).
+```
+
+## [ ] PL005 — Skip flow + recovery card
+
+Skip с причиной (T005/HB002) + карточка recovery на Today (R001/R002).
+
+AC:
+
+- [ ] задача/привычка: Skip → пикер причин (`GET /skip-reasons`) → 404/400
+      обработаны; текст «прогресс intact, momentum восстановится»
+- [ ] Today показывает recovery-карточку при активном статусе + план
+      minimum-day с запуском
+- [ ] тесты + `lint` + `typecheck` + `expo export` зелёные
+
+Зависит от: PL004, T005, R001–R003 (backend готов).
+
+---
+
 # Phase 9 — Production
 
 ## [x] PROD001 — Dockerfile backend
