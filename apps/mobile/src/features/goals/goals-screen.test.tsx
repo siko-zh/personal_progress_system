@@ -109,6 +109,21 @@ describe('GoalsScreen', () => {
     expect(await findByText('No goals yet')).toBeOnTheScreen();
   });
 
+  it('shows an empty state for goals without areas', async () => {
+    globalThis.fetch = jest.fn((url: string) => {
+      if (typeof url !== 'string') return Promise.resolve(jsonResponse(404, null));
+      if (url.includes('/areas?goalId=')) return Promise.resolve(jsonResponse(200, []));
+      if (url.includes('/tasks?areaId=')) return Promise.resolve(jsonResponse(200, []));
+      if (url.includes('/goals')) return Promise.resolve(jsonResponse(200, goalsFixture));
+      return Promise.resolve(jsonResponse(404, null));
+    }) as jest.Mock;
+
+    const { findByText } = await renderGoals();
+
+    fireEvent.press(await findByText('Java Backend'));
+    expect(await findByText('No areas yet')).toBeOnTheScreen();
+  });
+
   it('shows an error with retry on failure', async () => {
     globalThis.fetch = jest.fn(() =>
       Promise.resolve(jsonResponse(500, { code: 'internal' })),

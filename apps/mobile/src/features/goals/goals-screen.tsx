@@ -88,8 +88,10 @@ function GoalCard({ goal, expanded, onToggle }: { goal: GoalDto; expanded: boole
             <ThemedText variant="small" color="textSecondary">
               Loading areas…
             </ThemedText>
+          ) : areas.data?.length ? (
+            areas.data.map((area) => <AreaBlock key={area.id} area={area} />)
           ) : (
-            areas.data?.map((area) => <AreaBlock key={area.id} area={area} />)
+            <EmptyView title="No areas yet" hint="Break this goal into areas" />
           )}
         </View>
       ) : null}
