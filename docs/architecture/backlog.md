@@ -1234,7 +1234,18 @@ AC:
 
 # Phase 6 — Analytics
 
-## [ ] AN001 — Weekly aggregation
+## [x] AN001 — Weekly aggregation
+
+AC:
+
+- [x] `WeeklyReportService.report(userId, weekOffset)`: ISO-неделя пн–вс
+      в таймзоне пользователя; totals (минуты/сессии/задачи/привычки);
+      сравнение с прошлой неделей (workChangePercent, null без базы)
+- [x] номер недели — ISO (`WeekFields.ISO`, не локаль сервера)
+- [x] тесты (4): агрегация + сравнение, null-база, пустая неделя,
+      weekOffset; `./mvnw test` — 272/272
+
+Зависит от: Phase 4, Phase 1–3.
 
 ## [ ] AN002 — Best-day calculation
 
