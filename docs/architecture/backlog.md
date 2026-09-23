@@ -1527,7 +1527,7 @@ AC:
 - [x] `lint` + `typecheck` + `test` + `expo export` зелёные
 - [ ] визуальная проверка в Expo Go владельцем
 
-## [ ] UI205 — Profile redesign (план §14)
+## [x] UI205 — Profile redesign (план §14)
 
 «Моя система», не админка.
 
@@ -1535,6 +1535,17 @@ AC:
 System / Light / Dark (default System) + опционально Reduce motion.
 Потребует theme-стор (Zustand) поверх `useColorScheme`; обе темы уже
 используют одни токены/компоненты/акцент.
+
+AC:
+
+- [x] «Моя система»: identity + counts Goals/Habits + Planning + Sign out
+- [x] Appearance: System/Light/Dark radio, default System, персист
+      (SecureStore/localStorage), nav-тема следует выбору
+- [x] `OptionRow` вынесен в shared (второе использование после log-формы)
+- [x] Availability/Integrations не добавляем — экранов нет, мёртвых
+      строк не делаем
+- [x] `lint` + `typecheck` + `test` + `expo export` зелёные
+- [ ] визуальная проверка в Expo Go владельцем
 
 Зависит от: UI204.
 

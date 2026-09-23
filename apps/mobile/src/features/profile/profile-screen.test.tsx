@@ -3,6 +3,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { useAuth } from '@/store/auth';
+import { useThemeStore } from '@/store/theme';
 import { ProfileScreen } from './profile-screen';
 
 jest.mock('expo-secure-store', () => ({
@@ -41,9 +42,17 @@ async function renderProfile() {
 describe('ProfileScreen', () => {
   beforeEach(() => {
     useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
-    globalThis.fetch = jest.fn(() =>
-      Promise.resolve(jsonResponse(200, profileFixture)),
-    ) as jest.Mock;
+    useThemeStore.setState({ mode: 'system' });
+    globalThis.fetch = jest.fn((url: string) => {
+      if (typeof url !== 'string') return Promise.resolve(jsonResponse(404, null));
+      if (url.endsWith('/goals')) {
+        return Promise.resolve(jsonResponse(200, [{ id: 'goal-1' }, { id: 'goal-2' }]));
+      }
+      if (url.includes('/habits?active=true')) {
+        return Promise.resolve(jsonResponse(200, [{ id: 'habit-1' }]));
+      }
+      return Promise.resolve(jsonResponse(200, profileFixture));
+    }) as jest.Mock;
   });
 
   it('renders profile with preferences', async () => {
@@ -52,6 +61,21 @@ describe('ProfileScreen', () => {
     expect(await findByText('Serik')).toBeOnTheScreen();
     expect(await findByText('ASSISTED')).toBeOnTheScreen();
     expect(await findByText('Sign out')).toBeOnTheScreen();
+  });
+
+  it('shows system counts', async () => {
+    const { findByText } = await renderProfile();
+
+    expect(await findByText('Goals')).toBeOnTheScreen();
+    expect(await findByText('Habits')).toBeOnTheScreen();
+  });
+
+  it('switches the theme mode', async () => {
+    const { findByTestId } = await renderProfile();
+
+    fireEvent.press(await findByTestId('theme-dark'));
+
+    await waitFor(() => expect(useThemeStore.getState().mode).toBe('dark'));
   });
 
   it('signs out on button press', async () => {

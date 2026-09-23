@@ -1,9 +1,6 @@
-import { themeForScheme, type ColorScheme } from '@/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { themeForScheme } from '@/theme';
+import { useResolvedScheme } from '@/store/theme';
 
 export function useTheme() {
-  const scheme = useColorScheme();
-  const normalized: ColorScheme = scheme === 'dark' ? 'dark' : 'light';
-
-  return themeForScheme(normalized);
+  return themeForScheme(useResolvedScheme());
 }

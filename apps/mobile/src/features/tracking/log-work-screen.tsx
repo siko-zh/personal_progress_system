@@ -2,58 +2,18 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { ErrorView, LoadingView } from '@/components/ui/states';
+import { OptionRow } from '@/components/option-row';
 import { SectionLabel } from '@/components/section-label';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
-import { useTheme } from '@/hooks/use-theme';
 import { spacing } from '@/theme/spacing';
 import { useAllHabits, useAllTasks, useLogWork } from './use-tracking';
 import { logWorkSchema, type LogWorkForm } from './validation';
-
-function OptionRow({
-  title,
-  meta,
-  selected,
-  onSelect,
-  testID,
-}: {
-  title: string;
-  meta?: string | null;
-  selected: boolean;
-  onSelect: () => void;
-  testID: string;
-}) {
-  const theme = useTheme();
-
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
-      onPress={onSelect}
-      style={styles.optionRow}>
-      <Ionicons
-        name={selected ? 'checkmark-circle' : 'ellipse-outline'}
-        size={22}
-        color={selected ? theme.colors.accentPrimary : theme.colors.textSecondary}
-      />
-      <View style={styles.optionInfo}>
-        <ThemedText variant="body">{title}</ThemedText>
-        {meta ? (
-          <ThemedText variant="small" color="textSecondary">
-            {meta}
-          </ThemedText>
-        ) : null}
-      </View>
-    </Pressable>
-  );
-}
 
 export function LogWorkScreen() {
   const router = useRouter();
@@ -206,15 +166,5 @@ const styles = StyleSheet.create({
   list: {
     gap: spacing.sm2,
     paddingBottom: spacing.md,
-  },
-  optionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm2,
-    paddingVertical: spacing.sm,
-  },
-  optionInfo: {
-    flex: 1,
-    gap: spacing.xs,
   },
 });

@@ -2,12 +2,12 @@ import '@/global.css';
 
 import { useEffect } from 'react';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
-import { useColorScheme } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { LoadingView } from '@/components/ui/states';
 import { ThemedView } from '@/components/themed-view';
 import { useAuth } from '@/store/auth';
+import { useResolvedScheme, useThemeStore } from '@/store/theme';
 
 const queryClient = new QueryClient();
 
@@ -43,11 +43,16 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  const scheme = useResolvedScheme();
+  const restoreTheme = useThemeStore((state) => state.restore);
+
+  useEffect(() => {
+    void restoreTheme();
+  }, [restoreTheme]);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
         <RootNavigator />
       </ThemeProvider>
     </QueryClientProvider>

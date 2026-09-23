@@ -2,30 +2,46 @@ import Constants from 'expo-constants';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { ErrorView, LoadingView } from '@/components/ui/states';
+import { OptionRow } from '@/components/option-row';
 import { Screen } from '@/components/ui/screen';
+import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
+import { spacing } from '@/theme/spacing';
+import { useGoals } from '@/features/goals/use-goals';
+import { useAllHabits } from '@/features/tracking/use-tracking';
 import { useAuth } from '@/store/auth';
+import { useThemeStore } from '@/store/theme';
+import type { ThemeMode } from '@/lib/theme-storage';
 import { useProfile } from './use-profile';
 
-function PreferenceRow({ label, value }: { label: string; value: string | null }) {
+const THEME_OPTIONS: { mode: ThemeMode; title: string; meta: string }[] = [
+  { mode: 'system', title: 'System', meta: 'Follow the device theme' },
+  { mode: 'light', title: 'Light', meta: 'Soft neutral surfaces' },
+  { mode: 'dark', title: 'Dark', meta: 'Layered deep graphite' },
+];
+
+function SystemRow({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.row}>
-      <ThemedText variant="small" color="textSecondary">
-        {label}
+    <View style={styles.systemRow}>
+      <ThemedText variant="body">{label}</ThemedText>
+      <ThemedText variant="body" color="textSecondary">
+        {value}
       </ThemedText>
-      <ThemedText variant="body">{value ?? '—'}</ThemedText>
     </View>
   );
 }
 
 export function ProfileScreen() {
   const profile = useProfile();
+  const goals = useGoals();
+  const habits = useAllHabits();
   const signOut = useAuth((state) => state.signOut);
+  const themeMode = useThemeStore((state) => state.mode);
+  const setThemeMode = useThemeStore((state) => state.setMode);
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
 
-  if (profile.isPending) {
+  if (profile.isPending || goals.isPending || habits.isPending) {
     return (
       <Screen>
         <LoadingView text="Loading profile…" />
@@ -33,13 +49,26 @@ export function ProfileScreen() {
     );
   }
 
-  if (profile.isError) {
+  const error = profile.error ?? goals.error ?? habits.error;
+  if (error) {
     return (
       <Screen>
         <ErrorView
-          message={profile.error instanceof Error ? profile.error.message : 'Request failed'}
-          onRetry={() => void profile.refetch()}
+          message={error instanceof Error ? error.message : 'Request failed'}
+          onRetry={() => {
+            void profile.refetch();
+            void goals.refetch();
+            void habits.refetch();
+          }}
         />
+      </Screen>
+    );
+  }
+
+  if (!profile.data) {
+    return (
+      <Screen>
+        <LoadingView text="Loading profile…" />
       </Screen>
     );
   }
@@ -47,15 +76,34 @@ export function ProfileScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.list}>
-        <ThemedText variant="title">{profile.data.displayName ?? 'Profile'}</ThemedText>
+        <SectionLabel>Profile</SectionLabel>
+        <ThemedText variant="title">{profile.data.displayName ?? 'My system'}</ThemedText>
 
-        <Card>
-          <ThemedText variant="small" color="textSecondary">
-            PLANNING PREFERENCES
-          </ThemedText>
-          <PreferenceRow label="Planning mode" value={profile.data.planningMode} />
-          <PreferenceRow label="Feedback style" value={profile.data.preferredFeedbackStyle} />
-        </Card>
+        <View style={styles.group}>
+          <SectionLabel>My system</SectionLabel>
+          <SystemRow label="Goals" value={(goals.data ?? []).length.toString()} />
+          <SystemRow label="Habits" value={(habits.data ?? []).length.toString()} />
+        </View>
+
+        <View style={styles.group}>
+          <SectionLabel>Planning</SectionLabel>
+          <SystemRow label="Planning mode" value={profile.data.planningMode ?? '—'} />
+          <SystemRow label="Feedback style" value={profile.data.preferredFeedbackStyle ?? '—'} />
+        </View>
+
+        <View style={styles.group}>
+          <SectionLabel>Appearance</SectionLabel>
+          {THEME_OPTIONS.map((option) => (
+            <OptionRow
+              key={option.mode}
+              title={option.title}
+              meta={option.meta}
+              selected={themeMode === option.mode}
+              onSelect={() => void setThemeMode(option.mode)}
+              testID={`theme-${option.mode}`}
+            />
+          ))}
+        </View>
 
         <Button title="Sign out" variant="secondary" onPress={() => void signOut()} testID="sign-out" />
 
@@ -69,12 +117,16 @@ export function ProfileScreen() {
 
 const styles = StyleSheet.create({
   list: {
-    gap: 12,
-    paddingBottom: 16,
+    gap: spacing.sm2,
+    paddingBottom: spacing.md,
   },
-  row: {
-    gap: 2,
-    paddingVertical: 4,
+  group: {
+    gap: spacing.sm,
+  },
+  systemRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
   },
   version: {
     textAlign: 'center',
