@@ -19,6 +19,7 @@ import com.sikich.pps.planning.ai.ProposalExpiredException;
 import com.sikich.pps.planning.ai.ProposalNotFoundException;
 import com.sikich.pps.planning.ai.ProposalNotPendingException;
 import com.sikich.pps.planning.ai.SuggestionNotFoundException;
+import com.sikich.pps.planning.area.AreaNotFoundException;
 import com.sikich.pps.planning.availability.AvailabilityNotFoundException;
 import com.sikich.pps.planning.availability.InvalidAvailabilityException;
 import com.sikich.pps.progress.InvalidProgressException;
@@ -214,6 +215,12 @@ public class GlobalExceptionHandler {
 	@ResponseStatus(HttpStatus.NOT_FOUND)
 	public ApiError handleAvailabilityNotFound(AvailabilityNotFoundException exception) {
 		return ApiError.of("availability_not_found", exception.getMessage());
+	}
+
+	@ExceptionHandler(AreaNotFoundException.class)
+	@ResponseStatus(HttpStatus.NOT_FOUND)
+	public ApiError handleAreaNotFound(AreaNotFoundException exception) {
+		return ApiError.of("area_not_found", exception.getMessage());
 	}
 
 	@ExceptionHandler(InvalidAvailabilityException.class)

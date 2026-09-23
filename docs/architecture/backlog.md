@@ -1168,9 +1168,22 @@ AC:
 Best days/hours, sleep ↔ productivity, skip reasons (spec §13.6).
 Зависит от: Phase 6 API.
 
-## [ ] UI008 — Goals screen
+## [x] UI008 — Goals screen
 
-Иерархия Goal → Area → Task (spec §13.7).
+Иерархия Goal → Area → Task (spec §13.7); выполняется раньше UI007
+(UI007 ждёт Phase 6 API).
+
+AC:
+
+- [x] backend: `GET /areas` (+ `?goalId`) и `GET /areas/{id}` с ownership
+      (Area Read API не было в плане — добавлен как зависимость экрана);
+      `area_not_found`, backend-тесты (5) — 269/269
+- [x] экран Goals: раскрывающаяся иерархия, чекбокс выполнения задачи
+      (PATCH + refetch)
+- [x] `apiPatch` в мобильном клиенте; loading/error/empty состояния
+- [x] тесты (4): иерархия, тоггл (PATCH вызван), empty, error;
+      mobile `lint` + `typecheck` + `test` (43/43) + `expo export`
+
 Зависит от: G004, G005, UI002.
 
 ## [ ] UI009 — History
