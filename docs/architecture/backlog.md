@@ -1170,7 +1170,7 @@ Best days/hours, sleep ↔ productivity, skip reasons (spec §13.6).
 AC:
 
 - [x] backend: `GET /analytics/skip-reasons` (tasks + entries за 90 дней,
-      сортировка по частоте) + тесты (3); backend 302/302
+      сортировка по частоте) + тесты (3); backend 299/299
 - [x] экран Analytics: неделя (total/change/best day/best time),
       suggestions, паттерны (humanized conditions + area titles),
       skip reasons, честный sleep-плейсхолдер
