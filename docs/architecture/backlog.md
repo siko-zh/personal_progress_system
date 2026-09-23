@@ -1298,7 +1298,21 @@ AC:
 
 Зависит от: AN001.
 
-## [ ] AN006 — X→Y pattern engine (со suppression выборок >= 10, strong >= 20)
+## [x] AN006 — X→Y pattern engine (со suppression выборок >= 10, strong >= 20)
+
+AC:
+
+- [x] детекторы: будни→минуты, часть дня→completion rate, area→completion;
+      сравнение с остальной выборкой, порог эффекта 15%
+- [x] suppression: <10 наблюдений — скрыто; ответ строго по spec §38
+      (metric/condition/comparison/observations/periodDays/difference/
+      «observed association»)
+- [x] stateless, без общего состояния (синглтон-безопасность);
+      найден и исправлен баг `removeAll` с дубликатами
+- [x] тесты (5): детект, suppression малых/эффекта, daypart, пусто
+- [x] `./mvnw test` — 289/289 зелёные
+
+Зависит от: AN001.
 
 ## [ ] AN007 — `GET /analytics/weekly`
 
