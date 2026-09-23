@@ -1451,7 +1451,15 @@ AC:
 
 Зависит от: P004.
 
-## [~] PROD002 — CI: docker build
+## [x] PROD002 — CI: docker build
+
+AC:
+
+- [x] job `docker` в CI: сборка образа из `infra/docker/Dockerfile`
+      (параллельно с backend/mobile)
+- [x] все 3 job зелёные в GitHub Actions
+
+Зависит от: PROD001.
 
 ## [ ] PROD003 — Railway: backend + PostgreSQL + Redis
 
