@@ -1110,10 +1110,24 @@ AC:
 
 Зависит от: UI001.
 
-## [ ] UI004 — Today screen
+## [x] UI004 — Today screen
 
 Иерархия по spec §13.4: Momentum → Today → Capacity → Start session.
-Зависит от: D001, UI002, UI003.
+
+AC:
+
+- [x] экран Today на живых данных `GET /dashboard/today` (TanStack Query):
+      приветствие, Momentum-карточка (score + неделя + streak отдельно),
+      список задач дня, capacity-заглушка
+- [x] старт сессии по задаче + стоп активной сессии (мутации с refetch);
+      capacity UNKNOWN показан честно, без выдуманного HIGH
+- [x] API-слой: `apiGet`/`apiPost` поверх `authedFetch` (401 → refresh → retry)
+- [x] состояния: loading / error + retry / empty — через примитивы UI002
+- [x] тесты (4, mocked fetch): рендер данных, empty, error + retry,
+      старт сессии; `lint` + `typecheck` + `test` (31/31) + `expo export`
+- [x] визуальная проверка отложена (Expo MCP недоступен) — UI008
+
+Зависит от: D001, UI002, UI003, UI011.
 
 ## [ ] UI005 — Momentum component
 
