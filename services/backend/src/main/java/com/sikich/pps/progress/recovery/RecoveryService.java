@@ -17,6 +17,7 @@ import com.sikich.pps.planning.task.TaskRepository;
 import com.sikich.pps.planning.task.TaskStatus;
 import com.sikich.pps.progress.DailyActivity;
 import com.sikich.pps.progress.DailyActivityService;
+import com.sikich.pps.progress.momentum.MomentumProperties;
 import com.sikich.pps.progress.momentum.MomentumSnapshotService;
 import com.sikich.pps.progress.recovery.dto.RecoveryStatusResponse;
 
@@ -29,20 +30,26 @@ public class RecoveryService {
 	private final DailyActivityService activityService;
 	private final TaskRepository taskRepository;
 	private final RecoveryProperties properties;
+	private final MomentumProperties momentumProperties;
 
 	public RecoveryService(MomentumSnapshotService snapshotService, BaselineService baselineService,
 			DailyActivityService activityService, TaskRepository taskRepository,
-			RecoveryProperties properties) {
+			RecoveryProperties properties, MomentumProperties momentumProperties) {
 		this.snapshotService = snapshotService;
 		this.baselineService = baselineService;
 		this.activityService = activityService;
 		this.taskRepository = taskRepository;
 		this.properties = properties;
+		this.momentumProperties = momentumProperties;
 	}
 
 	public RecoveryStatusResponse status(UUID userId) {
 		ZoneId zone = activityService.userZone(userId);
 		LocalDate today = LocalDate.now(zone);
+
+		if (minimumDayMaintained(userId, today)) {
+			return new RecoveryStatusResponse(false, List.of());
+		}
 
 		List<String> reasons = new ArrayList<>();
 		if (lowMomentum(userId, today)) {
@@ -55,6 +62,13 @@ public class RecoveryService {
 			reasons.add("SKIPPED_TASKS");
 		}
 		return new RecoveryStatusResponse(!reasons.isEmpty(), List.copyOf(reasons));
+	}
+
+	private boolean minimumDayMaintained(UUID userId, LocalDate today) {
+		DailyActivity daily = activityService.loadActivityBetween(userId, today, today)
+				.getOrDefault(today, new DailyActivity());
+		return daily.workMinutes >= momentumProperties.getMinimumDayMinutes()
+				|| daily.completedHabits > 0;
 	}
 
 	private boolean lowMomentum(UUID userId, LocalDate today) {
