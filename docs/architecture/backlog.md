@@ -1510,12 +1510,22 @@ AC:
 - [x] `lint` + `typecheck` + `test` + `expo export` зелёные
 - [ ] визуальная проверка в Expo Go владельцем
 
-## [ ] UI204 — Analytics redesign (план §13)
+## [x] UI204 — Analytics redesign (план §13)
 
 По одному вопросу на визуализацию; формулировки «observed association»;
 small-sample warnings.
 
 Зависит от: UI203.
+
+AC:
+
+- [x] блоки-вопросы: When you work best (hero-окно), Your strongest day
+      (день недели + минуты), Suggestions, Observed patterns строками,
+      Skip reasons строками, честный sleep-плейсхолдер
+- [x] learning-state (§19) вместо трёх «No data»: что появится и зачем
+- [x] формулировки observed association без причинности — без изменений
+- [x] `lint` + `typecheck` + `test` + `expo export` зелёные
+- [ ] визуальная проверка в Expo Go владельцем
 
 ## [ ] UI205 — Profile redesign (план §14)
 

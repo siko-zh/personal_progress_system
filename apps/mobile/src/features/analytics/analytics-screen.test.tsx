@@ -100,7 +100,7 @@ describe('AnalyticsScreen', () => {
 
     const { findByText } = await renderAnalytics();
 
-    expect(await findByText('Not enough data yet')).toBeOnTheScreen();
+    expect(await findByText("We're still learning your patterns")).toBeOnTheScreen();
     expect(await findByText('No skips recorded')).toBeOnTheScreen();
   });
 

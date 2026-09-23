@@ -1,13 +1,21 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Card } from '@/components/ui/card';
+import { Divider } from '@/components/divider';
 import { EmptyView, ErrorView, LoadingView } from '@/components/ui/states';
 import { Screen } from '@/components/ui/screen';
+import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
+import { spacing } from '@/theme/spacing';
 import { usePatterns, useSkipReasons, useWeeklyReport, useAllAreas } from './use-analytics';
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function capitalize(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+}
+
+function weekdayName(isoDate: string): string {
+  return WEEKDAYS[new Date(`${isoDate}T00:00:00`).getDay()];
 }
 
 function formatCondition(condition: string, areaTitles: Map<string, string>): string {
@@ -76,6 +84,8 @@ export function AnalyticsScreen() {
   const patternList = patterns.data ?? [];
   const skipList = skipReasons.data ?? [];
   const areaTitles = new Map((areas.data ?? []).map((area) => [area.id, area.title]));
+  const learning =
+    report.totals.workMinutes === 0 && patternList.length === 0 && skipList.length === 0;
   const change =
     report.workChangePercent === null || report.workChangePercent === undefined
       ? null
@@ -84,90 +94,116 @@ export function AnalyticsScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.list}>
-        <ThemedText variant="title">Analytics</ThemedText>
+        <SectionLabel>Analytics</SectionLabel>
 
-        <Card>
-          <ThemedText variant="small" color="textSecondary">
-            THIS WEEK · WEEK {report.weekNumber}
-          </ThemedText>
-          <ThemedText variant="title">{formatMinutes(report.totals.workMinutes)}</ThemedText>
-          {change ? (
-            <ThemedText variant="small" color="textSecondary">
-              {change}
+        {learning ? (
+          <View style={styles.group}>
+            <ThemedText variant="title">We&apos;re still learning your patterns</ThemedText>
+            <ThemedText variant="body" color="textSecondary">
+              Keep using PPS and we&apos;ll show your best working hours, strongest days and
+              common skip reasons.
             </ThemedText>
-          ) : null}
-          {report.bestDay ? (
-            <ThemedText variant="small" color="textSecondary">
-              Best day: {report.bestDay.date} ({formatMinutes(report.bestDay.workMinutes)})
-            </ThemedText>
-          ) : null}
-          {report.bestTime ? (
-            <ThemedText variant="small" color="textSecondary">
-              Best hours: {report.bestTime.startTime.slice(0, 5)}–
-              {report.bestTime.endTime.slice(0, 5)}
-            </ThemedText>
-          ) : null}
-        </Card>
-
-        {report.recommendations.length > 0 ? (
-          <Card>
-            <ThemedText variant="small" color="textSecondary">
-              SUGGESTIONS
-            </ThemedText>
-            {report.recommendations.map((tip) => (
-              <ThemedText key={tip} variant="body">
-                • {tip}
-              </ThemedText>
-            ))}
-          </Card>
-        ) : null}
-
-        <ThemedText variant="subtitle">Observed patterns</ThemedText>
-        {patternList.length === 0 ? (
-          <EmptyView
-            title="Not enough data yet"
-            hint="Patterns appear after at least 10 similar observations"
-          />
+          </View>
         ) : (
-          patternList.map((pattern) => (
-            <Card key={`${pattern.condition}-${pattern.comparison}`}>
-              <ThemedText variant="body">
-                {formatCondition(pattern.condition, areaTitles)}
-              </ThemedText>
-              <ThemedText variant="small" color="textSecondary">
-                {pattern.differencePercent >= 0 ? '+' : ''}
-                {pattern.differencePercent}% vs {formatComparison(pattern.comparison)} ·{' '}
-                {pattern.observations} observations · {pattern.interpretation}
-              </ThemedText>
-            </Card>
-          ))
-        )}
+          <View style={styles.group}>
+            <View>
+              <SectionLabel>
+                This week · Week {report.weekNumber}
+              </SectionLabel>
+              <ThemedText variant="hero">{formatMinutes(report.totals.workMinutes)}</ThemedText>
+              {change ? (
+                <ThemedText variant="small" color="textSecondary">
+                  {change}
+                </ThemedText>
+              ) : null}
+            </View>
 
-        <ThemedText variant="subtitle">Skip reasons</ThemedText>
-        {skipList.length === 0 ? (
-          <EmptyView title="No skips recorded" hint="Skipped tasks and habits show up here" />
-        ) : (
-          <Card>
-            {skipList.map((item) => (
-              <View key={item.reason} style={styles.skipRow}>
-                <ThemedText variant="body">{item.label}</ThemedText>
-                <ThemedText variant="body" color="textSecondary">
-                  {item.count}×
+            {report.bestTime ? (
+              <View>
+                <SectionLabel>When you work best</SectionLabel>
+                <ThemedText variant="title">
+                  {report.bestTime.startTime.slice(0, 5)}–{report.bestTime.endTime.slice(0, 5)}
+                </ThemedText>
+                <ThemedText variant="small" color="textSecondary">
+                  {formatMinutes(report.bestTime.workMinutes)} in that window
                 </ThemedText>
               </View>
-            ))}
-          </Card>
+            ) : null}
+
+            {report.bestDay ? (
+              <View>
+                <SectionLabel>Your strongest day</SectionLabel>
+                <ThemedText variant="title">{weekdayName(report.bestDay.date)}</ThemedText>
+                <ThemedText variant="small" color="textSecondary">
+                  {formatMinutes(report.bestDay.workMinutes)} focused work
+                </ThemedText>
+              </View>
+            ) : null}
+
+            {report.recommendations.length > 0 ? (
+              <View style={styles.group}>
+                <SectionLabel>Suggestions</SectionLabel>
+                {report.recommendations.map((tip) => (
+                  <ThemedText key={tip} variant="body">
+                    • {tip}
+                  </ThemedText>
+                ))}
+              </View>
+            ) : null}
+
+            <Divider />
+
+            <View style={styles.group}>
+              <SectionLabel>Observed patterns</SectionLabel>
+              {patternList.length === 0 ? (
+                <EmptyView
+                  title="Not enough data yet"
+                  hint="Patterns appear after at least 10 similar observations"
+                />
+              ) : (
+                patternList.map((pattern) => (
+                  <View key={`${pattern.condition}-${pattern.comparison}`}>
+                    <ThemedText variant="body">
+                      {formatCondition(pattern.condition, areaTitles)}
+                    </ThemedText>
+                    <ThemedText variant="small" color="textSecondary">
+                      {pattern.differencePercent >= 0 ? '+' : ''}
+                      {pattern.differencePercent}% vs {formatComparison(pattern.comparison)} ·{' '}
+                      {pattern.observations} observations · {pattern.interpretation}
+                    </ThemedText>
+                  </View>
+                ))
+              )}
+            </View>
+          </View>
         )}
 
-        <Card>
-          <ThemedText variant="small" color="textSecondary">
-            SLEEP ↔ PRODUCTIVITY
-          </ThemedText>
+        <View style={styles.group}>
+          <SectionLabel>Skip reasons</SectionLabel>
+          {skipList.length === 0 ? (
+            <EmptyView title="No skips recorded" hint="Skipped tasks and habits show up here" />
+          ) : (
+            skipList.map((item, index) => (
+              <View key={item.reason}>
+                {index > 0 ? <Divider /> : null}
+                <View style={styles.skipRow}>
+                  <ThemedText variant="body">{item.label}</ThemedText>
+                  <ThemedText variant="body" color="textSecondary">
+                    {item.count}×
+                  </ThemedText>
+                </View>
+              </View>
+            ))
+          )}
+        </View>
+
+        <View>
+          <SectionLabel>Sleep ↔ productivity</SectionLabel>
           <ThemedText variant="body">No health data yet</ThemedText>
           <ThemedText variant="small" color="textSecondary">
             Connect health data to see how sleep relates to your work
           </ThemedText>
-        </Card>
+        </View>
       </ScrollView>
     </Screen>
   );
@@ -175,12 +211,15 @@ export function AnalyticsScreen() {
 
 const styles = StyleSheet.create({
   list: {
-    gap: 12,
-    paddingBottom: 16,
+    gap: spacing.sm2,
+    paddingBottom: spacing.md,
+  },
+  group: {
+    gap: spacing.sm,
   },
   skipRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 4,
+    paddingVertical: spacing.sm,
   },
 });
