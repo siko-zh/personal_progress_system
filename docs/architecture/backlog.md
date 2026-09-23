@@ -1453,7 +1453,7 @@ AC:
 
 Зависит от: UI006 (переиспользует MomentumCard до переезда Progress).
 
-## [x] UI201 — Today redesign (план §9–§10)
+## [x] UI201 — Today redesign (план §9–§10, план v2 §8–§9)
 
 Композиция: контекст → Momentum → capacity → NOW → LATER → план дня.
 NOW доминирует, одно первичное действие. Без выдуманных данных:
@@ -1465,6 +1465,10 @@ AC:
 - [x] приветствие → SectionLabel; задачи делятся на NOW (первая) / LATER
 - [x] активная сессия — доминантный NOW-блок со Stop
 - [x] состояния loading / error+retry / empty сохранены
+- [x] empty-state по v2 §9: momentum 0 → «Your first session…» + рабочая
+      кнопка Start first session (сессия без задачи, API разрешает);
+      «+ Add something» не добавляем — в mobile нет создания задач,
+      мёртвых кнопок не делаем
 - [x] `lint` + `typecheck` + `test` + `expo export` зелёные
 - [ ] визуальная проверка в Expo Go владельцем
 
@@ -1494,6 +1498,11 @@ small-sample warnings.
 ## [ ] UI205 — Profile redesign (план §14)
 
 «Моя система», не админка.
+
+Дельта плана v2 §15–§16: экран Appearance — переключатель темы
+System / Light / Dark (default System) + опционально Reduce motion.
+Потребует theme-стор (Zustand) поверх `useColorScheme`; обе темы уже
+используют одни токены/компоненты/акцент.
 
 Зависит от: UI204.
 

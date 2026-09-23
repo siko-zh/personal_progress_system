@@ -71,7 +71,7 @@ describe('TodayScreen', () => {
 
     const { findByText } = await renderToday();
 
-    expect(await findByText('Nothing scheduled')).toBeOnTheScreen();
+    expect(await findByText('Nothing scheduled yet')).toBeOnTheScreen();
   });
 
   it('shows an error with retry on failure', async () => {
@@ -141,5 +141,32 @@ describe('TodayScreen', () => {
     expect(await findByText('Kafka consumer')).toBeOnTheScreen();
     expect(await findByText('English listening')).toBeOnTheScreen();
     expect(await findByText('2 tasks · 2h planned')).toBeOnTheScreen();
+  });
+
+  it('offers a first session on a fresh account', async () => {
+    const firstRun: DashboardTodayDto = {
+      ...dashboardFixture,
+      momentum: { score: 0, weekChange: 0, streak: 0, trend7d: 0 },
+      todayTasks: [],
+      activeSession: null,
+    };
+    let activeSession: DashboardTodayDto['activeSession'] = null;
+    globalThis.fetch = jest.fn((url: string, init?: RequestInit) => {
+      if (typeof url === 'string' && url.endsWith('/work-sessions') && init?.method === 'POST') {
+        activeSession = { id: 'session-1', taskId: null, startedAt: '2026-09-22T10:05:00Z' };
+        return Promise.resolve(
+          jsonResponse(201, { ...activeSession, status: 'RUNNING' }),
+        );
+      }
+      return Promise.resolve(jsonResponse(200, { ...firstRun, activeSession }));
+    }) as jest.Mock;
+
+    const { findByText } = await renderToday();
+
+    expect(
+      await findByText('Your first session will start building your personal history.'),
+    ).toBeOnTheScreen();
+    fireEvent.press(await findByText('Start first session'));
+    expect(await findByText('Session running')).toBeOnTheScreen();
   });
 });

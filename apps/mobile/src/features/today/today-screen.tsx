@@ -185,7 +185,8 @@ export function TodayScreen() {
   );
   const planned = formatMinutes(plannedMinutes);
   const taskCount = data.todayTasks.length;
-  const onStart = (taskId: string) => startSession.mutate(taskId);
+  const isFirstRun = data.momentum.score === 0;
+  const onStart = (taskId?: string) => startSession.mutate(taskId);
 
   return (
     <Screen>
@@ -248,7 +249,23 @@ export function TodayScreen() {
         ) : null}
 
         {!session && !nowTask ? (
-          <EmptyView title="Nothing scheduled" hint="Add tasks to plan your day" />
+          <View style={styles.group}>
+            <SectionLabel>Your day</SectionLabel>
+            {isFirstRun ? (
+              <View style={styles.group}>
+                <ThemedText variant="body">
+                  Your first session will start building your personal history.
+                </ThemedText>
+                <Button
+                  title="Start first session"
+                  onPress={() => onStart(undefined)}
+                  loading={startSession.isPending}
+                  testID="start-first-session"
+                />
+              </View>
+            ) : null}
+            <EmptyView title="Nothing scheduled yet" hint="Add tasks to plan your day" />
+          </View>
         ) : null}
 
         {taskCount > 0 ? (
