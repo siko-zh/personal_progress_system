@@ -1442,12 +1442,17 @@ Figma design system, Figma MCP, извлечение компонентов, Exp
 
 AC:
 
-- [x] `infra/docker/Dockerfile`: multi-stage (Temurin 25 JDK → JRE),
+- [x] `services/backend/Dockerfile`: multi-stage (Temurin 25 JDK → JRE),
       layer-кэш зависимостей, non-root user, `EXPOSE 8080`
 - [x] `services/backend/.dockerignore` (без `target/`)
 - [x] образ собирается (`docker build` ок); контейнер стартует Spring Boot
       и корректно падает на отсутствии БД (проверено)
 - [x] тестовый образ удалён, в репозитории только Dockerfile
+
+Примечания:
+
+- Dockerfile переехал из `infra/docker/` в `services/backend/` (PROD003):
+  модель Root Directory в Railway требует Dockerfile внутри контекста.
 
 Зависит от: P004.
 
@@ -1461,7 +1466,16 @@ AC:
 
 Зависит от: PROD001.
 
-## [ ] PROD003 — Railway: backend + PostgreSQL + Redis
+## [~] PROD003 — Railway: backend + PostgreSQL + Redis
+
+AC:
+
+- [x] Dockerfile в контексте для Railway (`services/backend/`);
+      CI обновлён; сборка проверена
+- [x] `infra/railway/DEPLOY.md`: пошаговый деплой (проект, Postgres+Redis,
+      Root Directory, Variables, healthcheck, проверка)
+- [ ] сам деплой и секреты — действие владельца (нужны Railway-аккаунт,
+      подключение репозитория, `JWT_SECRET`)
 
 ## [ ] PROD004 — Observability: structured logs, request IDs, health
 
