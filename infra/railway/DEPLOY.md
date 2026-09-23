@@ -22,6 +22,7 @@ DATABASE_URL=${{Postgres.DATABASE_URL}}
 DATABASE_USER=${{Postgres.PGUSER}}
 DATABASE_PASSWORD=${{Postgres.PGPASSWORD}}
 JWT_SECRET=<сгенерировать: openssl rand -base64 48>
+CORS_ALLOWED_ORIGINS=https://<ваш-фронт-домен>
 ```
 
 Имена `Postgres`/`Redis` — по названиям сервисов-плагинов в проекте;

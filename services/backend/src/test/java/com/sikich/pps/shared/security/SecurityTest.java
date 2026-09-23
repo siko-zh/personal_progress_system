@@ -1,6 +1,8 @@
 package com.sikich.pps.shared.security;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -36,6 +38,23 @@ class SecurityTest extends AbstractIntegrationTest {
 	void protectedEndpointRejectsMissingToken() throws Exception {
 		mockMvc.perform(get("/api/v1/test/me"))
 				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void preflightRequestIsAllowedForWebOrigin() throws Exception {
+		mockMvc.perform(options("/api/v1/auth/register")
+						.header("Origin", "http://localhost:8081")
+						.header("Access-Control-Request-Method", "POST"))
+				.andExpect(status().isOk())
+				.andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:8081"));
+	}
+
+	@Test
+	void apiResponsesCarryCorsHeader() throws Exception {
+		mockMvc.perform(get("/api/v1/test/me")
+						.header("Origin", "http://localhost:8081"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:8081"));
 	}
 
 	@Test
