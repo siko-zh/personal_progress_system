@@ -1,12 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { apiGet, apiPatch } from '@/api/client';
+import { apiGet, apiPatch, apiPost } from '@/api/client';
 import type { AreaDto, GoalDto, GoalTaskDto } from './types';
+
+export type CreateGoalPayload = {
+  title: string;
+  description?: string;
+};
 
 export function useGoals() {
   return useQuery({
     queryKey: ['goals'],
     queryFn: () => apiGet<GoalDto[]>('/goals'),
+  });
+}
+
+export function useCreateGoal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CreateGoalPayload) => apiPost<GoalDto>('/goals', payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['goals'] });
+    },
   });
 }
 

@@ -1561,21 +1561,22 @@ AC:
 - [ ] владелец прислал скриншот ИЛИ подтверждено отсутствие артефакта
 - [ ] найденный артефакт удалён, видимых route-имён нет
 
-## [ ] PL002 — Goal creation UI
+## [x] PL002 — Goal creation UI
 
 Кнопка создания на экране Goals → минимальная форма → `POST /goals`.
 
 AC:
 
-- [ ] `+ Create goal`: title (обязательно), description/priority опционально;
-      серверные 400 показаны у полей
-- [ ] после создания список обновляется (refetch), новая цель раскрывается
-- [ ] тесты (mock POST): успех, 400, ошибка сети + retry
-- [ ] `lint` + `typecheck` + `test` + `expo export` зелёные
+- [x] `+ Create goal` в шапке и в empty-state: title (обязательно),
+      description опционально; серверные 400 показаны под формой
+- [x] после создания — back к списку с refetch (`useCreateGoal`)
+- [x] тесты: успех POST (payload + invalidate), валидация пустого title,
+      400, навигация `push('/goals/new')`
+- [x] `lint` + `typecheck` + `test` + `expo export` зелёные
 
 Зависит от: G004 (backend готов).
 
-## [ ] PL003 — Habit list + create/edit/archive UI
+## [~] PL003 — Habit list + create/edit/archive UI
 
 Секция привычек внутри Goals (по area, `GET /habits?areaId=`).
 

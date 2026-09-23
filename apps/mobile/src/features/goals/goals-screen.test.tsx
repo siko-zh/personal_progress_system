@@ -5,6 +5,11 @@ import type { ReactNode } from 'react';
 import { useAuth } from '@/store/auth';
 import { GoalsScreen } from './goals-screen';
 
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush, back: jest.fn() }),
+}));
+
 const goalsFixture = [
   {
     id: 'goal-1',
@@ -74,7 +79,16 @@ async function renderGoals() {
 describe('GoalsScreen', () => {
   beforeEach(() => {
     useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
+    mockPush.mockClear();
     mockApi();
+  });
+
+  it('opens the create-goal screen', async () => {
+    const { findByTestId } = await renderGoals();
+
+    fireEvent.press(await findByTestId('create-goal'));
+
+    expect(mockPush).toHaveBeenCalledWith('/goals/new');
   });
 
   it('renders goals and expands hierarchy', async () => {

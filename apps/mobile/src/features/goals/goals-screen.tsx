@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyView, ErrorView, LoadingView } from '@/components/ui/states';
 import { Screen } from '@/components/ui/screen';
@@ -101,6 +103,7 @@ function GoalCard({ goal, expanded, onToggle }: { goal: GoalDto; expanded: boole
 
 export function GoalsScreen() {
   const [expandedGoalId, setExpandedGoalId] = useState<string | null>(null);
+  const router = useRouter();
   const goals = useGoals();
 
   if (goals.isPending) {
@@ -125,9 +128,25 @@ export function GoalsScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.list}>
-        <ThemedText variant="title">Goals</ThemedText>
+        <View style={styles.header}>
+          <ThemedText variant="title">Goals</ThemedText>
+          <Button
+            title="+ Create"
+            variant="ghost"
+            onPress={() => router.push('/goals/new')}
+            testID="create-goal"
+          />
+        </View>
         {goals.data.length === 0 ? (
-          <EmptyView title="No goals yet" hint="Create your first goal to start tracking" />
+          <View>
+            <EmptyView title="No goals yet" hint="Create your first goal to start tracking" />
+            <Button
+              title="Create goal"
+              variant="secondary"
+              onPress={() => router.push('/goals/new')}
+              testID="create-first-goal"
+            />
+          </View>
         ) : (
           goals.data.map((goal) => (
             <GoalCard
@@ -147,6 +166,11 @@ const styles = StyleSheet.create({
   list: {
     gap: 12,
     paddingBottom: 16,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   goalHeader: {
     flexDirection: 'row',
