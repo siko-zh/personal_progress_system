@@ -1,7 +1,7 @@
 import '@/global.css';
 
 import { useEffect } from 'react';
-import { DarkTheme, DefaultTheme, Redirect, Slot, ThemeProvider, useSegments } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { useColorScheme } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -11,10 +11,12 @@ import { useAuth } from '@/store/auth';
 
 const queryClient = new QueryClient();
 
-function Gate() {
+const AUTH_SCREEN_OPTIONS = { headerShown: false } as const;
+const TABS_SCREEN_OPTIONS = { headerShown: false } as const;
+
+function RootNavigator() {
   const status = useAuth((state) => state.status);
   const restore = useAuth((state) => state.restore);
-  const segments = useSegments();
 
   useEffect(() => {
     void restore();
@@ -28,14 +30,16 @@ function Gate() {
     );
   }
 
-  const inAuthGroup = segments[0] === '(auth)';
-  if (status === 'signedOut' && !inAuthGroup) {
-    return <Redirect href="/login" />;
-  }
-  if (status === 'signedIn' && inAuthGroup) {
-    return <Redirect href="/" />;
-  }
-  return <Slot />;
+  return (
+    <Stack>
+      <Stack.Protected guard={status === 'signedIn'}>
+        <Stack.Screen name="(tabs)" options={TABS_SCREEN_OPTIONS} />
+      </Stack.Protected>
+      <Stack.Protected guard={status === 'signedOut'}>
+        <Stack.Screen name="(auth)" options={AUTH_SCREEN_OPTIONS} />
+      </Stack.Protected>
+    </Stack>
+  );
 }
 
 export default function RootLayout() {
@@ -44,7 +48,7 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <Gate />
+        <RootNavigator />
       </ThemeProvider>
     </QueryClientProvider>
   );
