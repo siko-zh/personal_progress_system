@@ -1533,6 +1533,23 @@ Goals/Today без нового таба (решение 2026-09-24).
 
 Порядок — по плану v3 §28. После PL-серии — возврат к UI202+.
 
+## [x] ACC001 — Amber accent system (решение 2026-09-24)
+
+Смена teal → warm amber во всей mobile-системе. `momentumMedium`
+переезжает на retired teal (иначе сольётся с акцентом). Контраст
+проверить расчётом (текст ≥ 4.5, крупное/UI ≥ 3.0).
+
+AC:
+
+- [x] `accentPrimary/accentSoft/accentContrast` в обеих темах;
+      сырой hex только в `colors.ts`
+- [x] momentum bands: low grey, medium teal, high green — семантики
+      с акцентом не пересекаются
+- [x] `statusWarning` уведён в burnt orange (иначе сливался с акцентом 1.02)
+- [x] контраст-тест в `tokens.test.ts` (accent↔surface/fill ≥ 4.5)
+- [x] `lint` + `typecheck` + `test` + `expo export` зелёные
+- [ ] скриншоты обеих тем от владельца
+
 ## [ ] PL001 — Navigation audit close-out
 
 Артефакт `progress/...` в коде не воспроизводится: табы чистые
@@ -1596,6 +1613,23 @@ AC:
 Вариант B: без схемы — старт по привычке = сессия без задачи + отдельная
            запись entry; связь только по времени (нечёткая история).
 ```
+
+Решение 2026-09-24: вариант A.
+
+## [ ] T006 — habit_id в work sessions (backend)
+
+Связь сессии с привычкой по варианту A: nullable FK `habit_id`,
+ownership через habit пользователя, `POST /work-sessions` принимает
+`habitId`, правка spec §4.5 + миграция Flyway.
+
+AC:
+
+- [ ] spec §4.5 дополнен полем `habit_id` (nullable)
+- [ ] миграция: FK на habits (cascade), индекс `(user_id, habit_id)`
+- [ ] старт с чужим habit → 404; сессия без habit/task — разрешена
+- [ ] `./mvnw test` зелёные + live smoke
+
+Зависит от: HB004, T002.
 
 ## [ ] PL005 — Skip flow + recovery card
 

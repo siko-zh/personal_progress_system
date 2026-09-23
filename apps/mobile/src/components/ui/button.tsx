@@ -52,12 +52,12 @@ export function Button({
       ]}>
       {loading ? (
         <ActivityIndicator
-          color={variant === 'primary' ? theme.colors.backgroundPrimary : theme.colors.accentPrimary}
+          color={variant === 'primary' ? theme.colors.accentContrast : theme.colors.accentPrimary}
         />
       ) : (
         <ThemedText
           variant="subtitle"
-          color={variant === 'primary' ? 'backgroundPrimary' : variant === 'secondary' ? 'textPrimary' : 'accentPrimary'}
+          color={variant === 'primary' ? 'accentContrast' : variant === 'secondary' ? 'textPrimary' : 'accentPrimary'}
           style={styles.label}>
           {title}
         </ThemedText>
