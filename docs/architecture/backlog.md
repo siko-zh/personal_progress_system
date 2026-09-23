@@ -1399,7 +1399,18 @@ AC:
 
 Зависит от: M003, AN005.
 
-## [ ] R002 — Recovery plan (minimum-day, 1–3 маленьких шага)
+## [x] R002 — Recovery plan (minimum-day, 1–3 маленьких шага)
+
+AC:
+
+- [x] `GET /api/v1/recovery/plan`: до 3 активных TIME-привычек
+      с minimumTarget → шаги + суммарные минуты (пример спеки §7.3)
+- [x] без подходящих привычек — пустой план (mobile показывает fallback);
+      COUNT/BOOLEAN — позже
+- [x] тесты (3): лимит 3 + сумма, игнор без minimum, 401
+- [x] `./mvnw test` — 307/307 зелёные
+
+Зависит от: R001.
 
 ## [ ] R003 — Recovery completion + возврат к normal
 
