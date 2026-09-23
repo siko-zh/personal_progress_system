@@ -45,6 +45,43 @@ export function useAvailabilityParse() {
   });
 }
 
+export type ChangeProposalDto = {
+  id: string;
+  targetEntity: string;
+  entityId: string;
+  requestedChanges: Record<string, unknown>;
+  validationResult: { valid: boolean; errors: string[] };
+  beforeSnapshot: Record<string, unknown>;
+  afterSnapshot: Record<string, unknown>;
+  status: string;
+  createdAt: string;
+};
+
+export function useProposeChange() {
+  return useMutation({
+    mutationFn: ({ entityId, text }: { entityId: string; text: string }) =>
+      apiPost<ChangeProposalDto>('/ai/change-proposals', {
+        targetEntity: 'HABIT',
+        entityId,
+        text,
+      }),
+  });
+}
+
+export function useConfirmChange() {
+  return useMutation({
+    mutationFn: (proposalId: string) =>
+      apiPost<ChangeProposalDto>(`/ai/change-proposals/${proposalId}/confirm`, {}),
+  });
+}
+
+export function useRejectChange() {
+  return useMutation({
+    mutationFn: (proposalId: string) =>
+      apiPost<ChangeProposalDto>(`/ai/change-proposals/${proposalId}/reject`, {}),
+  });
+}
+
 export type AvailabilityKind = 'AVAILABLE' | 'PREFERRED' | 'AVOID';
 
 export function useSaveAvailability() {

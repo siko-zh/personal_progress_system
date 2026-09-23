@@ -2,7 +2,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
@@ -11,6 +12,12 @@ import { SectionLabel } from '@/components/section-label';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { spacing } from '@/theme/spacing';
+import {
+  useConfirmChange,
+  useProposeChange,
+  useRejectChange,
+  type ChangeProposalDto,
+} from '@/features/ai/use-ai';
 import { useHabit, useUpdateHabit } from './use-habits';
 import { habitSchema, type HabitForm } from './validation';
 
@@ -146,7 +153,7 @@ export function HabitEditScreen() {
 
   return (
     <Screen>
-      <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.container}>
         <SectionLabel>Edit habit</SectionLabel>
         <HabitEditForm
           habitId={habit.data.id}
@@ -154,8 +161,128 @@ export function HabitEditScreen() {
           normalTarget={habit.data.normalTarget}
           minimumTarget={habit.data.minimumTarget}
         />
-      </View>
+        <NaturalLanguageChange habitId={habit.data.id} />
+      </ScrollView>
     </Screen>
+  );
+}
+
+const changeSchema = z.object({
+  text: z.string().trim().min(1, 'Describe the change').max(2000),
+});
+
+type ChangeForm = z.infer<typeof changeSchema>;
+
+function NaturalLanguageChange({ habitId }: { habitId: string }) {
+  const router = useRouter();
+  const propose = useProposeChange();
+  const confirm = useConfirmChange();
+  const reject = useRejectChange();
+  const [proposal, setProposal] = useState<ChangeProposalDto | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const { control, handleSubmit } = useForm<ChangeForm>({
+    resolver: zodResolver(changeSchema),
+    defaultValues: { text: '' },
+  });
+
+  const onPropose = (values: ChangeForm) => {
+    setFailure(null);
+    setProposal(null);
+    propose.mutate(
+      { entityId: habitId, text: values.text },
+      {
+        onSuccess: (response) => setProposal(response),
+        onError: (error) =>
+          setFailure(error instanceof Error ? error.message : 'Request failed'),
+      },
+    );
+  };
+
+  const onConfirm = () => {
+    if (!proposal) return;
+    setFailure(null);
+    confirm.mutate(proposal.id, {
+      onSuccess: () => router.back(),
+      onError: (error) => setFailure(error instanceof Error ? error.message : 'Confirm failed'),
+    });
+  };
+
+  const onReject = () => {
+    if (!proposal) return;
+    setFailure(null);
+    reject.mutate(proposal.id, {
+      onSuccess: () => setProposal(null),
+      onError: (error) => setFailure(error instanceof Error ? error.message : 'Reject failed'),
+    });
+  };
+
+  const changedFields = proposal
+    ? Object.keys(proposal.requestedChanges ?? {})
+    : [];
+  const valid = proposal?.validationResult?.valid ?? false;
+
+  return (
+    <View style={styles.container}>
+      <SectionLabel>Describe change</SectionLabel>
+      <Controller
+        control={control}
+        name="text"
+        render={({ field: { value, onChange } }) => (
+          <TextField
+            label="In your own words"
+            value={value}
+            onChangeText={onChange}
+            placeholder="Make it 90 minutes instead of 60"
+            testID="habit-change-input"
+          />
+        )}
+      />
+      <Button
+        title="Propose change"
+        variant="secondary"
+        onPress={handleSubmit(onPropose)}
+        loading={propose.isPending}
+        testID="habit-change-submit"
+      />
+      {propose.isPending ? <LoadingView text="Understanding the change…" /> : null}
+      {failure ? (
+        <ThemedText variant="small" color="statusError">
+          {failure}
+        </ThemedText>
+      ) : null}
+      {proposal ? (
+        <View style={styles.container}>
+          {changedFields.map((field) => (
+            <ThemedText key={field} variant="body" testID={`change-diff-${field}`}>
+              {field}: {String(proposal.beforeSnapshot?.[field] ?? '—')} →{' '}
+              {String(proposal.afterSnapshot?.[field] ?? '—')}
+            </ThemedText>
+          ))}
+          {!valid
+            ? (proposal.validationResult?.errors ?? []).map((error) => (
+                <ThemedText key={error} variant="small" color="statusWarning">
+                  {error}
+                </ThemedText>
+              ))
+            : null}
+          {valid ? (
+            <Button
+              title="Confirm change"
+              onPress={onConfirm}
+              loading={confirm.isPending}
+              testID="change-confirm"
+            />
+          ) : null}
+          <Button
+            title="Reject"
+            variant="ghost"
+            onPress={onReject}
+            loading={reject.isPending}
+            testID="change-reject"
+          />
+        </View>
+      ) : null}
+    </View>
   );
 }
 

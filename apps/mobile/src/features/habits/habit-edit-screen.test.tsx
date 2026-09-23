@@ -87,4 +87,44 @@ describe('HabitEditScreen', () => {
       active: false,
     });
   });
+
+  it('proposes and confirms a natural-language change', async () => {
+    const proposal = {
+      id: 'proposal-1',
+      targetEntity: 'HABIT',
+      entityId: 'habit-1',
+      requestedChanges: { normalTarget: 90 },
+      validationResult: { valid: true, errors: [] },
+      beforeSnapshot: { normalTarget: 60 },
+      afterSnapshot: { normalTarget: 90 },
+      status: 'PENDING',
+      createdAt: '2026-09-23T00:00:00Z',
+    };
+    globalThis.fetch = jest.fn((url: string, init?: RequestInit) => {
+      if (typeof url !== 'string') return Promise.resolve(jsonResponse(404, null));
+      if (url.endsWith('/habits/habit-1')) return Promise.resolve(jsonResponse(200, habitFixture));
+      if (url.endsWith('/ai/change-proposals') && init?.method === 'POST') {
+        return Promise.resolve(jsonResponse(200, proposal));
+      }
+      if (url.endsWith('/ai/change-proposals/proposal-1/confirm') && init?.method === 'POST') {
+        return Promise.resolve(jsonResponse(200, { ...proposal, status: 'CONFIRMED' }));
+      }
+      return Promise.resolve(jsonResponse(404, null));
+    }) as jest.Mock;
+
+    const { findByTestId } = await renderEdit();
+
+    fireEvent.changeText(await findByTestId('habit-change-input'), 'Make it 90 minutes');
+    fireEvent.press(await findByTestId('habit-change-submit'));
+
+    expect(await findByTestId('change-diff-normalTarget')).toBeOnTheScreen();
+    fireEvent.press(await findByTestId('change-confirm'));
+
+    await findByTestId('change-confirm');
+    const confirms = (globalThis.fetch as jest.Mock).mock.calls.filter(
+      ([url, init]: [string, RequestInit | undefined]) =>
+        url.endsWith('/ai/change-proposals/proposal-1/confirm') && init?.method === 'POST',
+    );
+    expect(confirms.length).toBeGreaterThan(0);
+  });
 });
