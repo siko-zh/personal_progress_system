@@ -1592,19 +1592,23 @@ AC:
 
 Зависит от: PL002, HB004 (backend готов).
 
-## [ ] PL004 — Timer association + result + manual log
+## [x] PL004 — Timer association + result + manual log
 
 Привязка таймера к системе + `result_note` при завершении + ручной лог.
 Открытый вопрос: связь сессии с привычкой (см. ниже).
 
 AC:
 
-- [ ] Stop сессии предлагает опциональный result (backend T003 принимает)
-- [ ] `+ Log work`: habit/task, duration 1..1440, optional result (T004)
-- [ ] запись появляется в History как MANUAL
-- [ ] тесты + `lint` + `typecheck` + `expo export` зелёные
+- [x] Stop ведёт на экран завершения: опциональный result, Save
+      (complete с note), Discard (abandon)
+- [x] `+ Log work` (Today + History): habit/task radio, duration 1..1440,
+      optional result → `POST /work-sessions/manual`
+- [x] MANUAL-сессии видны в History с меткой (resultNote уже был)
+- [x] тесты: complete payload, abandon, manual payload, диапазон duration,
+      навигация Stop, метка Manual
+- [x] `lint` + `typecheck` + `test` + `expo export` зелёные
 
-Зависит от: PL003, T003–T004 (backend готов).
+Зависит от: PL003, T003–T004, T006 (backend готов).
 
 Открытый вопрос (требует решения владельца, меняет доменную модель):
 

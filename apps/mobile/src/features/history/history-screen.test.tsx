@@ -5,6 +5,10 @@ import type { ReactNode } from 'react';
 import { useAuth } from '@/store/auth';
 import { HistoryScreen } from './history-screen';
 
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+}));
+
 const sessionsFixture = [
   {
     id: 'session-1',
@@ -62,6 +66,7 @@ describe('HistoryScreen', () => {
     expect(await findByText('Kafka consumer')).toBeOnTheScreen();
     expect(await findByText('→ Consumer implemented')).toBeOnTheScreen();
     expect(await findByText('No task')).toBeOnTheScreen();
+    expect(await findByText(/Manual/)).toBeOnTheScreen();
   });
 
   it('shows an empty state without sessions', async () => {

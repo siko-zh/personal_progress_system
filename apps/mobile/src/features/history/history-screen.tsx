@@ -1,5 +1,7 @@
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
 
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyView, ErrorView, LoadingView } from '@/components/ui/states';
 import { Screen } from '@/components/ui/screen';
@@ -30,6 +32,7 @@ function SessionRow({ session }: { session: WorkSessionListItemDto }) {
       <ThemedText variant="small" color="textSecondary">
         {formatDateTime(session.startedAt)} · {formatDuration(session.durationMinutes)} ·{' '}
         {session.status}
+        {session.trackingMethod === 'MANUAL' ? ' · Manual' : ''}
       </ThemedText>
       {session.resultNote ? (
         <ThemedText variant="body" style={styles.note}>
@@ -42,6 +45,7 @@ function SessionRow({ session }: { session: WorkSessionListItemDto }) {
 
 export function HistoryScreen() {
   const sessions = useSessions();
+  const router = useRouter();
 
   if (sessions.isPending) {
     return (
@@ -73,10 +77,20 @@ export function HistoryScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.list}>
-        <ThemedText variant="title">History</ThemedText>
-        <ThemedText variant="small" color="textSecondary">
-          What you have actually done
-        </ThemedText>
+        <View style={styles.header}>
+          <View>
+            <ThemedText variant="title">History</ThemedText>
+            <ThemedText variant="small" color="textSecondary">
+              What you have actually done
+            </ThemedText>
+          </View>
+          <Button
+            title="+ Log"
+            variant="ghost"
+            onPress={() => router.push('/log')}
+            testID="log-work"
+          />
+        </View>
         {sessions.data.map((session) => (
           <SessionRow key={session.id} session={session} />
         ))}
@@ -89,6 +103,11 @@ const styles = StyleSheet.create({
   list: {
     gap: 12,
     paddingBottom: 16,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   note: {
     marginTop: 4,

@@ -1,4 +1,5 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
 
 import { Button } from '@/components/ui/button';
 import { Divider } from '@/components/divider';
@@ -9,7 +10,7 @@ import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { spacing } from '@/theme/spacing';
-import { useCompleteSession, useStartSession, useTodayDashboard } from './use-today';
+import { useStartSession, useTodayDashboard } from './use-today';
 import type { ActiveSessionDto, TaskDto } from './types';
 
 function greeting(): string {
@@ -118,7 +119,7 @@ function LaterTaskRow({
 
 function ActiveSessionBlock({ session }: { session: NonNullable<ActiveSessionDto> }) {
   const theme = useTheme();
-  const completeSession = useCompleteSession();
+  const router = useRouter();
 
   return (
     <View
@@ -136,8 +137,7 @@ function ActiveSessionBlock({ session }: { session: NonNullable<ActiveSessionDto
       </ThemedText>
       <Button
         title="Stop"
-        onPress={() => completeSession.mutate(session.id)}
-        loading={completeSession.isPending}
+        onPress={() => router.push(`/complete?sessionId=${session.id}`)}
         style={styles.nowAction}
         testID="stop-session"
       />
@@ -148,6 +148,7 @@ function ActiveSessionBlock({ session }: { session: NonNullable<ActiveSessionDto
 export function TodayScreen() {
   const dashboard = useTodayDashboard();
   const startSession = useStartSession();
+  const router = useRouter();
 
   if (dashboard.isPending) {
     return (
@@ -269,12 +270,18 @@ export function TodayScreen() {
         ) : null}
 
         {taskCount > 0 ? (
-          <View>
+          <View style={styles.group}>
             <SectionLabel>Today</SectionLabel>
             <ThemedText variant="small" color="textSecondary">
               {taskCount} {taskCount === 1 ? 'task' : 'tasks'}
               {planned ? ` · ${planned} planned` : ''}
             </ThemedText>
+            <Button
+              title="+ Log work"
+              variant="ghost"
+              onPress={() => router.push('/log')}
+              testID="log-work"
+            />
           </View>
         ) : null}
       </ScrollView>

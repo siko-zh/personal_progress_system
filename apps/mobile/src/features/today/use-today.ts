@@ -26,10 +26,24 @@ export function useStartSession() {
 export function useCompleteSession() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (sessionId: string) =>
-      apiPost<WorkSessionDto>(`/work-sessions/${sessionId}/complete`, {}),
+    mutationFn: ({ sessionId, resultNote }: { sessionId: string; resultNote?: string }) =>
+      apiPost<WorkSessionDto>(`/work-sessions/${sessionId}/complete`, {
+        resultNote: resultNote || null,
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['sessions'] });
+    },
+  });
+}
+
+export function useAbandonSession() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (sessionId: string) => apiPost<void>(`/work-sessions/${sessionId}/abandon`, {}),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['sessions'] });
     },
   });
 }

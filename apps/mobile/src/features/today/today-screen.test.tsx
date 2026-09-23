@@ -6,6 +6,11 @@ import { useAuth } from '@/store/auth';
 import { TodayScreen } from './today-screen';
 import type { DashboardTodayDto } from './types';
 
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush, back: jest.fn() }),
+}));
+
 const dashboardFixture: DashboardTodayDto = {
   date: '2026-09-22',
   momentum: { score: 62, weekChange: 5, streak: 3, trend7d: 58.1 },
@@ -50,6 +55,7 @@ async function renderToday() {
 describe('TodayScreen', () => {
   beforeEach(() => {
     useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
+    mockPush.mockClear();
   });
 
   it('renders momentum, tasks and capacity note', async () => {
@@ -113,6 +119,23 @@ describe('TodayScreen', () => {
 
     fireEvent.press(await findByText('Start'));
     expect(await findByText('Session running')).toBeOnTheScreen();
+  });
+
+  it('opens the finish screen on Stop', async () => {
+    globalThis.fetch = jest.fn(() =>
+      Promise.resolve(
+        jsonResponse(200, {
+          ...dashboardFixture,
+          activeSession: { id: 'session-9', taskId: null, startedAt: '2026-09-22T10:05:00Z' },
+        }),
+      ),
+    ) as jest.Mock;
+
+    const { findByText } = await renderToday();
+
+    fireEvent.press(await findByText('Stop'));
+
+    expect(mockPush).toHaveBeenCalledWith('/complete?sessionId=session-9');
   });
 
   it('splits scheduled tasks into now and later', async () => {
