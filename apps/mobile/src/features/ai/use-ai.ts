@@ -21,3 +21,67 @@ export function useHabitProposal() {
     mutationFn: (text: string) => apiPost<HabitProposalDto>('/ai/habit-proposals', { text }),
   });
 }
+
+export type ProposedWindowDto = {
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  title: string | null;
+};
+
+export type AvailabilityProposalDto = {
+  available: ProposedWindowDto[];
+  preferred: ProposedWindowDto[];
+  avoid: ProposedWindowDto[];
+  fixed: ProposedWindowDto[];
+  constraints: string[];
+  warnings: string[];
+};
+
+export function useAvailabilityParse() {
+  return useMutation({
+    mutationFn: (text: string) =>
+      apiPost<AvailabilityProposalDto>('/ai/availability-parse', { text }),
+  });
+}
+
+export type AvailabilityKind = 'AVAILABLE' | 'PREFERRED' | 'AVOID';
+
+export function useSaveAvailability() {
+  return useMutation({
+    mutationFn: async (proposal: AvailabilityProposalDto) => {
+      let saved = 0;
+      const saveRule = (window: ProposedWindowDto, kind: AvailabilityKind) =>
+        apiPost<unknown>('/availability/rules', {
+          dayOfWeek: window.dayOfWeek,
+          startTime: window.startTime,
+          endTime: window.endTime,
+          kind,
+          source: 'NATURAL_LANGUAGE',
+        }).then(() => {
+          saved += 1;
+        });
+      for (const window of proposal.available) {
+        await saveRule(window, 'AVAILABLE');
+      }
+      for (const window of proposal.preferred) {
+        await saveRule(window, 'PREFERRED');
+      }
+      for (const window of proposal.avoid) {
+        await saveRule(window, 'AVOID');
+      }
+      for (const window of proposal.fixed) {
+        await apiPost<unknown>('/availability/commitments', {
+          title: window.title ?? 'Fixed commitment',
+          dayOfWeek: window.dayOfWeek,
+          startTime: window.startTime,
+          endTime: window.endTime,
+          source: 'NATURAL_LANGUAGE',
+        }).then(() => {
+          saved += 1;
+        });
+      }
+      return saved;
+    },
+  });
+}

@@ -6,16 +6,11 @@ import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { spacing } from '@/theme/spacing';
+import { weekdayName } from '@/lib/date';
 import { usePatterns, useSkipReasons, useWeeklyReport, useAllAreas } from './use-analytics';
-
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function capitalize(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
-}
-
-function weekdayName(isoDate: string): string {
-  return WEEKDAYS[new Date(`${isoDate}T00:00:00`).getDay()];
 }
 
 function formatCondition(condition: string, areaTitles: Map<string, string>): string {

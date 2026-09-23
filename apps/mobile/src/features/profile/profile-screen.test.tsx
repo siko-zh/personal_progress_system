@@ -6,6 +6,10 @@ import { useAuth } from '@/store/auth';
 import { useThemeStore } from '@/store/theme';
 import { ProfileScreen } from './profile-screen';
 
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+}));
+
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(() => Promise.resolve(null)),
   setItemAsync: jest.fn(() => Promise.resolve()),

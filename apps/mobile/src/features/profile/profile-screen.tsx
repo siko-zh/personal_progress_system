@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { ErrorView, LoadingView } from '@/components/ui/states';
@@ -36,6 +37,7 @@ export function ProfileScreen() {
   const profile = useProfile();
   const goals = useGoals();
   const habits = useAllHabits();
+  const router = useRouter();
   const signOut = useAuth((state) => state.signOut);
   const themeMode = useThemeStore((state) => state.mode);
   const setThemeMode = useThemeStore((state) => state.setMode);
@@ -83,6 +85,16 @@ export function ProfileScreen() {
           <SectionLabel>My system</SectionLabel>
           <SystemRow label="Goals" value={(goals.data ?? []).length.toString()} />
           <SystemRow label="Habits" value={(habits.data ?? []).length.toString()} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/ai-availability')}
+            style={styles.systemRow}
+            testID="open-availability">
+            <ThemedText variant="body">Availability</ThemedText>
+            <ThemedText variant="small" color="textSecondary">
+              Describe your free time
+            </ThemedText>
+          </Pressable>
         </View>
 
         <View style={styles.group}>
