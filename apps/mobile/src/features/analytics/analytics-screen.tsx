@@ -1,7 +1,8 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Divider } from '@/components/divider';
-import { EmptyView, ErrorView, LoadingView } from '@/components/ui/states';
+import { EmptyView, ErrorView } from '@/components/ui/states';
+import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
@@ -47,7 +48,7 @@ export function AnalyticsScreen() {
   if (weekly.isPending || patterns.isPending || skipReasons.isPending) {
     return (
       <Screen>
-        <LoadingView text="Loading analytics…" />
+        <LoadingSkeleton />
       </Screen>
     );
   }
@@ -72,7 +73,7 @@ export function AnalyticsScreen() {
   if (!report) {
     return (
       <Screen>
-        <LoadingView text="Loading analytics…" />
+        <LoadingSkeleton />
       </Screen>
     );
   }

@@ -3,11 +3,13 @@ import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
-import { ErrorView, LoadingView } from '@/components/ui/states';
+import { ErrorView } from '@/components/ui/states';
+import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { OptionRow } from '@/components/option-row';
 import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
+import { hapticSelection } from '@/lib/haptics';
 import { spacing } from '@/theme/spacing';
 import { useGoals } from '@/features/goals/use-goals';
 import { useAllHabits } from '@/features/tracking/use-tracking';
@@ -46,7 +48,7 @@ export function ProfileScreen() {
   if (profile.isPending || goals.isPending || habits.isPending) {
     return (
       <Screen>
-        <LoadingView text="Loading profile…" />
+        <LoadingSkeleton />
       </Screen>
     );
   }
@@ -70,7 +72,7 @@ export function ProfileScreen() {
   if (!profile.data) {
     return (
       <Screen>
-        <LoadingView text="Loading profile…" />
+        <LoadingSkeleton />
       </Screen>
     );
   }
@@ -111,7 +113,10 @@ export function ProfileScreen() {
               title={option.title}
               meta={option.meta}
               selected={themeMode === option.mode}
-              onSelect={() => void setThemeMode(option.mode)}
+              onSelect={() => {
+                void hapticSelection();
+                void setThemeMode(option.mode);
+              }}
               testID={`theme-${option.mode}`}
             />
           ))}

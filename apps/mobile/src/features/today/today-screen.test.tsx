@@ -192,4 +192,12 @@ describe('TodayScreen', () => {
     fireEvent.press(await findByText('Start first session'));
     expect(await findByText('Session running')).toBeOnTheScreen();
   });
+
+  it('shows a skeleton while loading', async () => {
+    globalThis.fetch = jest.fn(() => new Promise<Response>(() => {})) as jest.Mock;
+
+    const { findByTestId } = await renderToday();
+
+    expect(await findByTestId('loading-skeleton')).toBeOnTheScreen();
+  });
 });

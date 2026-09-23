@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { hapticCommit } from '@/lib/haptics';
 import { useStartSession } from '@/features/today/use-today';
 import { spacing } from '@/theme/spacing';
 import { humanizeReason, useRecoveryPlan, useRecoveryStatus } from './use-recovery';
@@ -57,7 +58,10 @@ export function RecoveryCard() {
             <Button
               title="Start"
               variant="secondary"
-              onPress={() => startSession.mutate({ habitId: item.habitId })}
+              onPress={() => {
+                void hapticCommit();
+                startSession.mutate({ habitId: item.habitId });
+              }}
               loading={startSession.isPending}
               testID={`start-recovery-${item.habitId}`}
             />

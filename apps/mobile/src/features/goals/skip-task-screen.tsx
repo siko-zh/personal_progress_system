@@ -9,6 +9,7 @@ import { ErrorView, LoadingView } from '@/components/ui/states';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { hapticCommit } from '@/lib/haptics';
 import { spacing } from '@/theme/spacing';
 import { useReopenTask, useSkipReasons, useSkipTask, useTask } from './use-goals';
 
@@ -55,7 +56,10 @@ export function SkipTaskScreen() {
     skipTask.mutate(
       { taskId, skipReason: reason },
       {
-        onSuccess: () => router.back(),
+        onSuccess: () => {
+          void hapticCommit();
+          router.back();
+        },
         onError: (error) => setServerError(error instanceof Error ? error.message : 'Skip failed'),
       },
     );

@@ -3,7 +3,8 @@ import { useRouter } from 'expo-router';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { EmptyView, ErrorView, LoadingView } from '@/components/ui/states';
+import { EmptyView, ErrorView } from '@/components/ui/states';
+import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Screen } from '@/components/ui/screen';
 import { ThemedText } from '@/components/themed-text';
 import { useSessions } from './use-history';
@@ -50,7 +51,7 @@ export function HistoryScreen() {
   if (sessions.isPending) {
     return (
       <Screen>
-        <LoadingView text="Loading history…" />
+        <LoadingSkeleton />
       </Screen>
     );
   }
@@ -70,6 +71,12 @@ export function HistoryScreen() {
     return (
       <Screen>
         <EmptyView title="No sessions yet" hint="Start a timer or log work manually" />
+        <Button
+          title="+ Log work"
+          variant="secondary"
+          onPress={() => router.push('/log')}
+          testID="log-work-empty"
+        />
       </Screen>
     );
   }

@@ -3,13 +3,15 @@ import { useRouter } from 'expo-router';
 
 import { Button } from '@/components/ui/button';
 import { Divider } from '@/components/divider';
-import { EmptyView, ErrorView, LoadingView } from '@/components/ui/states';
+import { EmptyView, ErrorView } from '@/components/ui/states';
+import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Screen } from '@/components/ui/screen';
 import { MomentumView } from '@/components/momentum-view';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { RecoveryCard } from '@/features/recovery/recovery-card';
 import { useTheme } from '@/hooks/use-theme';
+import { hapticCommit } from '@/lib/haptics';
 import { spacing } from '@/theme/spacing';
 import { useStartSession, useTodayDashboard, type StartSessionTarget } from './use-today';
 import type { ActiveSessionDto, TaskDto } from './types';
@@ -154,7 +156,7 @@ export function TodayScreen() {
   if (dashboard.isPending) {
     return (
       <Screen>
-        <LoadingView text="Loading today…" />
+        <LoadingSkeleton />
       </Screen>
     );
   }
@@ -188,7 +190,10 @@ export function TodayScreen() {
   const planned = formatMinutes(plannedMinutes);
   const taskCount = data.todayTasks.length;
   const isFirstRun = data.momentum.score === 0;
-  const onStart = (target?: StartSessionTarget) => startSession.mutate(target);
+  const onStart = (target?: StartSessionTarget) => {
+    void hapticCommit();
+    startSession.mutate(target);
+  };
 
   return (
     <Screen>

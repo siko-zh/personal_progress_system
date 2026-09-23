@@ -5,7 +5,8 @@ import { useRouter } from 'expo-router';
 import { ContributionGraph } from '@/components/contribution-graph';
 import { Button } from '@/components/ui/button';
 import { Divider } from '@/components/divider';
-import { EmptyView, ErrorView, LoadingView } from '@/components/ui/states';
+import { EmptyView, ErrorView } from '@/components/ui/states';
+import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Screen } from '@/components/ui/screen';
 import { MomentumView } from '@/components/momentum-view';
 import { SectionLabel } from '@/components/section-label';
@@ -79,7 +80,7 @@ export function ProgressScreen() {
   if (momentum.isPending || history.isPending || heatmap.isPending) {
     return (
       <Screen>
-        <LoadingView text="Loading progress…" />
+        <LoadingSkeleton />
       </Screen>
     );
   }
@@ -107,7 +108,7 @@ export function ProgressScreen() {
   if (!historyData || !heatmapData || !momentumData) {
     return (
       <Screen>
-        <LoadingView text="Loading progress…" />
+        <LoadingSkeleton />
       </Screen>
     );
   }
@@ -163,7 +164,15 @@ export function ProgressScreen() {
         <View style={styles.group}>
           <SectionLabel>Where time went</SectionLabel>
           {historyData.byArea.length === 0 ? (
-            <EmptyView title="No activity yet" hint="Log work sessions to see breakdown" />
+            <View style={styles.group}>
+              <EmptyView title="No activity yet" hint="Log work sessions to see breakdown" />
+              <Button
+                title="+ Log work"
+                variant="ghost"
+                onPress={() => router.push('/log')}
+                testID="log-work-empty"
+              />
+            </View>
           ) : (
             historyData.byArea.map((area) => (
               <AreaRow key={area.areaId ?? 'unassigned'} area={area} maxMinutes={maxAreaMinutes} />

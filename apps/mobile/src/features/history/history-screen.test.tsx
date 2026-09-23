@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { useAuth } from '@/store/auth';
 import { HistoryScreen } from './history-screen';
 
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, back: jest.fn() }),
 }));
 
 const sessionsFixture = [
@@ -54,6 +55,7 @@ async function renderHistory() {
 describe('HistoryScreen', () => {
   beforeEach(() => {
     useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
+    mockPush.mockClear();
     globalThis.fetch = jest.fn(() =>
       Promise.resolve(jsonResponse(200, sessionsFixture)),
     ) as jest.Mock;
@@ -72,9 +74,12 @@ describe('HistoryScreen', () => {
   it('shows an empty state without sessions', async () => {
     globalThis.fetch = jest.fn(() => Promise.resolve(jsonResponse(200, []))) as jest.Mock;
 
-    const { findByText } = await renderHistory();
+    const { findByText, findByTestId } = await renderHistory();
 
     expect(await findByText('No sessions yet')).toBeOnTheScreen();
+    fireEvent.press(await findByTestId('log-work-empty'));
+
+    expect(mockPush).toHaveBeenCalledWith('/log');
   });
 
   it('shows an error with retry on failure', async () => {

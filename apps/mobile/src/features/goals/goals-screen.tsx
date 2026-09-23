@@ -5,7 +5,8 @@ import { useRouter } from 'expo-router';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { EmptyView, ErrorView, LoadingView } from '@/components/ui/states';
+import { EmptyView, ErrorView } from '@/components/ui/states';
+import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
@@ -211,7 +212,7 @@ export function GoalsScreen() {
   if (goals.isPending) {
     return (
       <Screen>
-        <LoadingView text="Loading goals…" />
+        <LoadingSkeleton />
       </Screen>
     );
   }

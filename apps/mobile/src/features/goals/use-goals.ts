@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiGet, apiPatch, apiPost } from '@/api/client';
+import { hapticCommit } from '@/lib/haptics';
 import type { AreaDto, GoalDto, GoalTaskDto, SkipReasonOption } from './types';
 
 export type CreateGoalPayload = {
@@ -49,6 +50,7 @@ export function useToggleTask() {
         status: completed ? 'COMPLETED' : 'TODO',
       }),
     onSuccess: () => {
+      void hapticCommit();
       void queryClient.invalidateQueries({ queryKey: ['tasks'] });
     },
   });

@@ -10,6 +10,7 @@ import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
+import { hapticSuccess } from '@/lib/haptics';
 import { spacing } from '@/theme/spacing';
 import { useAbandonSession, useCompleteSession } from './use-today';
 
@@ -37,7 +38,10 @@ export function SessionCompleteScreen() {
     completeSession.mutate(
       { sessionId, resultNote: values.result || undefined },
       {
-        onSuccess: () => router.back(),
+        onSuccess: () => {
+          void hapticSuccess();
+          router.back();
+        },
         onError: (error) => setServerError(error instanceof Error ? error.message : 'Save failed'),
       },
     );

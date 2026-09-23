@@ -1549,16 +1549,44 @@ AC:
 
 Зависит от: UI204.
 
-## [ ] UI206 — AI proposal + availability UI (план §15–§17)
+## [x] UI206 — AI proposal + availability UI (план §15–§17)
 
 Спокойный proposal-флоу: Accept/Edit, подтверждение перед применением.
 
+AC:
+
+- [x] AI habit: ввод → proposal (title/targets/area/warnings) → Create
+      (только TIME с area) / Edit в ручную форму с префиллом; 422 —
+      честная подсказка
+- [x] AI availability: ввод → группы Available/Preferred/Avoid/Fixed +
+      constraints → Save (rules/commitments с NATURAL_LANGUAGE);
+      вход из Profile
+- [x] AI edit привычки: propose → diff before→after → Confirm/Reject;
+      invalid — только ошибки без confirm
+- [x] без блёсток/магии: спокойные формулировки и лоадеры
+- [x] `lint` + `typecheck` + `test` + `expo export` зелёные
+- [ ] визуальная проверка в Expo Go владельцем (живой AI — с ключом)
+
 Зависит от: UI205.
 
-## [ ] UI207 — Polish pass (план §18–§21)
+## [x] UI207 — Polish pass (план §18–§21)
 
 Скелетоны, сдержанный motion (Reanimated, reduced motion), haptics на
 ключевых действиях, пустые состояния с действием. Только после всех экранов.
+
+AC:
+
+- [x] `LoadingSkeleton` (статичный — спокойнее пульса, без риска jank;
+      Reanimated в jest падает на `loadUnpackers`, зафиксировано) на 6
+      экранах вместо полноэкранных спиннеров
+- [x] haptics (`expo-haptics`): старт (commit), сохранения (success),
+      skip/theme (commit/selection) — по одному на действие, только
+      вместе с визуалом, с try/catch-обёрткой
+- [x] mount-анимации осознанно отсутствуют (десятки открытий в день —
+      гейт expo-animation: near-imperceptible or nothing)
+- [x] empty CTA: History и Progress-areas ведут в ручной лог
+- [x] `lint` + `typecheck` + `test` + `expo export` зелёные
+- [ ] визуальная проверка в Expo Go владельцем (ощутить haptics вживую)
 
 Зависит от: UI206.
 

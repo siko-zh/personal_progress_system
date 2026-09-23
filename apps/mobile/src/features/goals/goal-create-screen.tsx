@@ -9,6 +9,7 @@ import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
+import { hapticSuccess } from '@/lib/haptics';
 import { spacing } from '@/theme/spacing';
 import { useCreateGoal } from './use-goals';
 import { goalSchema, type GoalForm } from './validation';
@@ -28,7 +29,10 @@ export function GoalCreateScreen() {
     createGoal.mutate(
       { title: values.title, description: values.description || undefined },
       {
-        onSuccess: () => router.back(),
+        onSuccess: () => {
+          void hapticSuccess();
+          router.back();
+        },
         onError: (error) => setServerError(error instanceof Error ? error.message : 'Create failed'),
       },
     );
