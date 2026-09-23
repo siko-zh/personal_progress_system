@@ -1451,7 +1451,7 @@ AC:
 
 Зависит от: P004.
 
-## [ ] PROD002 — CI: docker build
+## [~] PROD002 — CI: docker build
 
 ## [ ] PROD003 — Railway: backend + PostgreSQL + Redis
 
