@@ -5,6 +5,10 @@ import type { ReactNode } from 'react';
 import { useAuth } from '@/store/auth';
 import { ProgressScreen } from './progress-screen';
 
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+}));
+
 const momentumFixture = {
   date: '2026-09-22',
   score: 62,

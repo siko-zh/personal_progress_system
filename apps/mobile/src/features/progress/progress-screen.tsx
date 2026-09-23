@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
 
 import { MomentumCard } from '@/components/momentum-card';
 import { Button } from '@/components/ui/button';
@@ -123,6 +124,7 @@ function Heatmap({
 export function ProgressScreen() {
   const [range, setRange] = useState<HistoryRangeParam>('THREE_MONTHS');
   const [selectedDay, setSelectedDay] = useState<HeatmapDayDto | null>(null);
+  const router = useRouter();
   const momentum = useMomentum();
   const history = useHistory(range);
   const heatmap = useHeatmap();
@@ -220,6 +222,12 @@ export function ProgressScreen() {
             </Card>
           ))
         )}
+        <Button
+          title="Session history"
+          variant="ghost"
+          onPress={() => router.push('/progress/history')}
+          testID="open-history"
+        />
       </ScrollView>
     </Screen>
   );

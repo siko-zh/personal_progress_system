@@ -1,14 +1,17 @@
 package com.sikich.pps.tracking.worksession;
 
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -16,6 +19,7 @@ import com.sikich.pps.shared.security.CurrentUser;
 import com.sikich.pps.tracking.worksession.dto.CompleteSessionRequest;
 import com.sikich.pps.tracking.worksession.dto.ManualSessionRequest;
 import com.sikich.pps.tracking.worksession.dto.StartSessionRequest;
+import com.sikich.pps.tracking.worksession.dto.WorkSessionListItem;
 import com.sikich.pps.tracking.worksession.dto.WorkSessionResponse;
 
 @RestController
@@ -34,8 +38,12 @@ public class WorkSessionController {
 	@ResponseStatus(HttpStatus.CREATED)
 	public WorkSessionResponse start(
 			@RequestBody(required = false) @Valid StartSessionRequest request) {
-		return workSessionService.startSession(
-				currentUser.id(), request != null ? request : new StartSessionRequest(null));
+		return workSessionService.startSession(currentUser.id(), request != null ? request : new StartSessionRequest(null));
+	}
+
+	@GetMapping
+	public List<WorkSessionListItem> list(@RequestParam(defaultValue = "50") int limit) {
+		return workSessionService.listSessions(currentUser.id(), limit);
 	}
 
 	@PostMapping("/{id}/complete")

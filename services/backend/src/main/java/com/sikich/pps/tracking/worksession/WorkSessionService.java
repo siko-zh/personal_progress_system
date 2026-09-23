@@ -2,7 +2,10 @@ package com.sikich.pps.tracking.worksession;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +16,7 @@ import com.sikich.pps.planning.task.TaskRepository;
 import com.sikich.pps.tracking.worksession.dto.CompleteSessionRequest;
 import com.sikich.pps.tracking.worksession.dto.ManualSessionRequest;
 import com.sikich.pps.tracking.worksession.dto.StartSessionRequest;
+import com.sikich.pps.tracking.worksession.dto.WorkSessionListItem;
 import com.sikich.pps.tracking.worksession.dto.WorkSessionResponse;
 
 @Service
@@ -70,8 +74,20 @@ public class WorkSessionService {
 		return WorkSessionResponse.from(workSessionRepository.save(session));
 	}
 
-	public void abandonSession(UUID userId, UUID id) {
-		WorkSession session = workSessionRepository.findByIdAndUserId(id, userId)
+	@Transactional(readOnly = true)
+	public List<WorkSessionListItem> listSessions(UUID userId, int limit) {
+		int effectiveLimit = Math.min(200, Math.max(1, limit));
+		List<WorkSession> sessions = workSessionRepository.findAllByUserIdOrderByStartedAtDesc(userId);
+		Map<UUID, String> taskTitles = taskRepository.findAllByUserIdOrderByCreatedAtDesc(userId)
+				.stream()
+				.collect(Collectors.toMap(Task::getId, Task::getTitle, (first, second) -> first));
+		return sessions.stream()
+				.limit(effectiveLimit)
+				.map(session -> WorkSessionListItem.from(session, taskTitles.get(session.getTaskId())))
+				.toList();
+	}
+
+	public void abandonSession(UUID userId, UUID id) {		WorkSession session = workSessionRepository.findByIdAndUserId(id, userId)
 				.orElseThrow(() -> new SessionNotFoundException(id));
 
 		if (session.getStatus() != CompletionStatus.RUNNING) {

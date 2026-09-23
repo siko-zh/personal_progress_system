@@ -1177,7 +1177,7 @@ AC:
 
 - [x] backend: `GET /areas` (+ `?goalId`) и `GET /areas/{id}` с ownership
       (Area Read API не было в плане — добавлен как зависимость экрана);
-      `area_not_found`, backend-тесты (5) — 269/269
+      `area_not_found`, backend-тесты (5) — 264/264
 - [x] экран Goals: раскрывающаяся иерархия, чекбокс выполнения задачи
       (PATCH + refetch)
 - [x] `apiPatch` в мобильном клиенте; loading/error/empty состояния
@@ -1186,9 +1186,21 @@ AC:
 
 Зависит от: G004, G005, UI002.
 
-## [ ] UI009 — History
+## [x] UI009 — History
 
 Список сессий/результатов.
+
+AC:
+
+- [x] backend: `GET /work-sessions?limit=` (новогоest-first, taskTitle
+      join, лимит 1..200) + тесты (4); backend 268/268
+- [x] экран History как вложенный маршрут таба Progress
+      (`/(tabs)/progress/history`, без 6-го таба) + кнопка перехода
+- [x] строки: задача/время/дuration/статус/→ result_note; loading/error/empty
+- [x] тесты (3) + фикс: `expo-router` мокается в jest (не входит
+      в transformIgnorePatterns)
+- [x] mobile `lint` + `typecheck` + `test` (46/46) + `expo export`
+
 Зависит от: T003, UI002.
 
 ## [ ] UI010 — Loading / error / empty states
