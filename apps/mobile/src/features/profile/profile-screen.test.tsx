@@ -1,0 +1,74 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+
+import { useAuth } from '@/store/auth';
+import { ProfileScreen } from './profile-screen';
+
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(() => Promise.resolve(null)),
+  setItemAsync: jest.fn(() => Promise.resolve()),
+  deleteItemAsync: jest.fn(() => Promise.resolve()),
+}));
+
+const profileFixture = {
+  id: 'profile-1',
+  userId: 'user-1',
+  displayName: 'Serik',
+  planningMode: 'ASSISTED',
+  preferredFeedbackStyle: null,
+  defaultSessionLengths: null,
+  defaultMinimumEffort: null,
+  createdAt: '2026-09-01T00:00:00Z',
+  updatedAt: '2026-09-01T00:00:00Z',
+};
+
+const jsonResponse = (status: number, body: unknown) =>
+  ({
+    ok: status >= 200 && status < 300,
+    status,
+    json: () => Promise.resolve(body),
+  }) as Response;
+
+async function renderProfile() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return render(<ProfileScreen />, { wrapper });
+}
+
+describe('ProfileScreen', () => {
+  beforeEach(() => {
+    useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
+    globalThis.fetch = jest.fn(() =>
+      Promise.resolve(jsonResponse(200, profileFixture)),
+    ) as jest.Mock;
+  });
+
+  it('renders profile with preferences', async () => {
+    const { findByText } = await renderProfile();
+
+    expect(await findByText('Serik')).toBeOnTheScreen();
+    expect(await findByText('ASSISTED')).toBeOnTheScreen();
+    expect(await findByText('Sign out')).toBeOnTheScreen();
+  });
+
+  it('signs out on button press', async () => {
+    const { findByText } = await renderProfile();
+
+    fireEvent.press(await findByText('Sign out'));
+
+    await waitFor(() => expect(useAuth.getState().status).toBe('signedOut'));
+  });
+
+  it('shows an error with retry on failure', async () => {
+    globalThis.fetch = jest.fn(() =>
+      Promise.resolve(jsonResponse(500, { code: 'internal' })),
+    ) as jest.Mock;
+
+    const { findByText } = await renderProfile();
+
+    expect(await findByText('Something went wrong')).toBeOnTheScreen();
+  });
+});

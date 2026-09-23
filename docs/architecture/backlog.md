@@ -1214,9 +1214,18 @@ AC:
 
 Зависит от: T003, UI002.
 
-## [ ] UI010 — Loading / error / empty states
+## [x] UI010 — Loading / error / empty states
 
 Единые состояния для всех экранов (spec §36).
+
+AC:
+
+- [x] аудит всех экранов: Today / Progress / Goals / History / Analytics /
+      Auth-формы — везде loading + error (+retry) + empty
+- [x] добавлен недостающий empty-state «No areas yet» в Goals
+- [x] тест нового состояния; mobile `lint` + `typecheck` + `test` (50/50)
+      + `expo export`
+
 Зависит от: UI004–UI009.
 
 ## [x] UI011 — Auth screens
@@ -1240,6 +1249,20 @@ AC:
 - [x] README: `EXPO_PUBLIC_API_URL` для LAN-запуска
 
 Зависит от: UI002.
+
+## [x] UI012 — Profile screen
+
+Таб Profile: displayName, planning preferences (read-only), Sign Out,
+версия приложения. Без него из приложения нельзя выйти.
+
+AC:
+
+- [x] экран Profile: имя, planning mode / feedback style, Sign Out,
+      версия из expo-config; loading/error
+- [x] тесты (3): рендер, sign out меняет стор, ошибка;
+      `lint` + `typecheck` + `test` (53/53) + `expo export`
+
+Зависит от: UI002, PR001.
 
 ---
 
