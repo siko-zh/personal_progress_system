@@ -1438,7 +1438,18 @@ Figma design system, Figma MCP, извлечение компонентов, Exp
 
 # Phase 9 — Production
 
-## [ ] PROD001 — Dockerfile backend
+## [x] PROD001 — Dockerfile backend
+
+AC:
+
+- [x] `infra/docker/Dockerfile`: multi-stage (Temurin 25 JDK → JRE),
+      layer-кэш зависимостей, non-root user, `EXPOSE 8080`
+- [x] `services/backend/.dockerignore` (без `target/`)
+- [x] образ собирается (`docker build` ок); контейнер стартует Spring Boot
+      и корректно падает на отсутствии БД (проверено)
+- [x] тестовый образ удалён, в репозитории только Dockerfile
+
+Зависит от: P004.
 
 ## [ ] PROD002 — CI: docker build
 
