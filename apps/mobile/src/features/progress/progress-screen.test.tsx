@@ -92,7 +92,7 @@ describe('ProgressScreen', () => {
   it('renders totals, momentum, heatmap and areas', async () => {
     const { findByText } = await renderProgress();
 
-    expect(await findByText('Progress')).toBeOnTheScreen();
+    expect(await findByText('Your progress')).toBeOnTheScreen();
     expect(await findByText('5h')).toBeOnTheScreen();
     expect(await findByText('Spring')).toBeOnTheScreen();
     expect(await findByText('Intensity: Momentum (0–100)')).toBeOnTheScreen();
@@ -104,7 +104,34 @@ describe('ProgressScreen', () => {
     fireEvent.press(await findByTestId('heatmap-day-2026-09-16'));
 
     expect(await findByText('2026-09-16')).toBeOnTheScreen();
-    expect(await findByText('Momentum 55 · 1h 30m · Tasks 1')).toBeOnTheScreen();
+    expect(await findByText('Focused')).toBeOnTheScreen();
+    expect(await findByText('1h 30m')).toBeOnTheScreen();
+  });
+
+  it('shows a growth state for an empty history', async () => {
+    globalThis.fetch = jest.fn((url: string) => {
+      if (typeof url !== 'string') return Promise.resolve(jsonResponse(404, null));
+      if (url.includes('/progress/history')) {
+        return Promise.resolve(jsonResponse(200, { ...historyFixture, byArea: [] }));
+      }
+      if (typeof url === 'string' && url.includes('/progress/heatmap')) {
+        return Promise.resolve(
+          jsonResponse(200, {
+            ...heatmapFixture,
+            days: heatmapFixture.days.map((day) => ({
+              ...day,
+              value: 0,
+              momentumScore: null,
+            })),
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse(200, momentumFixture));
+    }) as jest.Mock;
+
+    const { findByText } = await renderProgress();
+
+    expect(await findByText('Your history will grow here')).toBeOnTheScreen();
   });
 
   it('switches history range', async () => {

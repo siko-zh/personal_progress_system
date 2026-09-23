@@ -1,19 +1,19 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
-import { MomentumCard } from '@/components/momentum-card';
+import { ContributionGraph } from '@/components/contribution-graph';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Divider } from '@/components/divider';
 import { EmptyView, ErrorView, LoadingView } from '@/components/ui/states';
 import { Screen } from '@/components/ui/screen';
+import { MomentumView } from '@/components/momentum-view';
+import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { spacing } from '@/theme/spacing';
 import { useMomentum } from './use-momentum';
-import { useHeatmap, useHistory, type HeatmapDayDto, type HistoryRangeParam } from './use-history';
-
-const CELL_SIZE = 13;
-const CELL_GAP = 3;
+import { useHeatmap, useHistory, type AreaHistoryDto, type HeatmapDayDto, type HistoryRangeParam } from './use-history';
 
 const RANGES: { label: string; value: HistoryRangeParam }[] = [
   { label: '3M', value: 'THREE_MONTHS' },
@@ -28,95 +28,42 @@ function formatMinutes(minutes: number): string {
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
 }
 
-function cellColor(value: number, theme: ReturnType<typeof useTheme>): string {
-  if (value <= 0) return theme.colors.backgroundSecondary;
-  if (value < 40) return theme.colors.momentumLow;
-  if (value < 70) return theme.colors.momentumMedium;
-  return theme.colors.momentumHigh;
-}
-
-type WeekColumn = (HeatmapDayDto | null)[];
-
-function groupByWeeks(days: HeatmapDayDto[]): WeekColumn[] {
-  const weeks: WeekColumn[] = [];
-  let current: WeekColumn = [];
-  for (const day of days) {
-    const weekday = new Date(`${day.date}T00:00:00`).getDay();
-    const mondayBased = (weekday + 6) % 7;
-    if (current.length === 0) {
-      for (let i = 0; i < mondayBased; i += 1) current.push(null);
-    }
-    current.push(day);
-    if (current.length === 7) {
-      weeks.push(current);
-      current = [];
-    }
-  }
-  if (current.length > 0) {
-    while (current.length < 7) current.push(null);
-    weeks.push(current);
-  }
-  return weeks;
-}
-
-function Heatmap({
-  days,
-  selected,
-  onSelect,
-}: {
-  days: HeatmapDayDto[];
-  selected: HeatmapDayDto | null;
-  onSelect: (day: HeatmapDayDto) => void;
-}) {
+function AreaRow({ area, maxMinutes }: { area: AreaHistoryDto; maxMinutes: number }) {
   const theme = useTheme();
-  const weeks = groupByWeeks(days);
+  const width = maxMinutes > 0 ? Math.max(4, Math.round((area.workMinutes / maxMinutes) * 100)) : 0;
 
   return (
-    <View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={styles.weeks}>
-          {weeks.map((week, weekIndex) => (
-            <View key={weekIndex} style={styles.week}>
-              {week.map((day, dayIndex) =>
-                day === null ? (
-                  <View
-                    key={dayIndex}
-                    style={[styles.cell, { width: CELL_SIZE, height: CELL_SIZE }]}
-                  />
-                ) : (
-                  <Pressable
-                    key={day.date}
-                    testID={`heatmap-day-${day.date}`}
-                    onPress={() => onSelect(day)}
-                    style={[
-                      styles.cell,
-                      {
-                        width: CELL_SIZE,
-                        height: CELL_SIZE,
-                        backgroundColor: cellColor(day.value, theme),
-                        borderWidth: selected?.date === day.date ? 1 : 0,
-                        borderColor: theme.colors.textPrimary,
-                      },
-                    ]}
-                  />
-                ),
-              )}
-            </View>
-          ))}
+    <View style={styles.area}>
+      <View style={styles.areaHeader}>
+        <View style={styles.areaInfo}>
+          <ThemedText variant="body">{area.areaTitle ?? 'Other'}</ThemedText>
+          {area.goalTitle ? (
+            <ThemedText variant="small" color="textSecondary">
+              {area.goalTitle}
+            </ThemedText>
+          ) : null}
         </View>
-      </ScrollView>
-      <ThemedText variant="caption" color="textSecondary" style={styles.metricLabel}>
-        Intensity: Momentum (0–100)
+        <ThemedText variant="body">{formatMinutes(area.workMinutes)}</ThemedText>
+      </View>
+      <View
+        style={[
+          styles.bar,
+          { backgroundColor: theme.colors.backgroundSecondary, borderRadius: theme.radius.full },
+        ]}>
+        <View
+          style={[
+            styles.barFill,
+            {
+              width: `${width}%`,
+              backgroundColor: theme.colors.accentSoft,
+              borderRadius: theme.radius.full,
+            },
+          ]}
+        />
+      </View>
+      <ThemedText variant="small" color="textSecondary">
+        {area.sessions} sessions · {area.tasksCompleted} tasks
       </ThemedText>
-      {selected ? (
-        <Card>
-          <ThemedText variant="subtitle">{selected.date}</ThemedText>
-          <ThemedText variant="small" color="textSecondary">
-            Momentum {selected.momentumScore ?? '—'} · {formatMinutes(selected.workMinutes)} ·
-            Tasks {selected.completedTasks}
-          </ThemedText>
-        </Card>
-      ) : null}
     </View>
   );
 }
@@ -165,12 +112,14 @@ export function ProgressScreen() {
     );
   }
 
+  const maxAreaMinutes = Math.max(0, ...historyData.byArea.map((area) => area.workMinutes));
+
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.list}>
-        <ThemedText variant="title">Progress</ThemedText>
+        <SectionLabel>Your progress</SectionLabel>
 
-        <MomentumCard
+        <MomentumView
           score={momentumData.score}
           weekChange={momentumData.weekChange}
           streak={momentumData.streak}
@@ -182,46 +131,46 @@ export function ProgressScreen() {
             <Button
               key={option.value}
               title={option.label}
-              variant={range === option.value ? 'primary' : 'ghost'}
+              variant={range === option.value ? 'secondary' : 'ghost'}
               onPress={() => setRange(option.value)}
               testID={`range-${option.value}`}
             />
           ))}
         </View>
 
-        <Card>
-          <ThemedText variant="small" color="textSecondary">
-            CUMULATIVE EFFORT
+        <View>
+          <SectionLabel>Total effort</SectionLabel>
+          <ThemedText variant="hero" testID="total-effort">
+            {formatMinutes(historyData.workMinutes)}
           </ThemedText>
-          <ThemedText variant="title">{formatMinutes(historyData.workMinutes)}</ThemedText>
           <ThemedText variant="small" color="textSecondary">
             {historyData.sessions} sessions · {historyData.tasksCompleted} tasks ·{' '}
-            {historyData.habitsLogged} habits
+            {historyData.habitsLogged} habits · {historyData.resultsRecorded} results
           </ThemedText>
-        </Card>
+        </View>
 
-        <ThemedText variant="subtitle">Activity</ThemedText>
-        <Heatmap days={heatmapData.days} selected={selectedDay} onSelect={setSelectedDay} />
+        <Divider />
 
-        <ThemedText variant="subtitle">Where time went</ThemedText>
-        {historyData.byArea.length === 0 ? (
-          <EmptyView title="No activity yet" hint="Log work sessions to see breakdown" />
-        ) : (
-          historyData.byArea.map((area) => (
-            <Card key={area.areaId ?? 'unassigned'}>
-              <ThemedText variant="subtitle">{area.areaTitle ?? 'Other'}</ThemedText>
-              {area.goalTitle ? (
-                <ThemedText variant="small" color="textSecondary">
-                  {area.goalTitle}
-                </ThemedText>
-              ) : null}
-              <ThemedText variant="small" color="textSecondary">
-                {formatMinutes(area.workMinutes)} · {area.sessions} sessions ·{' '}
-                {area.tasksCompleted} tasks
-              </ThemedText>
-            </Card>
-          ))
-        )}
+        <View style={styles.group}>
+          <SectionLabel>Activity</SectionLabel>
+          <ContributionGraph
+            days={heatmapData.days}
+            selected={selectedDay}
+            onSelect={setSelectedDay}
+          />
+        </View>
+
+        <View style={styles.group}>
+          <SectionLabel>Where time went</SectionLabel>
+          {historyData.byArea.length === 0 ? (
+            <EmptyView title="No activity yet" hint="Log work sessions to see breakdown" />
+          ) : (
+            historyData.byArea.map((area) => (
+              <AreaRow key={area.areaId ?? 'unassigned'} area={area} maxMinutes={maxAreaMinutes} />
+            ))
+          )}
+        </View>
+
         <Button
           title="Session history"
           variant="ghost"
@@ -235,25 +184,32 @@ export function ProgressScreen() {
 
 const styles = StyleSheet.create({
   list: {
-    gap: 12,
-    paddingBottom: 16,
+    gap: spacing.sm2,
+    paddingBottom: spacing.md,
+  },
+  group: {
+    gap: spacing.sm,
   },
   rangeRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.sm,
   },
-  weeks: {
+  area: {
+    gap: spacing.xs,
+  },
+  areaHeader: {
     flexDirection: 'row',
-    gap: CELL_GAP,
+    alignItems: 'baseline',
+    gap: spacing.sm2,
   },
-  week: {
-    flexDirection: 'column',
-    gap: CELL_GAP,
+  areaInfo: {
+    flex: 1,
+    gap: spacing.xs,
   },
-  cell: {
-    borderRadius: 3,
+  bar: {
+    height: 6,
   },
-  metricLabel: {
-    marginTop: 6,
+  barFill: {
+    height: 6,
   },
 });

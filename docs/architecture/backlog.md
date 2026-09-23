@@ -1474,10 +1474,22 @@ AC:
 
 Зависит от: UI200.
 
-## [ ] UI202 — Progress redesign (план §11, §7.2)
+## [x] UI202 — Progress redesign (план §11, §7.2)
 
 ContributionGraph как signature-компонент + TOTAL EFFORT + Trajectory.
 Метрика heatmap явно подписана.
+
+AC:
+
+- [x] `ContributionGraph`: крупные ячейки, кольцо выбора акцентом,
+      детали дня строками (Momentum/Focused/Tasks/Habits), пустое
+      состояние роста; `MomentumCard` удалён (переезд на `MomentumView`)
+- [x] TOTAL EFFORT hero + sessions/tasks/habits/results (results раньше
+      не показывались, поле уже было в DTO)
+- [x] WHERE TIME WENT строками с относительными барами (accentSoft),
+      без карточек
+- [x] `lint` + `typecheck` + `test` + `expo export` зелёные
+- [ ] визуальная проверка в Expo Go владельцем
 
 Зависит от: UI201.
 
