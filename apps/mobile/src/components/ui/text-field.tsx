@@ -43,7 +43,7 @@ export function TextField({
       ) : null}
       <TextInput
         testID={testID}
-        value={value}
+        value={value ?? ''}
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={theme.colors.textSecondary}

@@ -26,7 +26,7 @@ export default function RegisterScreen() {
     control,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<RegisterForm>({ resolver: zodResolver(registerSchema) });
+  } = useForm<RegisterForm>({ resolver: zodResolver(registerSchema), defaultValues: { email: '', password: '' } });
 
   const onSubmit = async (values: RegisterForm) => {
     setServerError(null);
