@@ -1270,7 +1270,19 @@ AC:
 
 Зависит от: AN001.
 
-## [ ] AN004 — Time allocation by area
+## [x] AN004 — Time allocation by area
+
+AC:
+
+- [x] `TimeAllocationService.allocation(userId, from, to)`: минуты/сессии/
+      задачи по area с goal-контекстом, null-бакет для непривязанного,
+      сортировка по минутам
+- [x] `HistoryService` переведён на общий сервис (дубль убран;
+      `HistoryApiTest` не менялся — рефакторинг доказан)
+- [x] тесты (4): группировка, null-бакет, сортировка, пустой диапазон
+- [x] `./mvnw test` — 281/281 зелёные
+
+Зависит от: AN001.
 
 ## [ ] AN005 — Baseline calculation
 

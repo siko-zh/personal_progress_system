@@ -16,10 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.sikich.pps.identity.user.User;
 import com.sikich.pps.identity.user.UserRepository;
-import com.sikich.pps.planning.area.Area;
-import com.sikich.pps.planning.area.AreaRepository;
-import com.sikich.pps.planning.goal.Goal;
-import com.sikich.pps.planning.goal.GoalRepository;
+import com.sikich.pps.analytics.weeklyreport.TimeAllocationService;
+import com.sikich.pps.analytics.weeklyreport.dto.TimeAllocation;
 import com.sikich.pps.planning.task.Task;
 import com.sikich.pps.planning.task.TaskRepository;
 import com.sikich.pps.progress.dto.AreaHistory;
@@ -40,18 +38,16 @@ public class HistoryService {
 	private final WorkSessionRepository workSessionRepository;
 	private final TaskRepository taskRepository;
 	private final HabitEntryRepository habitEntryRepository;
-	private final AreaRepository areaRepository;
-	private final GoalRepository goalRepository;
+	private final TimeAllocationService allocationService;
 	private final UserRepository userRepository;
 
 	public HistoryService(WorkSessionRepository workSessionRepository, TaskRepository taskRepository,
-			HabitEntryRepository habitEntryRepository, AreaRepository areaRepository,
-			GoalRepository goalRepository, UserRepository userRepository) {
+			HabitEntryRepository habitEntryRepository, TimeAllocationService allocationService,
+			UserRepository userRepository) {
 		this.workSessionRepository = workSessionRepository;
 		this.taskRepository = taskRepository;
 		this.habitEntryRepository = habitEntryRepository;
-		this.areaRepository = areaRepository;
-		this.goalRepository = goalRepository;
+		this.allocationService = allocationService;
 		this.userRepository = userRepository;
 	}
 
@@ -89,41 +85,16 @@ public class HistoryService {
 						|| entry.getStatus() == HabitEntryStatus.MINIMUM)
 				.toList();
 
-		Map<UUID, Area> areasById = new HashMap<>();
-		areaRepository.findAllByUserId(userId).forEach(area -> areasById.put(area.getId(), area));
-		Map<UUID, String> goalTitles = new HashMap<>();
-		goalRepository.findAllByUserIdOrderByCreatedAtDesc(userId)
-				.forEach(goal -> goalTitles.put(goal.getId(), goal.getTitle()));
-		Map<UUID, UUID> taskAreas = new HashMap<>();
-		taskRepository.findAllByUserIdOrderByCreatedAtDesc(userId)
-				.forEach(task -> taskAreas.put(task.getId(), task.getAreaId()));
-
-		Map<UUID, Bucket> buckets = new HashMap<>();
-		for (WorkSession session : sessions) {
-			Bucket bucket = bucketFor(buckets, taskAreas.get(session.getTaskId()));
-			bucket.workMinutes += session.getDurationMinutes();
-			bucket.sessions++;
-		}
-		for (Task task : completedTasks) {
-			Bucket bucket = bucketFor(buckets, task.getAreaId());
-			bucket.tasksCompleted++;
-		}
-
-		List<AreaHistory> byArea = new ArrayList<>();
-		for (Map.Entry<UUID, Bucket> entry : buckets.entrySet()) {
-			Area area = entry.getKey() == null ? null : areasById.get(entry.getKey());
-			Bucket bucket = entry.getValue();
-			UUID goalId = area == null ? null : area.getGoalId();
-			byArea.add(new AreaHistory(
-					entry.getKey(),
-					area == null ? null : area.getTitle(),
-					goalId,
-					goalId == null ? null : goalTitles.get(goalId),
-					bucket.workMinutes,
-					bucket.sessions,
-					bucket.tasksCompleted));
-		}
-		byArea.sort(Comparator.comparingInt(AreaHistory::workMinutes).reversed());
+		List<AreaHistory> byArea = allocationService.allocation(userId, from, to).stream()
+				.map(allocation -> new AreaHistory(
+						allocation.areaId(),
+						allocation.areaTitle(),
+						allocation.goalId(),
+						allocation.goalTitle(),
+						allocation.workMinutes(),
+						allocation.sessions(),
+						allocation.tasksCompleted()))
+				.toList();
 
 		int workMinutes = sessions.stream().mapToInt(WorkSession::getDurationMinutes).sum();
 		int resultsRecorded = (int) sessions.stream()
@@ -172,16 +143,5 @@ public class HistoryService {
 		return new ProgressBaseline(
 				thenActive == 0 ? 0.0 : thenSum / thenActive,
 				nowActive == 0 ? 0.0 : nowSum / nowActive);
-	}
-
-	private static class Bucket {
-
-		int workMinutes;
-		int sessions;
-		int tasksCompleted;
-	}
-
-	private Bucket bucketFor(Map<UUID, Bucket> buckets, UUID areaId) {
-		return buckets.computeIfAbsent(areaId, key -> new Bucket());
 	}
 }
