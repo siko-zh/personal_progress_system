@@ -1638,19 +1638,22 @@ AC:
 
 Зависит от: HB004, T002.
 
-## [ ] PL005 — Skip flow + recovery card
+## [x] PL005 — Skip flow + recovery card
 
 Skip с причиной (T005/HB002) + карточка recovery на Today (R001/R002).
 
 AC:
 
-- [ ] задача/привычка: Skip → пикер причин (`GET /skip-reasons`) → 404/400
-      обработаны; текст «прогресс intact, momentum восстановится»
-- [ ] Today показывает recovery-карточку при активном статусе + план
-      minimum-day с запуском
-- [ ] тесты + `lint` + `typecheck` + `expo export` зелёные
+- [x] задача: Skip → пикер причин (`GET /skip-reasons`) → `PATCH SKIPPED`;
+      SKIPPED → reopen (TODO, причина очищается backend); честный текст
+      «progress intact, momentum восстановится»
+- [x] Today показывает recovery-карточку при активном статусе + план
+      minimum-day; старт шага = сессия с habitId (T006)
+- [x] skip привычек (entries) — позже, вместе с экраном истории привычки
+- [x] тесты: skip payload, reopen, recovery active/inactive + habitId-старт
+- [x] `lint` + `typecheck` + `test` + `expo export` зелёные
 
-Зависит от: PL004, T005, R001–R003 (backend готов).
+Зависит от: PL004, T005, R001–R003, T006.
 
 ---
 

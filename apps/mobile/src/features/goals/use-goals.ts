@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiGet, apiPatch, apiPost } from '@/api/client';
-import type { AreaDto, GoalDto, GoalTaskDto } from './types';
+import type { AreaDto, GoalDto, GoalTaskDto, SkipReasonOption } from './types';
 
 export type CreateGoalPayload = {
   title: string;
@@ -50,6 +50,44 @@ export function useToggleTask() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    },
+  });
+}
+
+export function useTask(taskId: string | null) {
+  return useQuery({
+    queryKey: ['tasks', taskId],
+    queryFn: () => apiGet<GoalTaskDto>(`/tasks/${taskId}`),
+    enabled: taskId !== null,
+  });
+}
+
+export function useSkipReasons() {
+  return useQuery({
+    queryKey: ['skip-reasons'],
+    queryFn: () => apiGet<SkipReasonOption[]>('/skip-reasons'),
+  });
+}
+
+export function useSkipTask() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ taskId, skipReason }: { taskId: string; skipReason: string }) =>
+      apiPatch<GoalTaskDto>(`/tasks/${taskId}`, { status: 'SKIPPED', skipReason }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}
+
+export function useReopenTask() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (taskId: string) => apiPatch<GoalTaskDto>(`/tasks/${taskId}`, { status: 'TODO' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }

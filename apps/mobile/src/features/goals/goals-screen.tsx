@@ -16,35 +16,50 @@ import type { AreaDto, GoalDto, GoalTaskDto } from './types';
 
 function TaskRow({ task }: { task: GoalTaskDto }) {
   const theme = useTheme();
+  const router = useRouter();
   const toggle = useToggleTask();
   const completed = task.status === 'COMPLETED';
+  const skipped = task.status === 'SKIPPED';
 
   return (
-    <Pressable
-      testID={`task-${task.id}`}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: completed }}
-      onPress={() => toggle.mutate({ taskId: task.id, completed: !completed })}
-      style={styles.taskRow}>
-      <Ionicons
-        name={completed ? 'checkmark-circle' : 'ellipse-outline'}
-        size={22}
-        color={completed ? theme.colors.statusSuccess : theme.colors.textSecondary}
-      />
-      <View style={styles.taskInfo}>
-        <ThemedText
-          variant="body"
-          color={completed ? 'textSecondary' : 'textPrimary'}
-          style={completed ? styles.completedTitle : undefined}>
-          {task.title}
-        </ThemedText>
-        {task.estimatedMinutes ? (
-          <ThemedText variant="small" color="textSecondary">
-            {task.estimatedMinutes}m
+    <View>
+      <Pressable
+        testID={`task-${task.id}`}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: completed }}
+        onPress={() => toggle.mutate({ taskId: task.id, completed: !completed })}
+        style={styles.taskRow}>
+        <Ionicons
+          name={completed ? 'checkmark-circle' : 'ellipse-outline'}
+          size={22}
+          color={completed ? theme.colors.statusSuccess : theme.colors.textSecondary}
+        />
+        <View style={styles.taskInfo}>
+          <ThemedText
+            variant="body"
+            color={completed ? 'textSecondary' : 'textPrimary'}
+            style={completed ? styles.completedTitle : undefined}>
+            {task.title}
           </ThemedText>
-        ) : null}
-      </View>
-    </Pressable>
+          {task.estimatedMinutes ? (
+            <ThemedText variant="small" color="textSecondary">
+              {task.estimatedMinutes}m
+            </ThemedText>
+          ) : null}
+        </View>
+      </Pressable>
+      {completed ? null : (
+        <Pressable
+          testID={`skip-task-${task.id}`}
+          accessibilityRole="button"
+          onPress={() => router.push(`/goals/tasks/${task.id}/skip`)}
+          style={styles.skipLink}>
+          <ThemedText variant="small" color="textSecondary">
+            {skipped ? 'Skipped · change' : 'Skip'}
+          </ThemedText>
+        </Pressable>
+      )}
+    </View>
   );
 }
 
@@ -229,6 +244,10 @@ const styles = StyleSheet.create({
   taskInfo: {
     flex: 1,
     gap: 2,
+  },
+  skipLink: {
+    alignSelf: 'flex-end',
+    paddingVertical: 4,
   },
   completedTitle: {
     textDecorationLine: 'line-through',

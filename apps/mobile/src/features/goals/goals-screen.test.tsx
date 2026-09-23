@@ -92,6 +92,15 @@ describe('GoalsScreen', () => {
     expect(mockPush).toHaveBeenCalledWith('/goals/new');
   });
 
+  it('opens the skip screen from a task', async () => {
+    const { findByText, findByTestId } = await renderGoals();
+
+    fireEvent.press(await findByText('Java Backend'));
+    fireEvent.press(await findByTestId('skip-task-task-1'));
+
+    expect(mockPush).toHaveBeenCalledWith('/goals/tasks/task-1/skip');
+  });
+
   it('renders goals and expands hierarchy', async () => {
     const { findByText } = await renderGoals();
 

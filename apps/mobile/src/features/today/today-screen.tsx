@@ -8,9 +8,10 @@ import { Screen } from '@/components/ui/screen';
 import { MomentumView } from '@/components/momentum-view';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
+import { RecoveryCard } from '@/features/recovery/recovery-card';
 import { useTheme } from '@/hooks/use-theme';
 import { spacing } from '@/theme/spacing';
-import { useStartSession, useTodayDashboard } from './use-today';
+import { useStartSession, useTodayDashboard, type StartSessionTarget } from './use-today';
 import type { ActiveSessionDto, TaskDto } from './types';
 
 function greeting(): string {
@@ -52,7 +53,7 @@ function NowTaskBlock({
   starting,
 }: {
   task: TaskDto;
-  onStart: (taskId: string) => void;
+  onStart: (target?: StartSessionTarget) => void;
   starting: boolean;
 }) {
   const theme = useTheme();
@@ -76,7 +77,7 @@ function NowTaskBlock({
       ) : null}
       <Button
         title="Start"
-        onPress={() => onStart(task.id)}
+        onPress={() => onStart({ taskId: task.id })}
         loading={starting}
         style={styles.nowAction}
         testID={`start-task-${task.id}`}
@@ -91,7 +92,7 @@ function LaterTaskRow({
   starting,
 }: {
   task: TaskDto;
-  onStart: (taskId: string) => void;
+  onStart: (target?: StartSessionTarget) => void;
   starting: boolean;
 }) {
   const meta = taskMeta(task);
@@ -109,7 +110,7 @@ function LaterTaskRow({
       <Button
         title="Start"
         variant="ghost"
-        onPress={() => onStart(task.id)}
+        onPress={() => onStart({ taskId: task.id })}
         loading={starting}
         testID={`start-task-${task.id}`}
       />
@@ -187,7 +188,7 @@ export function TodayScreen() {
   const planned = formatMinutes(plannedMinutes);
   const taskCount = data.todayTasks.length;
   const isFirstRun = data.momentum.score === 0;
-  const onStart = (taskId?: string) => startSession.mutate(taskId);
+  const onStart = (target?: StartSessionTarget) => startSession.mutate(target);
 
   return (
     <Screen>
@@ -210,6 +211,8 @@ export function TodayScreen() {
         </View>
 
         <Divider />
+
+        <RecoveryCard />
 
         {session ? (
           <View>
@@ -259,7 +262,7 @@ export function TodayScreen() {
                 </ThemedText>
                 <Button
                   title="Start first session"
-                  onPress={() => onStart(undefined)}
+                  onPress={() => onStart()}
                   loading={startSession.isPending}
                   testID="start-first-session"
                 />

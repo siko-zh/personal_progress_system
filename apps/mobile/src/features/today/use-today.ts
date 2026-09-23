@@ -12,11 +12,19 @@ export function useTodayDashboard() {
   });
 }
 
+export type StartSessionTarget = {
+  taskId?: string;
+  habitId?: string;
+};
+
 export function useStartSession() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (taskId?: string) =>
-      apiPost<WorkSessionDto>('/work-sessions', taskId ? { taskId } : {}),
+    mutationFn: (target?: StartSessionTarget) =>
+      apiPost<WorkSessionDto>('/work-sessions', {
+        taskId: target?.taskId ?? null,
+        habitId: target?.habitId ?? null,
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },

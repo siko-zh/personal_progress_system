@@ -1,0 +1,157 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
+import { Button } from '@/components/ui/button';
+import { Screen } from '@/components/ui/screen';
+import { ErrorView, LoadingView } from '@/components/ui/states';
+import { SectionLabel } from '@/components/section-label';
+import { ThemedText } from '@/components/themed-text';
+import { useTheme } from '@/hooks/use-theme';
+import { spacing } from '@/theme/spacing';
+import { useReopenTask, useSkipReasons, useSkipTask, useTask } from './use-goals';
+
+export function SkipTaskScreen() {
+  const router = useRouter();
+  const { taskId } = useLocalSearchParams<{ taskId: string }>();
+  const task = useTask(taskId ?? null);
+  const reasons = useSkipReasons();
+  const skipTask = useSkipTask();
+  const reopenTask = useReopenTask();
+  const theme = useTheme();
+  const [reason, setReason] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  if (task.isPending || reasons.isPending) {
+    return (
+      <Screen>
+        <LoadingView text="Loading…" />
+      </Screen>
+    );
+  }
+
+  const loadError = task.error ?? reasons.error;
+  if (loadError || !task.data) {
+    return (
+      <Screen>
+        <ErrorView
+          message={loadError instanceof Error ? loadError.message : 'Request failed'}
+          onRetry={() => {
+            void task.refetch();
+            void reasons.refetch();
+          }}
+        />
+      </Screen>
+    );
+  }
+
+  const skipped = task.data.status === 'SKIPPED';
+  const busy = skipTask.isPending || reopenTask.isPending;
+
+  const onConfirm = () => {
+    if (!taskId || !reason) return;
+    setServerError(null);
+    skipTask.mutate(
+      { taskId, skipReason: reason },
+      {
+        onSuccess: () => router.back(),
+        onError: (error) => setServerError(error instanceof Error ? error.message : 'Skip failed'),
+      },
+    );
+  };
+
+  const onReopen = () => {
+    if (!taskId) return;
+    setServerError(null);
+    reopenTask.mutate(taskId, {
+      onSuccess: () => router.back(),
+      onError: (error) => setServerError(error instanceof Error ? error.message : 'Reopen failed'),
+    });
+  };
+
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={styles.list}>
+        <SectionLabel>{skipped ? 'Skipped' : 'Skip task'}</SectionLabel>
+        <ThemedText variant="title">{task.data.title}</ThemedText>
+
+        <ThemedText variant="body">
+          Skipped today. Your previous progress is still intact. Momentum may dip slightly, but you
+          can restore the pace tomorrow.
+        </ThemedText>
+
+        {skipped ? (
+          <View style={styles.group}>
+            {task.data.skipReason ? (
+              <ThemedText variant="small" color="textSecondary">
+                Reason: {task.data.skipReason}
+              </ThemedText>
+            ) : null}
+            {serverError ? (
+              <ThemedText variant="small" color="statusError">
+                {serverError}
+              </ThemedText>
+            ) : null}
+            <Button
+              title="Reopen task"
+              onPress={onReopen}
+              loading={reopenTask.isPending}
+              testID="task-reopen"
+            />
+          </View>
+        ) : (
+          <View style={styles.group}>
+            {(reasons.data ?? []).map((option) => {
+              const selected = reason === option.code;
+              return (
+                <Pressable
+                  key={option.code}
+                  testID={`skip-reason-${option.code}`}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  onPress={() => setReason(option.code)}
+                  style={styles.reasonRow}>
+                  <Ionicons
+                    name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={22}
+                    color={selected ? theme.colors.accentPrimary : theme.colors.textSecondary}
+                  />
+                  <ThemedText variant="body">{option.label}</ThemedText>
+                </Pressable>
+              );
+            })}
+            {serverError ? (
+              <ThemedText variant="small" color="statusError">
+                {serverError}
+              </ThemedText>
+            ) : null}
+            <Button
+              title="Confirm skip"
+              onPress={onConfirm}
+              loading={skipTask.isPending}
+              disabled={!reason || busy}
+              testID="task-skip-confirm"
+            />
+          </View>
+        )}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: {
+    gap: spacing.sm2,
+    paddingBottom: spacing.md,
+  },
+  group: {
+    gap: spacing.sm,
+  },
+  reasonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm2,
+    paddingVertical: spacing.sm,
+  },
+});

@@ -28,4 +28,10 @@ export type GoalTaskDto = {
   title: string;
   status: string;
   estimatedMinutes: number | null;
+  skipReason: string | null;
+};
+
+export type SkipReasonOption = {
+  code: string;
+  label: string;
 };
