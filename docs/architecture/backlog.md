@@ -1129,9 +1129,21 @@ AC:
 
 Зависит от: D001, UI002, UI003, UI011.
 
-## [ ] UI005 — Momentum component
+## [x] UI005 — Momentum component
 
 Отображение Momentum + trend + streak раздельно (ADR-003).
+
+AC:
+
+- [x] `MomentumCard` (score + неделя + streak + 7d avg раздельно) +
+      `useMomentum` хук на `GET /progress/momentum`; цветовые bands
+      (low <40 / medium <70 / high) из токенов
+- [x] Today переведён на карточку (без дублей); без chart-библиотек —
+      спарклайн отложен до UI-полировки
+- [x] тесты (4): bands, рендер раздельных метрик, негативная неделя,
+      хук; `lint` + `typecheck` + `test` (35/35) + `expo export`
+- [x] поправка тестовой практики: RN-строки только внутри `<Text>`
+
 Зависит от: D002, UI002.
 
 ## [ ] UI006 — Progress screen

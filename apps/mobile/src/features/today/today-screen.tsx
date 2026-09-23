@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyView, ErrorView, LoadingView } from '@/components/ui/states';
 import { Screen } from '@/components/ui/screen';
+import { MomentumCard } from '@/components/momentum-card';
 import { ThemedText } from '@/components/themed-text';
 import { useCompleteSession, useStartSession, useTodayDashboard } from './use-today';
 import type { TaskDto } from './types';
@@ -30,12 +31,6 @@ function formatMinutes(minutes: number | null): string | null {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
-}
-
-function weekChangeText(change: number): string {
-  if (change > 0) return `↑ +${change} this week`;
-  if (change < 0) return `↓ ${change} this week`;
-  return '→ same as last week';
 }
 
 function TaskRow({ task }: { task: TaskDto }) {
@@ -99,18 +94,12 @@ export function TodayScreen() {
       <ScrollView contentContainerStyle={styles.list}>
         <ThemedText variant="title">{greeting()}</ThemedText>
 
-        <Card>
-          <ThemedText variant="small" color="textSecondary">
-            MOMENTUM
-          </ThemedText>
-          <ThemedText variant="display">{data.momentum.score}</ThemedText>
-          <ThemedText variant="small" color="textSecondary">
-            {weekChangeText(data.momentum.weekChange)}
-          </ThemedText>
-          <ThemedText variant="small" color="textSecondary">
-            Streak: {data.momentum.streak} {data.momentum.streak === 1 ? 'day' : 'days'}
-          </ThemedText>
-        </Card>
+        <MomentumCard
+          score={data.momentum.score}
+          weekChange={data.momentum.weekChange}
+          streak={data.momentum.streak}
+          trend7d={data.momentum.trend7d}
+        />
 
         {session ? (
           <Card>
