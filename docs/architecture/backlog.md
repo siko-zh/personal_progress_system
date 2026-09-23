@@ -1163,9 +1163,20 @@ AC:
 
 Зависит от: D003, UI002.
 
-## [ ] UI007 — Analytics screen
+## [x] UI007 — Analytics screen
 
 Best days/hours, sleep ↔ productivity, skip reasons (spec §13.6).
+
+AC:
+
+- [x] backend: `GET /analytics/skip-reasons` (tasks + entries за 90 дней,
+      сортировка по частоте) + тесты (3); backend 302/302
+- [x] экран Analytics: неделя (total/change/best day/best time),
+      suggestions, паттерны (humanized conditions + area titles),
+      skip reasons, честный sleep-плейсхолдер
+- [x] формулировки «observed association», без причинности
+- [x] тесты (3); mobile `lint` + `typecheck` + `test` (49/49) + `expo export`
+
 Зависит от: Phase 6 API.
 
 ## [x] UI008 — Goals screen

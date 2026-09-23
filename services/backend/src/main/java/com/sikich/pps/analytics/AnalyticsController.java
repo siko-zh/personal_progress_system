@@ -1,7 +1,5 @@
 package com.sikich.pps.analytics;
 
-import java.util.UUID;
-
 import java.util.List;
 
 import org.springframework.web.bind.annotation.GetMapping;
@@ -9,6 +7,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.sikich.pps.analytics.dto.SkipReasonStat;
 import com.sikich.pps.analytics.dto.WeeklyReportFullResponse;
 import com.sikich.pps.analytics.pattern.PatternService;
 import com.sikich.pps.analytics.pattern.dto.PatternResponse;
@@ -20,12 +19,14 @@ public class AnalyticsController {
 
 	private final WeeklyReportAssemblyService assemblyService;
 	private final PatternService patternService;
+	private final SkipReasonService skipReasonService;
 	private final CurrentUser currentUser;
 
 	public AnalyticsController(WeeklyReportAssemblyService assemblyService, PatternService patternService,
-			CurrentUser currentUser) {
+			SkipReasonService skipReasonService, CurrentUser currentUser) {
 		this.assemblyService = assemblyService;
 		this.patternService = patternService;
+		this.skipReasonService = skipReasonService;
 		this.currentUser = currentUser;
 	}
 
@@ -38,5 +39,10 @@ public class AnalyticsController {
 	@GetMapping("/patterns")
 	public List<PatternResponse> patterns() {
 		return patternService.detectPatterns(currentUser.id());
+	}
+
+	@GetMapping("/skip-reasons")
+	public List<SkipReasonStat> skipReasons() {
+		return skipReasonService.skipReasons(currentUser.id());
 	}
 }
