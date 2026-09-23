@@ -1330,7 +1330,16 @@ AC:
 
 Зависит от: AN001–AN006.
 
-## [ ] AN008 — `GET /analytics/patterns`
+## [x] AN008 — `GET /analytics/patterns`
+
+AC:
+
+- [x] `GET /api/v1/analytics/patterns`: все детекты движка без фильтра
+      силы (фильтр strong — в weekly); формат строго по spec §38
+- [x] тесты (3): список паттернов, пустая история, 401
+- [x] `./mvnw test` — 296/296 зелёные; **Phase 6 закрыта**
+
+Зависит от: AN006.
 
 AC для AN001–AN008: source data, calculation, sample size, period, baseline в
 ответе; тесты на подавление малых выборок; формулировки «наблюдается связь».
