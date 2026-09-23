@@ -1284,7 +1284,19 @@ AC:
 
 Зависит от: AN001.
 
-## [ ] AN005 — Baseline calculation
+## [x] AN005 — Baseline calculation
+
+AC:
+
+- [x] `BaselineService`: средний продуктивный день за 28 дней —
+      знаменатель только активные дни (честно: «2h14m» среднего дня,
+      а не размазанное по пропускам)
+- [x] в ответе всегда: periodDays, activeDays, avg, total (sample size
+      по skill analytics)
+- [x] тесты (3): среднее по активным, пустая история, окно 28 дней
+- [x] `./mvnw test` — 284/284 зелёные
+
+Зависит от: AN001.
 
 ## [ ] AN006 — X→Y pattern engine (со suppression выборок >= 10, strong >= 20)
 
