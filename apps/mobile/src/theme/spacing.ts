@@ -11,35 +11,26 @@ export const spacing = {
 export type Spacing = typeof spacing;
 
 export const radius = {
-  sm: 6,
-  md: 10,
-  lg: 16,
+  sm: 8,
+  md: 12,
+  lg: 18,
+  xl: 26,
   full: 9999,
 } as const;
 
 export type Radius = typeof radius;
 
-export const elevation = {
-  none: {
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  sm: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  md: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    elevation: 3,
-  },
+/** CSS boxShadow strings — RN 0.76+. Depth is for floating surfaces only. */
+export const shadow = {
+  none: 'none',
+  sm: '0 1px 2px rgba(0, 0, 0, 0.10)',
+  md: '0 4px 14px rgba(0, 0, 0, 0.16)',
+  lg: '0 10px 28px rgba(0, 0, 0, 0.22)',
+  /** Blue light source — hero objects only (Momentum, Current action). */
+  glow: '0 0 0 1px rgba(77, 141, 255, 0.16), 0 12px 40px rgba(77, 141, 255, 0.12)',
+  glowSoft: '0 0 0 1px rgba(77, 141, 255, 0.10), 0 6px 20px rgba(77, 141, 255, 0.08)',
 } as const;
 
-export type Elevation = typeof elevation;
+export type Shadow = typeof shadow;
 
 export const maxContentWidth = 800;

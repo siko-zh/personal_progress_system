@@ -22,6 +22,8 @@ import com.sikich.pps.planning.goal.GoalRepository;
 import com.sikich.pps.planning.task.Task;
 import com.sikich.pps.planning.task.TaskRepository;
 import com.sikich.pps.shared.error.UserNotFoundException;
+import com.sikich.pps.tracking.habit.Habit;
+import com.sikich.pps.tracking.habit.HabitRepository;
 import com.sikich.pps.tracking.worksession.CompletionStatus;
 import com.sikich.pps.tracking.worksession.WorkSession;
 import com.sikich.pps.tracking.worksession.WorkSessionRepository;
@@ -35,14 +37,17 @@ public class TimeAllocationService {
 	private final TaskRepository taskRepository;
 	private final AreaRepository areaRepository;
 	private final GoalRepository goalRepository;
+	private final HabitRepository habitRepository;
 
 	public TimeAllocationService(UserRepository userRepository, WorkSessionRepository workSessionRepository,
-			TaskRepository taskRepository, AreaRepository areaRepository, GoalRepository goalRepository) {
+			TaskRepository taskRepository, AreaRepository areaRepository, GoalRepository goalRepository,
+			HabitRepository habitRepository) {
 		this.userRepository = userRepository;
 		this.workSessionRepository = workSessionRepository;
 		this.taskRepository = taskRepository;
 		this.areaRepository = areaRepository;
 		this.goalRepository = goalRepository;
+		this.habitRepository = habitRepository;
 	}
 
 	public List<TimeAllocation> allocation(UUID userId, LocalDate from, LocalDate to) {
@@ -72,25 +77,38 @@ public class TimeAllocationService {
 		Map<UUID, UUID> taskAreas = new HashMap<>();
 		taskRepository.findAllByUserIdOrderByCreatedAtDesc(userId)
 				.forEach(task -> taskAreas.put(task.getId(), task.getAreaId()));
+		Map<UUID, Habit> habitsById = new HashMap<>();
+		habitRepository.findAllByUserIdOrderByCreatedAtDesc(userId)
+				.forEach(habit -> habitsById.put(habit.getId(), habit));
 
-		Map<UUID, Bucket> buckets = new HashMap<>();
+		Map<BucketKey, Bucket> buckets = new HashMap<>();
 		for (WorkSession session : sessions) {
-			Bucket bucket = bucketFor(buckets, taskAreas.get(session.getTaskId()));
+			UUID areaId = taskAreas.get(session.getTaskId());
+			UUID directGoalId = null;
+			if (areaId == null && session.getHabitId() != null) {
+				Habit habit = habitsById.get(session.getHabitId());
+				if (habit != null) {
+					areaId = habit.getAreaId();
+					directGoalId = areaId == null ? habit.getGoalId() : null;
+				}
+			}
+			Bucket bucket = bucketFor(buckets, areaId, directGoalId);
 			bucket.workMinutes += session.getDurationMinutes();
 			bucket.sessions++;
 		}
 		for (Task task : completedTasks) {
-			Bucket bucket = bucketFor(buckets, task.getAreaId());
+			Bucket bucket = bucketFor(buckets, task.getAreaId(), null);
 			bucket.tasksCompleted++;
 		}
 
 		List<TimeAllocation> allocations = new ArrayList<>();
-		for (Map.Entry<UUID, Bucket> entry : buckets.entrySet()) {
-			Area area = entry.getKey() == null ? null : areasById.get(entry.getKey());
+		for (Map.Entry<BucketKey, Bucket> entry : buckets.entrySet()) {
+			UUID areaId = entry.getKey().areaId();
+			Area area = areaId == null ? null : areasById.get(areaId);
 			Bucket bucket = entry.getValue();
-			UUID goalId = area == null ? null : area.getGoalId();
+			UUID goalId = area == null ? entry.getKey().goalId() : area.getGoalId();
 			allocations.add(new TimeAllocation(
-					entry.getKey(),
+					areaId,
 					area == null ? null : area.getTitle(),
 					goalId,
 					goalId == null ? null : goalTitles.get(goalId),
@@ -102,8 +120,11 @@ public class TimeAllocationService {
 		return allocations;
 	}
 
-	private Bucket bucketFor(Map<UUID, Bucket> buckets, UUID areaId) {
-		return buckets.computeIfAbsent(areaId, key -> new Bucket());
+	private Bucket bucketFor(Map<BucketKey, Bucket> buckets, UUID areaId, UUID goalId) {
+		return buckets.computeIfAbsent(new BucketKey(areaId, goalId), key -> new Bucket());
+	}
+
+	private record BucketKey(UUID areaId, UUID goalId) {
 	}
 
 	private static class Bucket {

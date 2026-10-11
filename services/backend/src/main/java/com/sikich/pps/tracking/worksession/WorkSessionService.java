@@ -10,11 +10,17 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.sikich.pps.planning.area.Area;
+import com.sikich.pps.planning.area.AreaRepository;
+import com.sikich.pps.planning.goal.Goal;
+import com.sikich.pps.planning.goal.GoalRepository;
 import com.sikich.pps.planning.task.Task;
 import com.sikich.pps.planning.task.TaskNotFoundException;
 import com.sikich.pps.planning.task.TaskRepository;
+import com.sikich.pps.tracking.habit.Habit;
 import com.sikich.pps.tracking.habit.HabitNotFoundException;
 import com.sikich.pps.tracking.habit.HabitRepository;
+import com.sikich.pps.tracking.habit.MeasurementType;
 import com.sikich.pps.tracking.worksession.dto.CompleteSessionRequest;
 import com.sikich.pps.tracking.worksession.dto.ManualSessionRequest;
 import com.sikich.pps.tracking.worksession.dto.StartSessionRequest;
@@ -28,12 +34,16 @@ public class WorkSessionService {
 	private final WorkSessionRepository workSessionRepository;
 	private final TaskRepository taskRepository;
 	private final HabitRepository habitRepository;
+	private final AreaRepository areaRepository;
+	private final GoalRepository goalRepository;
 
 	public WorkSessionService(WorkSessionRepository workSessionRepository, TaskRepository taskRepository,
-			HabitRepository habitRepository) {
+			HabitRepository habitRepository, AreaRepository areaRepository, GoalRepository goalRepository) {
 		this.workSessionRepository = workSessionRepository;
 		this.taskRepository = taskRepository;
 		this.habitRepository = habitRepository;
+		this.areaRepository = areaRepository;
+		this.goalRepository = goalRepository;
 	}
 
 	public WorkSessionResponse startSession(UUID userId, StartSessionRequest request) {
@@ -43,16 +53,48 @@ public class WorkSessionService {
 				});
 
 		UUID taskId = request.taskId();
+		Task task = null;
 		if (taskId != null) {
-			taskRepository.findByIdAndUserId(taskId, userId)
+			task = taskRepository.findByIdAndUserId(taskId, userId)
 					.orElseThrow(() -> new TaskNotFoundException(taskId));
 		}
-		UUID habitId = requireHabitOfUser(userId, request.habitId());
+		UUID requestedHabitId = request.habitId() != null
+				? request.habitId()
+				: task == null ? null : task.getHabitId();
+		Habit habit = requireHabitOfUser(userId, requestedHabitId);
+		UUID habitId = habit == null ? null : habit.getId();
+		String title = normalizedTitle(request.title());
+		if (title == null && task != null) {
+			title = task.getTitle();
+		}
+		if (title == null && habit != null) {
+			title = habit.getTitle();
+		}
+		Integer plannedMinutes = request.plannedMinutes();
+		if (plannedMinutes == null && task != null) {
+			plannedMinutes = task.getEstimatedMinutes();
+		}
+		if (plannedMinutes == null && habit != null
+				&& habit.getMeasurementType() == MeasurementType.TIME) {
+			plannedMinutes = habit.getNormalTarget();
+		}
 
-		WorkSession session = new WorkSession(
-				UUID.randomUUID(), userId, taskId, habitId, Instant.now(), TrackingMethod.TIMER);
+		try {
+			WorkSession session = new WorkSession(
+					UUID.randomUUID(), userId, taskId, habitId, title, Instant.now(),
+					TrackingMethod.TIMER,
+					request.mode() != null ? request.mode() : FocusSessionMode.SIMPLE,
+					plannedMinutes,
+					request.focusMinutes() != null ? request.focusMinutes() : 25,
+					request.shortBreakMinutes() != null ? request.shortBreakMinutes() : 5,
+					request.longBreakMinutes() != null ? request.longBreakMinutes() : 15,
+					request.cyclesBeforeLongBreak() != null ? request.cyclesBeforeLongBreak() : 4);
 
-		return WorkSessionResponse.from(workSessionRepository.save(session));
+			return WorkSessionResponse.from(workSessionRepository.save(session));
+		}
+		catch (IllegalArgumentException exception) {
+			throw new InvalidSessionDataException(exception.getMessage());
+		}
 	}
 
 	public WorkSessionResponse completeSession(UUID userId, UUID id, CompleteSessionRequest request) {
@@ -84,12 +126,40 @@ public class WorkSessionService {
 	public List<WorkSessionListItem> listSessions(UUID userId, int limit) {
 		int effectiveLimit = Math.min(200, Math.max(1, limit));
 		List<WorkSession> sessions = workSessionRepository.findAllByUserIdOrderByStartedAtDesc(userId);
-		Map<UUID, String> taskTitles = taskRepository.findAllByUserIdOrderByCreatedAtDesc(userId)
+		Map<UUID, Task> tasksById = taskRepository.findAllByUserIdOrderByCreatedAtDesc(userId)
 				.stream()
-				.collect(Collectors.toMap(Task::getId, Task::getTitle, (first, second) -> first));
+				.collect(Collectors.toMap(Task::getId, task -> task, (first, second) -> first));
+		Map<UUID, Habit> habitsById = habitRepository.findAllByUserIdOrderByCreatedAtDesc(userId)
+				.stream()
+				.collect(Collectors.toMap(Habit::getId, habit -> habit, (first, second) -> first));
+		Map<UUID, String> goalTitles = goalRepository.findAllByUserIdOrderByCreatedAtDesc(userId)
+				.stream()
+				.collect(Collectors.toMap(Goal::getId, Goal::getTitle, (first, second) -> first));
+		Map<UUID, UUID> areaGoals = areaRepository.findAllByUserId(userId)
+				.stream()
+				.collect(Collectors.toMap(Area::getId, Area::getGoalId, (first, second) -> first));
+
 		return sessions.stream()
 				.limit(effectiveLimit)
-				.map(session -> WorkSessionListItem.from(session, taskTitles.get(session.getTaskId())))
+				.map(session -> {
+					Task task = session.getTaskId() == null ? null : tasksById.get(session.getTaskId());
+					Habit habit = session.getHabitId() == null ? null : habitsById.get(session.getHabitId());
+					UUID goalId = task == null || task.getAreaId() == null
+							? null
+							: areaGoals.get(task.getAreaId());
+					if (goalId == null && habit != null) {
+						goalId = habit.getGoalId();
+					}
+					if (goalId == null && habit != null && habit.getAreaId() != null) {
+						goalId = areaGoals.get(habit.getAreaId());
+					}
+					return WorkSessionListItem.from(
+							session,
+							task == null ? null : task.getTitle(),
+							habit == null ? null : habit.getTitle(),
+							goalId,
+							goalId == null ? null : goalTitles.get(goalId));
+				})
 				.toList();
 	}
 
@@ -104,13 +174,26 @@ public class WorkSessionService {
 		workSessionRepository.save(session);
 	}
 
+	public WorkSessionResponse pauseSession(UUID userId, UUID id) {
+		return updateRunningSession(userId, id, session -> session.pause(Instant.now()));
+	}
+
+	public WorkSessionResponse resumeSession(UUID userId, UUID id) {
+		return updateRunningSession(userId, id, session -> session.resume(Instant.now()));
+	}
+
+	public WorkSessionResponse advancePhase(UUID userId, UUID id) {
+		return updateRunningSession(userId, id, session -> session.advancePhase(Instant.now()));
+	}
+
 	public WorkSessionResponse createManualSession(UUID userId, ManualSessionRequest request) {
 		UUID taskId = request.taskId();
 		if (taskId != null) {
 			taskRepository.findByIdAndUserId(taskId, userId)
 					.orElseThrow(() -> new TaskNotFoundException(taskId));
 		}
-		UUID habitId = requireHabitOfUser(userId, request.habitId());
+		Habit habit = requireHabitOfUser(userId, request.habitId());
+		UUID habitId = habit == null ? null : habit.getId();
 
 		Instant startedAt = request.startedAt() != null
 				? request.startedAt()
@@ -131,12 +214,34 @@ public class WorkSessionService {
 		}
 	}
 
-	private UUID requireHabitOfUser(UUID userId, UUID habitId) {
+	private WorkSessionResponse updateRunningSession(UUID userId, UUID id,
+			java.util.function.Consumer<WorkSession> update) {
+		WorkSession session = workSessionRepository.findByIdAndUserId(id, userId)
+				.orElseThrow(() -> new SessionNotFoundException(id));
+		if (session.getStatus() != CompletionStatus.RUNNING) {
+			throw new SessionNotActiveException(id);
+		}
+		try {
+			update.accept(session);
+			return WorkSessionResponse.from(workSessionRepository.save(session));
+		}
+		catch (IllegalArgumentException | IllegalStateException exception) {
+			throw new InvalidSessionDataException(exception.getMessage());
+		}
+	}
+
+	private String normalizedTitle(String title) {
+		if (title == null || title.isBlank()) {
+			return null;
+		}
+		return title.trim();
+	}
+
+	private Habit requireHabitOfUser(UUID userId, UUID habitId) {
 		if (habitId == null) {
 			return null;
 		}
-		habitRepository.findByIdAndUserId(habitId, userId)
+		return habitRepository.findByIdAndUserId(habitId, userId)
 				.orElseThrow(() -> new HabitNotFoundException(habitId));
-		return habitId;
 	}
 }

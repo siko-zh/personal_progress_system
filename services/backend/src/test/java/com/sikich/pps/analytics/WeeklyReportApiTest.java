@@ -27,6 +27,7 @@ import com.sikich.pps.planning.goal.GoalRepository;
 import com.sikich.pps.planning.task.Task;
 import com.sikich.pps.planning.task.TaskPriority;
 import com.sikich.pps.planning.task.TaskRepository;
+import com.sikich.pps.planning.task.ScheduleSource;
 import com.sikich.pps.planning.task.TaskType;
 import com.sikich.pps.shared.security.JwtTokenService;
 import com.sikich.pps.support.AbstractIntegrationTest;
@@ -134,6 +135,9 @@ class WeeklyReportApiTest extends AbstractIntegrationTest {
 				.andExpect(jsonPath("$.byArea[0].areaTitle").value("Spring"))
 				.andExpect(jsonPath("$.bestDay.date").value(monday.toString()))
 				.andExpect(jsonPath("$.bestTime.startTime").value("13:00:00"))
+				.andExpect(jsonPath("$.rhythm.activeDays").value(2))
+				.andExpect(jsonPath("$.rhythm.periodDays").value(7))
+				.andExpect(jsonPath("$.rhythm.scheduledBlocks").value(0))
 				.andExpect(jsonPath("$.realResults[0]").value("Kafka consumer"))
 				.andExpect(jsonPath("$.patterns.length()").value(2))
 				.andExpect(jsonPath("$.patterns[0].condition").value("weekday_MONDAY"))
@@ -163,6 +167,33 @@ class WeeklyReportApiTest extends AbstractIntegrationTest {
 						.header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.workChangePercent").value(-70.0));
+	}
+
+	@Test
+	void weeklyRhythmCountsCompletedAndMissedScheduledBlocks() throws Exception {
+		LocalDate previousMonday = LocalDate.now(ZONE).with(DayOfWeek.MONDAY).minusWeeks(1);
+		Task completed = scheduledTask(previousMonday, 9, "Completed block");
+		completed.complete();
+		taskRepository.save(completed);
+		Task skipped = scheduledTask(previousMonday.plusDays(1), 9, "Skipped block");
+		skipped.skip(com.sikich.pps.tracking.skipreason.SkipReason.NO_TIME);
+		taskRepository.save(skipped);
+		taskRepository.save(scheduledTask(previousMonday.plusDays(2), 9, "Overdue block"));
+
+		mockMvc.perform(get("/api/v1/analytics/weekly?weekOffset=-1")
+					.header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.rhythm.scheduledBlocks").value(3))
+				.andExpect(jsonPath("$.rhythm.completedBlocks").value(1))
+				.andExpect(jsonPath("$.rhythm.missedBlocks").value(2));
+	}
+
+	private Task scheduledTask(LocalDate date, int hour, String title) {
+		var start = date.atTime(hour, 0).atZone(ZONE).toInstant();
+		return new Task(
+				UUID.randomUUID(), user.getId(), null, null, title, null,
+				TaskType.DEEP_WORK, 60, 20, start, start.plus(60, ChronoUnit.MINUTES),
+				TaskPriority.MEDIUM, ScheduleSource.MANUAL);
 	}
 
 	private void completeSessionOn(LocalDate date, int hour, int minutes, String note) {

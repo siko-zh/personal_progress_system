@@ -1,8 +1,9 @@
+import { t, useTranslation, errorMessage } from '@/lib/i18n';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
@@ -15,6 +16,8 @@ import { useCreateGoal } from './use-goals';
 import { goalSchema, type GoalForm } from './validation';
 
 export function GoalCreateScreen() {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
   const router = useRouter();
   const createGoal = useCreateGoal();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -33,25 +36,29 @@ export function GoalCreateScreen() {
           void hapticSuccess();
           router.back();
         },
-        onError: (error) => setServerError(error instanceof Error ? error.message : 'Create failed'),
+        onError: (error) => setServerError(error instanceof Error ? errorMessage(error) : t("Create failed")),
       },
     );
   };
 
   return (
     <Screen>
-      <View style={styles.container}>
-        <SectionLabel>New goal</SectionLabel>
-        <ThemedText variant="title">What are you moving toward?</ThemedText>
+      <ScrollView
+        testID="goal-create-scroll"
+        contentContainerStyle={styles.container}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled">
+        <SectionLabel>{t("New goal")}</SectionLabel>
+        <ThemedText variant="title">{t("What are you moving toward?")}</ThemedText>
         <Controller
           control={control}
           name="title"
           render={({ field: { value, onChange } }) => (
             <TextField
-              label="Title"
+              label={t("Title")}
               value={value}
               onChangeText={onChange}
-              placeholder="Junior Java Backend Developer"
+              placeholder={t("Junior Java Backend Developer")}
               error={errors.title?.message}
               testID="goal-title"
             />
@@ -62,10 +69,10 @@ export function GoalCreateScreen() {
           name="description"
           render={({ field: { value, onChange } }) => (
             <TextField
-              label="Description (optional)"
+              label={t("Description (optional)")}
               value={value ?? ''}
               onChangeText={onChange}
-              placeholder="Why this matters"
+              placeholder={t("Why this matters")}
               error={errors.description?.message}
               testID="goal-description"
             />
@@ -77,19 +84,19 @@ export function GoalCreateScreen() {
           </ThemedText>
         ) : null}
         <Button
-          title="Create goal"
+          title={t("Create goal")}
           onPress={handleSubmit(onSubmit)}
           loading={createGoal.isPending}
           testID="goal-submit"
         />
-      </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     gap: spacing.sm2,
   },
 });

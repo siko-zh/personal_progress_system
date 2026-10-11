@@ -1,67 +1,28 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 
-import { useTheme } from '@/hooks/use-theme';
+import { AdaptiveTabBar } from '@/components/navigation/adaptive-tab-bar';
+import { t, useTranslation } from '@/lib/i18n';
 
 export default function TabsLayout() {
-  const theme = useTheme();
+  "use no memo"; // Route titles follow the current locale.
+  useTranslation();
 
   return (
     <Tabs
+      tabBar={(props) => <AdaptiveTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: theme.colors.accentPrimary,
-        tabBarInactiveTintColor: theme.colors.textSecondary,
-        tabBarStyle: {
-          backgroundColor: theme.colors.backgroundPrimary,
-          borderTopColor: theme.colors.backgroundSecondary,
-        },
+        tabBarHideOnKeyboard: true,
+        animation: 'none',
       }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Today',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="today-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="progress"
-        options={{
-          title: 'Progress',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="trending-up-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="analytics"
-        options={{
-          title: 'Analytics',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="analytics-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="goals"
-        options={{
-          title: 'Goals',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="flag-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person-outline" size={size} color={color} />
-          ),
-        }}
-      />
+      <Tabs.Screen name="index" options={{ title: t('Today') }} />
+      <Tabs.Screen name="statistics" options={{ title: t('Statistics') }} />
+      <Tabs.Screen name="calendar" options={{ title: t('Calendar') }} />
+      <Tabs.Screen name="progress" options={{ title: t('Progress') }} />
+
+      <Tabs.Screen name="analytics" options={{ href: null }} />
+      <Tabs.Screen name="goals" options={{ href: null }} />
+      <Tabs.Screen name="profile" options={{ href: null }} />
     </Tabs>
   );
 }

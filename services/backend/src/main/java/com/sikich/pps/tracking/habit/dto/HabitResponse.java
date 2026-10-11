@@ -12,6 +12,7 @@ import com.sikich.pps.tracking.habit.TargetUnit;
 public record HabitResponse(
 		UUID id,
 		UUID userId,
+		UUID goalId,
 		UUID areaId,
 		String title,
 		String description,
@@ -32,6 +33,7 @@ public record HabitResponse(
 		return new HabitResponse(
 				habit.getId(),
 				habit.getUserId(),
+				habit.getGoalId(),
 				habit.getAreaId(),
 				habit.getTitle(),
 				habit.getDescription(),

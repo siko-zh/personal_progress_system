@@ -3,10 +3,12 @@ import { fireEvent, render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { useAuth } from '@/store/auth';
+import { useLocaleStore } from '@/store/locale';
 import { RecoveryCard } from './recovery-card';
 
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, back: jest.fn() }),
 }));
 
 const jsonResponse = (status: number, body: unknown) =>
@@ -17,7 +19,7 @@ const jsonResponse = (status: number, body: unknown) =>
   }) as Response;
 
 async function renderCard() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -27,6 +29,8 @@ async function renderCard() {
 describe('RecoveryCard', () => {
   beforeEach(() => {
     useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
+    useLocaleStore.setState({ locale: 'en' });
+    mockPush.mockClear();
   });
 
   it('renders steps with habit-linked starts when active', async () => {
@@ -51,7 +55,7 @@ describe('RecoveryCard', () => {
 
     const { findByText, findByTestId } = await renderCard();
 
-    expect(await findByText('Recovery mode')).toBeOnTheScreen();
+    expect(await findByText('Recovery')).toBeOnTheScreen();
     expect(await findByText('Study Java')).toBeOnTheScreen();
     fireEvent.press(await findByTestId('start-recovery-habit-1'));
 
@@ -64,6 +68,7 @@ describe('RecoveryCard', () => {
     expect(JSON.parse((posts[0][1]?.body as string) ?? '{}')).toMatchObject({
       habitId: 'habit-1',
     });
+    expect(mockPush).toHaveBeenCalledWith('/session');
   });
 
   it('renders nothing when inactive', async () => {
@@ -81,6 +86,6 @@ describe('RecoveryCard', () => {
     const { queryByText } = await renderCard();
 
     await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(queryByText('Recovery mode')).toBeNull();
+    expect(queryByText('Recovery')).toBeNull();
   });
 });

@@ -24,6 +24,9 @@ public class Habit {
 	@Column(name = "user_id", nullable = false)
 	private UUID userId;
 
+	@Column(name = "goal_id")
+	private UUID goalId;
+
 	@Column(name = "area_id")
 	private UUID areaId;
 
@@ -83,10 +86,20 @@ public class Habit {
 			MeasurementType measurementType, FrequencyType frequencyType, String frequencyConfig,
 			Integer normalTarget, Integer minimumTarget, TargetUnit targetUnit,
 			String preferredTimeWindows, String avoidTimeWindows, HabitPriority priority) {
+		this(id, userId, null, areaId, title, description, measurementType, frequencyType,
+				frequencyConfig, normalTarget, minimumTarget, targetUnit, preferredTimeWindows,
+				avoidTimeWindows, priority);
+	}
+
+	public Habit(UUID id, UUID userId, UUID goalId, UUID areaId, String title, String description,
+			MeasurementType measurementType, FrequencyType frequencyType, String frequencyConfig,
+			Integer normalTarget, Integer minimumTarget, TargetUnit targetUnit,
+			String preferredTimeWindows, String avoidTimeWindows, HabitPriority priority) {
 		validateTargets(normalTarget, minimumTarget);
 		Instant now = Instant.now();
 		this.id = id;
 		this.userId = userId;
+		this.goalId = goalId;
 		this.areaId = areaId;
 		this.title = title;
 		this.description = description;
@@ -109,6 +122,16 @@ public class Habit {
 			Integer normalTarget, Integer minimumTarget, TargetUnit targetUnit,
 			String preferredTimeWindows, String avoidTimeWindows,
 			HabitPriority priority, Boolean active) {
+		update(title, description, null, areaId, measurementType, frequencyType, frequencyConfig,
+				normalTarget, minimumTarget, targetUnit, preferredTimeWindows, avoidTimeWindows,
+				priority, active);
+	}
+
+	public void update(String title, String description, UUID goalId, UUID areaId,
+			MeasurementType measurementType, FrequencyType frequencyType, String frequencyConfig,
+			Integer normalTarget, Integer minimumTarget, TargetUnit targetUnit,
+			String preferredTimeWindows, String avoidTimeWindows,
+			HabitPriority priority, Boolean active) {
 		Integer effectiveNormal = normalTarget != null ? normalTarget : this.normalTarget;
 		Integer effectiveMinimum = minimumTarget != null ? minimumTarget : this.minimumTarget;
 		validateTargets(effectiveNormal, effectiveMinimum);
@@ -118,6 +141,9 @@ public class Habit {
 		}
 		if (description != null) {
 			this.description = description;
+		}
+		if (goalId != null) {
+			this.goalId = goalId;
 		}
 		if (areaId != null) {
 			this.areaId = areaId;
@@ -171,6 +197,10 @@ public class Habit {
 
 	public UUID getUserId() {
 		return userId;
+	}
+
+	public UUID getGoalId() {
+		return goalId;
 	}
 
 	public UUID getAreaId() {

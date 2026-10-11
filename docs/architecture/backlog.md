@@ -166,7 +166,8 @@ AC:
 Примечания:
 
 - на локальной машине порт 5432 занят системным PostgreSQL, поэтому локальный
-  `.env` использует `POSTGRES_PORT=5433` (в `.env.example` — стандартный 5432);
+  `.env` использует `POSTGRES_PORT=5434` (в `.env.example` — также 5434);
+  в `docker-compose.yml` маппинг `host:5432` (порт внутри контейнера)
 - `POSTGRES_PASSWORD` обязателен: compose не стартует без него.
 
 Зависит от: P001.
@@ -1590,6 +1591,25 @@ AC:
 
 Зависит от: UI206.
 
+## [x] UI208 — Premium progress-system redesign
+
+Существенная переработка визуальной композиции после ревью UI200–UI207:
+Today → Session → Completion задают стандарт; затем Habit Detail, Progress,
+Goals, Analytics и Profile. Продуктовая логика и API-контракты не меняются.
+
+AC:
+
+- [x] Momentum имеет живое signature-представление и компактный dormant-state
+- [x] Today отвечает на «что сейчас» и визуально связывает действие с целью
+- [x] Session/Completion дают immersive focus и честный contribution moment
+- [x] populated/empty состояния Progress/Goals/Analytics/Profile не выглядят
+      как набор одинаковых карточек
+- [x] обе темы, loading/error/empty и базовая accessibility сохранены
+- [x] `lint` + `typecheck` + `test` + `expo export` зелёные
+- [x] выполнена визуальная проверка empty + populated состояния
+
+Зависит от: UI207.
+
 Зависит от: Phase 5. Не блокирует backend.
 
 ---
@@ -1728,7 +1748,312 @@ AC:
 
 ---
 
+# Adaptive Planning redesign (приоритет 2026-09-30)
+
+Текущее явное направление продукта: PPS — execution-first adaptive planning
+system. Существующие Goals, Habits, Tasks, WorkSession, Momentum, Recovery,
+analytics и proposal persistence переиспользуются; silent AI mutations,
+streak-first framing и отдельный competing execution domain запрещены.
+
+## [x] APS001 — Information architecture + navigation shell
+
+AC:
+
+- [x] аудит существующих экранов, маршрутов, WorkSession, planning API и
+      миграционных рисков зафиксирован в рабочем журнале задачи
+- [x] Figma source of truth: dark-first shell, семантические токены, reusable
+      bottom navigation, Today и Quick Add reference frames
+- [x] нижняя навигация: Today / Statistics / center Quick Add / Calendar /
+      Progress; Goals, Profile и legacy Analytics не являются табами
+- [x] Calendar использует существующий deterministic PlanningView и
+      WorkSession start flow, без нового calendar/execution domain
+- [x] Quick Add открывается как modal/form sheet; только рабочие действия,
+      включая Start Focus, Schedule Focus, Add Task, Add Calendar Event, Ask PPS
+- [x] RU/EN copy, accessibility labels, touch targets и safe-area layout
+- [x] navigation/quick-add tests, lint, typecheck, mobile tests и web export зелёные
+
+## [x] APS002 — Shared dark-first design system
+
+AC:
+
+- [x] dark palette синхронизирована с Figma semantic variables: near-black
+      surfaces, neutral text и один blue accent; semantic status colors отделены
+- [x] light theme остаётся полноценной совместимой темой с проверенным contrast
+- [x] typography, spacing, radius и elevation централизованы в theme tokens;
+      amber glow удалён, gradients не используются
+- [x] общие `Card`, `Button` и `Chip` нормализованы; добавлены переиспользуемые
+      `ActionRow` и `SheetScreen`, применённые в Quick Add, task sheet и Profile
+- [x] token/component tests, lint, typecheck, full mobile tests, Expo Web export и
+      visual QA dark/light зелёные
+
+## [x] APS003 — Focus Session execution flow
+
+AC:
+
+- [x] существующий `WorkSession` расширен через Flyway v22, без
+      параллельного execution domain
+- [x] Simple и Pomodoro (25/5/15/4 по умолчанию) с настраиваемыми
+      длительностями, pause/resume и deterministic work/break phase state
+- [x] immediate start и start из запланированной task; optional task/habit
+      link, title и planned duration сохраняются
+- [x] активный countdown/elapsed timer, циклы, skip/start break и focused
+      duration без pause/break time
+- [x] completion result и Focus metadata доступны в history; RU/EN copy
+- [x] backend verify (329 tests), mobile lint/typecheck/full tests (138 tests),
+      Expo Web export и visual e2e QA зелёные
+
+## [x] APS004 — Today execution-first redesign
+
+AC: Now/Next/Later, prominent current action, recovery-aware replanning,
+quick-start focus, existing empty/loading/error states preserved.
+
+- [x] Now выводит активную Focus session либо главное действие дня с прямым
+      quick-start; Next и Later отделены визуально и используют существующий
+      deterministic PlanningView
+- [x] recovery-aware карточка сохранена до начала сессии; незапланированные
+      задачи вынесены в Needs a time с ручным переходом к выбору времени
+- [x] выполненные сегодня задачи остаются видимыми в спокойном Completed-блоке;
+      completion Focus session умеет явно завершить связанную задачу
+- [x] empty/loading/error states и RU/EN copy сохранены; ISO timestamps в Later
+      форматируются в timezone устройства вместо среза строки
+- [x] backend verify (329 tests), mobile lint/typecheck/full tests (142 tests),
+      Expo Web export и mobile-viewport visual QA зелёные
+
+## [x] APS005 — Calendar day/week product surface
+
+AC: permanent tab, day/week priority, fixed/flexible/free windows, proposal
+preview/edit/apply-selected/reject, deterministic conflicts and manual control.
+
+- [x] permanent Calendar tab открывается в mobile-first Day view: вертикальная
+      time axis, сильный current-time indicator, навигация по дням и отдельные
+      fixed/flexible/free blocks
+- [x] Week view показывает семь компактных day summaries и переводит выбранный
+      день обратно в Day; month/external calendar sync не добавлялись
+- [x] ручные schedule/move/unschedule, fixed commitments и availability entry
+      сохранены рядом с календарём
+- [x] proposal card поддерживает preview, edit даты/времени, выбор слотов,
+      Apply selected, Apply all и Reject; до явного apply schedule не меняется
+- [x] accept повторно детерминированно проверяет availability, live conflicts,
+      межслотовые пересечения и сохранение длительности отредактированного слота
+- [x] API contract документирован; backend verify (332 tests), mobile
+      lint/typecheck/full tests (147 tests), Expo Web export и mobile-viewport
+      visual/e2e QA зелёные
+
+## [x] APS006 — AI planning workflow
+
+AC: AI returns structured proposals only; backend deterministic validation;
+user preview/edit/confirm; no silent mutations or invented availability.
+
+- [x] Calendar primary action opens a RU/EN natural-language Day/Week workflow;
+      AI matches only IDs from active habits that still need time in that horizon
+- [x] model output is strict JSON and rejects empty, malformed, duplicated,
+      inactive or foreign habit selections instead of inventing/falling back
+- [x] selected habits are passed to the existing deterministic proposal engine;
+      model never supplies calendar dates/times, duration, recurrence or metrics
+- [x] proposal preview reuses edit, select, Apply selected/all and Reject;
+      schedule mutation happens only through the existing confirmed accept path
+- [x] API contract documents prompt-context discipline and no-silent-mutation
+      boundary; backend integration and mobile interaction tests cover it
+- [x] backend verify (338 tests), mobile lint/typecheck/full tests (149 tests),
+      Expo Web export and 390×844 visual QA (input/loading/error states) green
+
+## [x] APS007 — Statistics insight layer
+
+AC: weekly output, focus minutes, consistency, missed blocks, time-of-day and
+lightweight correlations with small-sample suppression and no causal claims.
+
+- [x] weekly report exposes focused minutes, sessions, completed tasks, logged
+      habits and user-authored result notes without synthesizing outcomes
+- [x] weekly rhythm reuses the approved Momentum active-day definition and
+      shows active days out of seven instead of introducing a competing score
+- [x] scheduled, completed and missed task blocks are counted deterministically;
+      future open blocks are never marked missed
+- [x] best day/time stay suppressed below 10 active days; lightweight patterns
+      retain observation/effect thresholds and explicit non-causal wording
+- [x] RU/EN copy, loading/error/evidence-empty states and progress accessibility
+      are covered by component tests and the analytics API contract
+- [x] backend verify (339 tests), mobile lint/typecheck/full tests (150 tests),
+      Expo Web export and populated 390×844 visual QA green
+
+## [x] APS008 — Progress hierarchy
+
+AC: goal → habit/task → sessions/results, milestones, profile/settings entry,
+Momentum remains an adaptive trend and never becomes a streak replacement.
+
+- [x] Progress groups recorded three-month evidence by goal and opens the full
+      goal → direct habit/area task → completed session/result hierarchy
+- [x] task-linked sessions resolve their goal through the task area; direct-goal
+      habit allocations remain separate instead of collapsing into a null bucket
+- [x] milestones are recent user-authored result notes only; no completion
+      thresholds, badges or inferred outcomes are invented
+- [x] upcoming scheduled work and recent completed activity are visible in goal
+      details, with explicit loading/error/empty states
+- [x] profile/settings is reachable from the Progress header; Momentum remains a
+      separately labelled adaptive trend beside accumulated historical evidence
+- [x] progress API contract, RU/EN copy and component/integration tests cover the
+      hierarchy and navigation behavior
+- [x] backend verify (341 tests), mobile lint/typecheck/full tests (151 tests),
+      Expo Web export and populated 390×844 visual QA green
+
+## [-] APS009 — QA, accessibility and release verification
+
+Отменена как release gate 2026-10-11: auth/account-based runtime заменён
+явным решением владельца на accountless local-first architecture. Выполненные
+проверки ниже сохранены как regression evidence; незавершённая native/release QA
+перенесена в LF010 после миграции.
+
+AC: iPhone/Android sizes, keyboard/safe areas, RU/EN, loading/error/empty,
+motion/reduced-motion, Expo visual scenarios, backend/mobile/CI green.
+
+- [x] mobile lint, typecheck, 39 suites / 159 tests, Expo Doctor 21/21 and
+      56-route Web export green on the current tree
+- [x] automated accessibility contracts cover safe areas, keyboard reachability,
+      48dp targets, expanded compact hit areas and system reduced motion
+- [x] auth-shell web smoke green at 375×667, 390×844 and 412×915 in EN/RU,
+      light/dark and reduced-motion contexts; evidence in
+      `docs/qa/release-verification.md`
+- [ ] authenticated scenarios A–T and native iOS/Android evidence
+- [x] backend `verify` green on Java 25 with Docker/Testcontainers: 342 tests,
+      PostgreSQL 18 and all 22 Flyway migrations; executable JAR built
+- [-] release commit/CI for the account-based runtime superseded by LF001–LF010
+
+---
+
+# PPS Calendar / Planning Engine (приоритет 2026-09-28)
+
+## [x] CAL001 — Audit existing planning domain
+
+Переиспользованы `availability_rules`, `fixed_commitments`, `tasks.scheduled_*`,
+`plan_proposals`, Recovery и WorkSession. Отдельный calendar domain/table не
+создавался; внешний calendar sync исключён.
+
+## [x] CAL002 — Deterministic constraint engine + calendar API
+
+AC: usable free windows, fixed/task collision checks, timezone-aware local date,
+manual schedule/move/unschedule, habit-linked scheduled tasks, normal/minimum
+fit, ownership через user-scoped repositories, Flyway V21, focused tests.
+
+## [x] CAL003 — Mobile Today / Week planner
+
+AC: пять табов сохранены; Today/Week внутри Today; timeline различает fixed,
+flexible и available; Needs a time; ручное scheduling/move/unschedule; создание
+разового fixed commitment; loading/error/empty states.
+
+## [ ] CAL004 — Proposal UX + Recovery/edge QA
+
+Реализованы Plan my day, Build my week, Replan today, explicit Apply/Reject,
+apply-selected/edit proposal UX, minimum fallback и Recovery-aware
+duration/count. Planning UI локализован на русский и английский; язык устройства
+используется при первом запуске, ручной выбор сохраняется в профиле. Осталось:
+missed-action shortcuts, full visual QA scenarios A–L через Expo.
+
+---
+
+# Local-first migration (приоритет 2026-10-11)
+
+Решение владельца: PPS не использует аккаунт, email, пароль, cloud sync или
+remote database как product source of truth. Приложение задаёт вопросы для
+персонализации и работает с device-local данными; перенос/восстановление — через
+явный export/import. Архитектурное решение: `ADR-010`.
+
+## [x] LF001 — Зафиксировать accountless local-first architecture
+
+AC:
+
+- [x] спецификация v3.1 явно отменяет account/email/JWT/cloud-sync требования
+- [x] device-local database определена как source of truth; native target —
+      SQLite с версионируемыми миграциями
+- [x] определены local workspace, onboarding, backup/import и delete-data
+      boundaries
+- [x] сохранён AI-инвариант; provider key не попадает в mobile, optional relay
+      stateless и не хранит product data
+- [x] описана поэтапная миграция без Big Bang удаления рабочего backend
+- [x] APS009 и production backlog согласованы с новым направлением
+
+## [x] LF002 — Local database foundation + repository ports
+
+AC:
+
+- [x] добавлен совместимый с Expo SDK 57 `expo-sqlite ~57.0.4`
+- [x] bootstrap включает WAL, foreign keys и ordered transactional migrations
+- [x] schema v1 хранит single local workspace и editable local profile
+- [x] typed workspace repository имеет Expo SQLite adapter и deterministic
+      in-memory adapter; SQL values parameterized
+- [x] migration history проверяется на порядок, gaps, name drift и future schema;
+      failed migration откатывается
+- [x] full mobile lint/typecheck и 43 suites / 168 tests зелёные;
+      `expo install --check` подтверждает local SDK dependency map
+
+## [x] LF003 — Local goals, areas, tasks, habits and availability
+
+AC:
+
+- [x] local schema v2 хранит goals, areas, tasks, habits, availability rules и
+      fixed commitments с foreign keys, checks и query indexes
+- [x] typed repository contracts реализованы для Expo SQLite и deterministic
+      in-memory adapter; все значения SQL передаются parameters
+- [x] create/edit/archive, task complete/reopen, filters и one-off/recurring
+      commitments работают без сети
+- [x] общая validation сохраняет date/time, duration, minimum ≤ normal,
+      relationship и single-workspace invariants до записи
+- [x] реальный Node SQLite integration test выполняет полный offline round-trip
+- [x] full mobile lint/typecheck, SDK dependency check и 45 suites / 172 tests
+      зелёные
+
+## [~] LF004 — Local tracking and history
+
+AC: work sessions, habit entries, result notes and skip reasons persist locally;
+timer/manual/complete/abandon/history flows work offline; historical records
+remain immutable when plans or habits are edited.
+
+## [ ] LF005 — Local Momentum, recovery, progress and analytics
+
+AC: approved Momentum formula, streak, recovery, progress hierarchy, weekly
+aggregation and small-sample suppression run deterministically over local data;
+timezone boundaries and existing evidence contracts remain green.
+
+## [ ] LF006 — Local planning engine and AI proposal boundary
+
+AC: availability, recurrence, candidate slots and conflicts are validated
+on-device; AI remains optional and returns structured proposals only; explicit
+confirm/edit/reject controls all mutations; offline manual planning works.
+
+## [ ] LF007 — Replace auth gate with local onboarding
+
+AC: login/register/token gate removed from target navigation; optional and
+skippable RU/EN personalization questions create/edit the local profile and seed
+local goals/preferences; clean install and returning-user routes are tested; no
+email/account copy remains.
+
+## [ ] LF008 — Versioned export/import backup
+
+AC: self-contained versioned JSON export; preview and schema validation before
+full restore; explicit replacement confirmation; transactional import leaves
+current data intact on failure; no secrets/caches exported; Settings exposes
+export/import/delete local data.
+
+## [ ] LF009 — Retire account/server persistence surfaces
+
+AC: unused auth UI, token storage, API adapters and account copy removed only
+after feature repositories are local; backend/PostgreSQL/Railway removed from
+required runtime and CI gates; any retained AI relay has no product database.
+
+## [ ] LF010 — Local-first release QA
+
+AC: clean-install onboarding, restart/offline persistence, migrations,
+export/restore/delete, RU/EN, accessibility, native iOS/Android and failure
+recovery verified; mobile build/tests/CI green; release evidence updated.
+
 # Phase 9 — Production
+
+## [ ] L10N001 — Полная русская локализация mobile
+
+- [x] Единый RU/EN словарь: основные табы, авторизация, профиль, формы,
+      сессии, история, аналитика, планирование и восстановление.
+- [x] Реактивное переключение языка в профиле и до входа; сохранение выбора.
+- [x] Локализованы даты, единицы, статусы, причины пропуска, ошибки и
+      детерминированные пояснения backend. Пользовательский текст сохраняется.
+- [ ] Регрессионные тесты RU/EN, lint, typecheck, export и визуальная проверка.
 
 ## [x] PROD001 — Dockerfile backend
 
@@ -1758,7 +2083,11 @@ AC:
 
 Зависит от: PROD001.
 
-## [~] PROD003 — Railway: backend + PostgreSQL + Redis
+## [-] PROD003 — Railway: backend + PostgreSQL + Redis
+
+Отменено целевым решением ADR-010 от 2026-10-11: Railway/PostgreSQL/Redis больше
+не являются product runtime. Готовые legacy-пункты сохранены ниже как история;
+optional stateless AI relay потребует отдельного решения о провайдере.
 
 AC:
 
@@ -1809,6 +2138,7 @@ K001–K004 по spec §35. **Только при явно обоснованн�
 
 | Дата       | Решение | Контекст |
 | ---------- | ------- | -------- |
+| 2026-10-11 | PPS работает без аккаунта, email, пароля и cloud sync. Device-local database — source of truth; первый запуск — вопросы персонализации; backup/transfer — явный versioned export/import. Backend мигрируется поэтапно; возможный AI relay stateless и не хранит product data | spec v3.1 §0.5, ADR-010, LF001–LF010 |
 | 2026-09-17 | Пароль: минимум 8 символов без требований к составу | A003 |
 | 2026-09-17 | Access 15 мин / refresh 30 дней | A004–A006 |
 | 2026-09-17 | Email-верификация не нужна в MVP (личное приложение) | A003 |

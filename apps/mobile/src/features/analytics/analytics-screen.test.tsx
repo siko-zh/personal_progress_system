@@ -3,7 +3,12 @@ import { render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { useAuth } from '@/store/auth';
+import { useLocaleStore } from '@/store/locale';
 import { AnalyticsScreen } from './analytics-screen';
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+}));
 
 const weeklyFixture = {
   weekNumber: 38,
@@ -16,9 +21,10 @@ const weeklyFixture = {
   byArea: [],
   bestDay: { date: '2026-09-15', workMinutes: 150 },
   bestTime: { startTime: '13:00:00', endTime: '16:00:00', workMinutes: 200 },
-  realResults: [],
+  rhythm: { activeDays: 4, periodDays: 7, scheduledBlocks: 5, completedBlocks: 3, missedBlocks: 1 },
+  realResults: ['Shipped calendar conflict checks'],
   patterns: [],
-  baseline: { periodDays: 28, activeDays: 5, avgDailyMinutes: 60, totalMinutes: 300 },
+  baseline: { periodDays: 28, activeDays: 12, avgDailyMinutes: 60, totalMinutes: 300 },
   recommendations: ['Schedule demanding work on Monday: historically your best day.'],
 };
 
@@ -58,7 +64,7 @@ function mockApi() {
 }
 
 async function renderAnalytics() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -67,6 +73,7 @@ async function renderAnalytics() {
 
 describe('AnalyticsScreen', () => {
   beforeEach(() => {
+    useLocaleStore.setState({ locale: 'en' });
     useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
     mockApi();
   });
@@ -74,8 +81,12 @@ describe('AnalyticsScreen', () => {
   it('renders weekly summary, patterns and skip reasons', async () => {
     const { findByText } = await renderAnalytics();
 
-    expect(await findByText('Analytics')).toBeOnTheScreen();
+    expect(await findByText('Statistics')).toBeOnTheScreen();
+    expect(await findByText('Focused this week')).toBeOnTheScreen();
     expect(await findByText('5h')).toBeOnTheScreen();
+    expect(await findByText('4 of 7 active days')).toBeOnTheScreen();
+    expect(await findByText('Missed blocks')).toBeOnTheScreen();
+    expect(await findByText('Shipped calendar conflict checks')).toBeOnTheScreen();
     expect(await findByText('Mondays')).toBeOnTheScreen();
     expect(await findByText('No time')).toBeOnTheScreen();
     expect(await findByText(/historically your best day/)).toBeOnTheScreen();
@@ -91,6 +102,8 @@ describe('AnalyticsScreen', () => {
             totals: { workMinutes: 0, sessions: 0, tasksCompleted: 0, habitsLogged: 0 },
             bestDay: null,
             bestTime: null,
+            rhythm: { activeDays: 0, periodDays: 7, scheduledBlocks: 0, completedBlocks: 0, missedBlocks: 0 },
+            realResults: [],
             recommendations: [],
           }),
         );
@@ -100,8 +113,44 @@ describe('AnalyticsScreen', () => {
 
     const { findByText } = await renderAnalytics();
 
-    expect(await findByText("We're still learning your patterns")).toBeOnTheScreen();
-    expect(await findByText('No skips recorded')).toBeOnTheScreen();
+    expect(await findByText('Patterns need lived evidence.')).toBeOnTheScreen();
+    expect(await findByText('Strongest days')).toBeOnTheScreen();
+  });
+
+  it('localizes server recommendations, patterns and units in Russian', async () => {
+    useLocaleStore.setState({ locale: 'ru' });
+    const { findByText, queryByText } = await renderAnalytics();
+    expect(await findByText('Статистика')).toBeOnTheScreen();
+    expect(await findByText('5 ч')).toBeOnTheScreen();
+    expect(await findByText('Понедельник')).toBeOnTheScreen();
+    expect(await findByText('Нет времени')).toBeOnTheScreen();
+    expect(await findByText('4 из 7 активных дней')).toBeOnTheScreen();
+    expect(await findByText('Shipped calendar conflict checks')).toBeOnTheScreen();
+    expect(await findByText(/наблюдаемая связь, не доказанная причина/)).toBeOnTheScreen();
+    expect(await findByText(/по вашей истории он самый продуктивный/)).toBeOnTheScreen();
+    expect(queryByText(/historically your best day/)).toBeNull();
+  });
+
+  it('suppresses strongest-time claims while the sample is small', async () => {
+    globalThis.fetch = jest.fn((url: string) => {
+      if (typeof url !== 'string') return Promise.resolve(jsonResponse(404, null));
+      if (url.includes('/analytics/weekly')) {
+        return Promise.resolve(jsonResponse(200, {
+          ...weeklyFixture,
+          baseline: { ...weeklyFixture.baseline, activeDays: 3 },
+          recommendations: [],
+        }));
+      }
+      if (url.includes('/areas')) return Promise.resolve(jsonResponse(200, []));
+      return Promise.resolve(jsonResponse(200, []));
+    }) as jest.Mock;
+
+    const { findByText, queryByText } = await renderAnalytics();
+
+    expect(await findByText('Early signal')).toBeOnTheScreen();
+    expect(await findByText(/after at least 10 active days/)).toBeOnTheScreen();
+    expect(queryByText('Where your rhythm is strongest')).toBeNull();
+    expect(queryByText('Mondays')).toBeNull();
   });
 
   it('shows an error with retry on failure', async () => {

@@ -26,6 +26,9 @@ public class Task {
 	@Column(name = "area_id")
 	private UUID areaId;
 
+	@Column(name = "habit_id")
+	private UUID habitId;
+
 	@Column(nullable = false)
 	private String title;
 
@@ -47,6 +50,10 @@ public class Task {
 
 	@Column(name = "scheduled_end")
 	private Instant scheduledEnd;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "schedule_source")
+	private ScheduleSource scheduleSource;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
@@ -75,6 +82,13 @@ public class Task {
 	public Task(UUID id, UUID userId, UUID areaId, String title, String description, TaskType taskType,
 			Integer estimatedMinutes, Integer minimumMinutes, Instant scheduledStart, Instant scheduledEnd,
 			TaskPriority priority) {
+		this(id, userId, areaId, null, title, description, taskType, estimatedMinutes, minimumMinutes,
+				scheduledStart, scheduledEnd, priority, null);
+	}
+
+	public Task(UUID id, UUID userId, UUID areaId, UUID habitId, String title, String description,
+			TaskType taskType, Integer estimatedMinutes, Integer minimumMinutes, Instant scheduledStart,
+			Instant scheduledEnd, TaskPriority priority, ScheduleSource scheduleSource) {
 		validateMinutes(estimatedMinutes, minimumMinutes);
 		validateSchedule(scheduledStart, scheduledEnd);
 
@@ -82,6 +96,7 @@ public class Task {
 		this.id = id;
 		this.userId = userId;
 		this.areaId = areaId;
+		this.habitId = habitId;
 		this.title = title;
 		this.description = description;
 		this.taskType = taskType != null ? taskType : TaskType.DEEP_WORK;
@@ -89,6 +104,7 @@ public class Task {
 		this.minimumMinutes = minimumMinutes;
 		this.scheduledStart = scheduledStart;
 		this.scheduledEnd = scheduledEnd;
+		this.scheduleSource = scheduledStart == null ? null : scheduleSource;
 		this.status = TaskStatus.TODO;
 		this.priority = priority != null ? priority : TaskPriority.MEDIUM;
 		this.createdAt = now;
@@ -176,6 +192,22 @@ public class Task {
 		this.status = TaskStatus.ARCHIVED;
 	}
 
+	public void schedule(Instant start, Instant end, ScheduleSource source) {
+		validateSchedule(start, end);
+		if (start == null || end == null || !end.isAfter(start)) {
+			throw new IllegalArgumentException("Scheduled end must be after scheduled start");
+		}
+		this.scheduledStart = start;
+		this.scheduledEnd = end;
+		this.scheduleSource = source != null ? source : ScheduleSource.MANUAL;
+	}
+
+	public void unschedule() {
+		this.scheduledStart = null;
+		this.scheduledEnd = null;
+		this.scheduleSource = null;
+	}
+
 	private void applyStatus(TaskStatus status) {
 		if (status == TaskStatus.COMPLETED && this.status != TaskStatus.COMPLETED) {
 			complete();
@@ -219,6 +251,10 @@ public class Task {
 		return areaId;
 	}
 
+	public UUID getHabitId() {
+		return habitId;
+	}
+
 	public String getTitle() {
 		return title;
 	}
@@ -245,6 +281,10 @@ public class Task {
 
 	public Instant getScheduledEnd() {
 		return scheduledEnd;
+	}
+
+	public ScheduleSource getScheduleSource() {
+		return scheduleSource;
 	}
 
 	public TaskStatus getStatus() {

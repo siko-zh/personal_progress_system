@@ -3,6 +3,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { useAuth } from '@/store/auth';
+import { useLocaleStore } from '@/store/locale';
 import { SkipTaskScreen } from './skip-task-screen';
 
 const mockBack = jest.fn();
@@ -42,7 +43,7 @@ function mockTaskApi(task: unknown) {
 }
 
 async function renderSkip() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -50,6 +51,8 @@ async function renderSkip() {
 }
 
 describe('SkipTaskScreen', () => {
+  beforeEach(() => useLocaleStore.setState({ locale: 'en' }));
+
   beforeEach(() => {
     useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
     mockBack.mockClear();

@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedView } from '@/components/themed-view';
@@ -28,7 +34,12 @@ export function Screen({ children, padded = true, style }: ScreenProps) {
           },
           style,
         ]}>
-        {children}
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.content}
+          testID="screen-keyboard-avoiding">
+          {children}
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </ThemedView>
   );

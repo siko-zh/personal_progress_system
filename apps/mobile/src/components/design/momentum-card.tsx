@@ -1,0 +1,161 @@
+import { t, useTranslation } from '@/lib/i18n';
+import { StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { useTheme } from '@/hooks/use-theme';
+import { momentumBand } from '@/features/progress/use-momentum';
+
+export type MomentumCardProps = {
+  score: number;
+  weekChange: number;
+  streak: number;
+  trend7d: number;
+  mode?: 'hero' | 'compact';
+  testID?: string;
+};
+
+const SEGMENTS = 12;
+
+function weekChangeText(change: number): string {
+  if (change > 0) return t("+{{0}} this week", Math.round(change));
+  if (change < 0) return t("{{0}} this week", Math.round(change));
+  return t("steady this week");
+}
+
+function paceState(score: number): string {
+  const band = momentumBand(score);
+  if (band === 'high') return t("Strong pace");
+  if (band === 'medium') return t("Steady pace");
+  return score > 0 ? t("Building pace") : t("Ready to begin");
+}
+
+/** Signature PPS field. A new account receives a dormant state, not a giant zero. */
+export function MomentumCard({
+  score,
+  weekChange,
+  streak,
+  trend7d,
+  mode = 'hero',
+  testID,
+}: MomentumCardProps) {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
+  const theme = useTheme();
+  const band = momentumBand(score);
+  const bandColor: 'momentumHigh' | 'momentumMedium' | 'momentumLow' =
+    band === 'high' ? 'momentumHigh' : band === 'medium' ? 'momentumMedium' : 'momentumLow';
+  const clamped = Math.min(100, Math.max(0, Math.round(score)));
+  const activeSegments = Math.round((clamped / 100) * SEGMENTS);
+
+  if (clamped === 0) {
+    return (
+      <View
+        testID={testID}
+        accessibilityRole="summary"
+        accessibilityLabel={t("Momentum is ready to begin")}
+        style={[
+          styles.dormant,
+          {
+            backgroundColor: theme.colors.accentFaint,
+            borderColor: theme.colors.accentBorder,
+            borderRadius: theme.radius.lg,
+          },
+        ]}>
+        <View style={[styles.dormantMark, { borderColor: theme.colors.accentBorder }]}>
+          <View style={[styles.dormantCore, { backgroundColor: theme.colors.accentPrimary }]} />
+        </View>
+        <View style={styles.dormantCopy}>
+          <ThemedText variant="section" color="accentPrimary">{t("Momentum")}</ThemedText>
+          <ThemedText variant="subtitle">{t("Ready to move")}</ThemedText>
+          <ThemedText variant="small" color="textSecondary">{t("Your first completed action will wake this up.")}</ThemedText>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View
+      testID={testID}
+      accessibilityRole="summary"
+      accessibilityLabel={t("Momentum {{0}} out of 100, {{1}}", clamped, paceState(score))}
+      style={[
+        styles.field,
+        mode === 'compact' && styles.compact,
+        {
+          backgroundColor: theme.colors.backgroundElevated,
+          borderColor: theme.colors.accentBorder,
+          borderRadius: theme.radius.xl,
+          boxShadow: theme.shadow.glow,
+        },
+      ]}>
+      <View
+        style={[
+          styles.ambientOrb,
+          { borderColor: theme.colors.accentBorder, backgroundColor: theme.colors.accentFaint },
+        ]}
+      />
+      <View style={styles.headingRow}>
+        <View style={styles.labelRow}>
+          <View style={[styles.energyDot, { backgroundColor: theme.colors.accentPrimary }]} />
+          <ThemedText variant="section" color="accentPrimary">{t("Momentum")}</ThemedText>
+        </View>
+        <ThemedText variant="caption" color={weekChange > 0 ? 'accentPrimary' : 'textSecondary'}>
+          {weekChangeText(weekChange)}
+        </ThemedText>
+      </View>
+
+      <View style={styles.scoreRow}>
+        <ThemedText variant={mode === 'compact' ? 'hero' : 'mega'} color={bandColor} testID="momentum-score">
+          {clamped}
+        </ThemedText>
+        <View style={styles.paceBlock}>
+          <ThemedText variant="subtitle" color={bandColor}>{paceState(score)}</ThemedText>
+          <ThemedText variant="caption" color="textTertiary">{t("7-day average")}{" "}{Math.round(trend7d)}
+          </ThemedText>
+          <ThemedText variant="caption" color="textTertiary" testID="momentum-streak">
+            {streak > 0
+              ? t("Streak · {{0}} {{1}}", streak, streak === 1 ? 'day' : 'days')
+              : t("Pace is built action by action")}
+          </ThemedText>
+        </View>
+      </View>
+
+      <View
+        style={styles.segments}
+        accessibilityRole="progressbar"
+        accessibilityValue={{ min: 0, max: 100, now: clamped }}
+        testID="momentum-meter">
+        {Array.from({ length: SEGMENTS }, (_, index) => (
+          <View
+            key={index}
+            style={[
+              styles.segment,
+              {
+                backgroundColor: index < activeSegments ? theme.colors[bandColor] : theme.colors.progressTrack,
+                opacity: index < activeSegments ? 1 : 0.72,
+                borderRadius: theme.radius.full,
+              },
+            ]}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: { alignSelf: 'stretch', gap: 16, padding: 24, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
+  compact: { gap: 12, padding: 20 },
+  ambientOrb: { position: 'absolute', width: 180, height: 180, borderRadius: 90, borderWidth: 1, top: -92, right: -48, opacity: 0.62, pointerEvents: 'none' },
+  headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  energyDot: { width: 7, height: 7, borderRadius: 4 },
+  scoreRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 },
+  paceBlock: { flex: 1, alignItems: 'flex-end', gap: 2, paddingBottom: 6 },
+  segments: { flexDirection: 'row', gap: 4, height: 8 },
+  segment: { flex: 1, height: 8 },
+  dormant: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, borderWidth: StyleSheet.hairlineWidth },
+  dormantMark: { width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  dormantCore: { width: 8, height: 8, borderRadius: 4 },
+  dormantCopy: { flex: 1, gap: 2 },
+});

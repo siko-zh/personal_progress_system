@@ -3,11 +3,13 @@ import { fireEvent, render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { useAuth } from '@/store/auth';
+import { useLocaleStore } from '@/store/locale';
 import { GoalsScreen } from './goals-screen';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: jest.fn() }),
+  useLocalSearchParams: () => ({}),
 }));
 
 const goalsFixture = [
@@ -45,6 +47,28 @@ const tasksFixture = [
     title: 'Kafka consumer',
     status: 'TODO',
     estimatedMinutes: 90,
+    scheduledStart: '2099-10-15T13:00:00Z',
+    scheduledEnd: '2099-10-15T14:30:00Z',
+  },
+];
+
+const sessionsFixture = [
+  {
+    id: 'session-1',
+    taskId: 'task-1',
+    taskTitle: 'Kafka consumer',
+    habitId: null,
+    habitTitle: null,
+    title: null,
+    goalId: 'goal-1',
+    goalTitle: 'Java Backend',
+    startedAt: '2026-09-20T10:00:00Z',
+    endedAt: '2026-09-20T10:45:00Z',
+    durationMinutes: 45,
+    trackingMethod: 'TIMER',
+    resultNote: 'Consumer retry policy shipped',
+    status: 'COMPLETED',
+    createdAt: '2026-09-20T10:00:00Z',
   },
 ];
 
@@ -61,6 +85,7 @@ function mockApi() {
     if (url.includes('/areas?goalId=')) return Promise.resolve(jsonResponse(200, areasFixture));
     if (url.includes('/tasks?areaId=')) return Promise.resolve(jsonResponse(200, tasksFixture));
     if (url.includes('/habits?')) return Promise.resolve(jsonResponse(200, []));
+    if (url.includes('/work-sessions')) return Promise.resolve(jsonResponse(200, sessionsFixture));
     if (url.includes('/progress/history')) {
       return Promise.resolve(
         jsonResponse(200, {
@@ -94,7 +119,7 @@ function mockApi() {
 }
 
 async function renderGoals() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -104,6 +129,7 @@ async function renderGoals() {
 describe('GoalsScreen', () => {
   beforeEach(() => {
     useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
+    useLocaleStore.setState({ locale: 'en' });
     mockPush.mockClear();
     mockApi();
   });
@@ -120,18 +146,24 @@ describe('GoalsScreen', () => {
     const { findByText, findByTestId } = await renderGoals();
 
     fireEvent.press(await findByText('Java Backend'));
-    fireEvent.press(await findByTestId('skip-task-task-1'));
+    const taskRow = await findByTestId('task-task-1');
+    const skipLink = await findByTestId('skip-task-task-1');
+    expect(taskRow).toHaveStyle({ minHeight: 48 });
+    expect(skipLink).toHaveStyle({ minHeight: 48 });
+    fireEvent.press(skipLink);
 
     expect(mockPush).toHaveBeenCalledWith('/goals/tasks/task-1/skip');
   });
 
   it('renders goals and expands hierarchy', async () => {
-    const { findByText } = await renderGoals();
+    const { findByText, findByTestId } = await renderGoals();
 
     expect(await findByText('Java Backend')).toBeOnTheScreen();
     fireEvent.press(await findByText('Java Backend'));
     expect(await findByText('Spring')).toBeOnTheScreen();
-    expect(await findByText('Kafka consumer')).toBeOnTheScreen();
+    expect(await findByTestId('task-task-1')).toBeOnTheScreen();
+    expect(await findByText('Upcoming planned work')).toBeOnTheScreen();
+    expect(await findByText(/Consumer retry policy shipped/)).toBeOnTheScreen();
   });
 
   it('shows last-3-months evidence per area', async () => {
@@ -145,12 +177,12 @@ describe('GoalsScreen', () => {
 
   it('toggles task completion', async () => {
     const fetchMock = globalThis.fetch as jest.Mock;
-    const { findByText } = await renderGoals();
+    const { findByText, findByTestId } = await renderGoals();
 
     fireEvent.press(await findByText('Java Backend'));
-    fireEvent.press(await findByText('Kafka consumer'));
+    fireEvent.press(await findByTestId('task-task-1'));
 
-    await findByText('Kafka consumer');
+    await findByTestId('task-task-1');
     const patchCalls = fetchMock.mock.calls.filter(
       ([url, init]: [string, RequestInit | undefined]) =>
         url.includes('/tasks/task-1') && init?.method === 'PATCH',
@@ -163,7 +195,7 @@ describe('GoalsScreen', () => {
 
     const { findByText } = await renderGoals();
 
-    expect(await findByText('No goals yet')).toBeOnTheScreen();
+    expect(await findByText('Name the direction you want to build.')).toBeOnTheScreen();
   });
 
   it('shows an empty state for goals without areas', async () => {

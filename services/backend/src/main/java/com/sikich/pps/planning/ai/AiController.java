@@ -18,6 +18,8 @@ import com.sikich.pps.planning.ai.dto.ChangeProposalRequest;
 import com.sikich.pps.planning.ai.dto.ChangeProposalResponse;
 import com.sikich.pps.planning.ai.dto.HabitProposalRequest;
 import com.sikich.pps.planning.ai.dto.HabitProposalResponse;
+import com.sikich.pps.planning.ai.dto.NaturalLanguagePlanRequest;
+import com.sikich.pps.planning.ai.dto.NaturalLanguagePlanResponse;
 import com.sikich.pps.planning.ai.dto.SuggestionResponse;
 import com.sikich.pps.shared.security.CurrentUser;
 
@@ -29,16 +31,19 @@ public class AiController {
 	private final AvailabilityProposalService availabilityProposalService;
 	private final ChangeProposalService changeProposalService;
 	private final SuggestionService suggestionService;
+	private final NaturalLanguagePlanService naturalLanguagePlanService;
 	private final CurrentUser currentUser;
 
 	public AiController(HabitProposalService habitProposalService,
 			AvailabilityProposalService availabilityProposalService,
 			ChangeProposalService changeProposalService,
-			SuggestionService suggestionService, CurrentUser currentUser) {
+			SuggestionService suggestionService, NaturalLanguagePlanService naturalLanguagePlanService,
+			CurrentUser currentUser) {
 		this.habitProposalService = habitProposalService;
 		this.availabilityProposalService = availabilityProposalService;
 		this.changeProposalService = changeProposalService;
 		this.suggestionService = suggestionService;
+		this.naturalLanguagePlanService = naturalLanguagePlanService;
 		this.currentUser = currentUser;
 	}
 
@@ -56,6 +61,12 @@ public class AiController {
 	@PostMapping("/change-proposals")
 	public ChangeProposalResponse proposeChange(@Valid @RequestBody ChangeProposalRequest request) {
 		return changeProposalService.proposeChange(currentUser.id(), request);
+	}
+
+	@PostMapping("/plan-proposals")
+	public NaturalLanguagePlanResponse proposePlan(
+			@Valid @RequestBody NaturalLanguagePlanRequest request) {
+		return naturalLanguagePlanService.propose(currentUser.id(), request);
 	}
 
 	@PostMapping("/change-proposals/{id}/confirm")

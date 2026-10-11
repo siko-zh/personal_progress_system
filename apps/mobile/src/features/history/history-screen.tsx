@@ -1,3 +1,4 @@
+import { t, useTranslation, enumLabel, errorMessage, currentLocaleTag } from '@/lib/i18n';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
@@ -12,7 +13,7 @@ import type { WorkSessionListItemDto } from './types';
 
 function formatDateTime(iso: string): string {
   const date = new Date(iso);
-  const day = date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const day = date.toLocaleDateString(currentLocaleTag(), { month: 'short', day: 'numeric' });
   const hours = date.getHours().toString().padStart(2, '0');
   const minutes = date.getMinutes().toString().padStart(2, '0');
   return `${day}, ${hours}:${minutes}`;
@@ -20,20 +21,31 @@ function formatDateTime(iso: string): string {
 
 function formatDuration(minutes: number | null): string {
   if (minutes === null || minutes === undefined) return '—';
-  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 60) return t("{{0}}m", minutes);
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+  return rest === 0 ? t("{{0}}h", hours) : t("{{0}}h {{1}}m", hours, rest);
 }
 
 function SessionRow({ session }: { session: WorkSessionListItemDto }) {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
+  const target = session.title ?? session.habitTitle ?? session.taskTitle ?? t("No target");
+  const contribution = session.goalTitle ? ` → ${session.goalTitle}` : '';
+  const pomodoro =
+    session.focusMode === 'POMODORO'
+      ? ` · ${t('Pomodoro')} · ${t('{{0}} focus cycles', session.completedFocusCycles ?? 0)}`
+      : '';
+
   return (
     <Card>
-      <ThemedText variant="subtitle">{session.taskTitle ?? 'No task'}</ThemedText>
+      <ThemedText variant="subtitle">{target}</ThemedText>
       <ThemedText variant="small" color="textSecondary">
         {formatDateTime(session.startedAt)} · {formatDuration(session.durationMinutes)} ·{' '}
-        {session.status}
-        {session.trackingMethod === 'MANUAL' ? ' · Manual' : ''}
+        {enumLabel(session.status)}
+        {session.trackingMethod === 'MANUAL' ? t(" · Manual") : ''}
+        {pomodoro}
+        {contribution}
       </ThemedText>
       {session.resultNote ? (
         <ThemedText variant="body" style={styles.note}>
@@ -45,6 +57,8 @@ function SessionRow({ session }: { session: WorkSessionListItemDto }) {
 }
 
 export function HistoryScreen() {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
   const sessions = useSessions();
   const router = useRouter();
 
@@ -60,7 +74,7 @@ export function HistoryScreen() {
     return (
       <Screen>
         <ErrorView
-          message={sessions.error instanceof Error ? sessions.error.message : 'Request failed'}
+          message={sessions.error instanceof Error ? errorMessage(sessions.error) : t("Request failed")}
           onRetry={() => void sessions.refetch()}
         />
       </Screen>
@@ -70,9 +84,12 @@ export function HistoryScreen() {
   if (!sessions.data || sessions.data.length === 0) {
     return (
       <Screen>
-        <EmptyView title="No sessions yet" hint="Start a timer or log work manually" />
+        <EmptyView
+          title={t("No sessions yet")}
+          hint={t("Start a habit session or log work — results land here with the goal they fed.")}
+        />
         <Button
-          title="+ Log work"
+          title={t("+ Log work")}
           variant="secondary"
           onPress={() => router.push('/log')}
           testID="log-work-empty"
@@ -86,13 +103,11 @@ export function HistoryScreen() {
       <ScrollView contentContainerStyle={styles.list}>
         <View style={styles.header}>
           <View>
-            <ThemedText variant="title">History</ThemedText>
-            <ThemedText variant="small" color="textSecondary">
-              What you have actually done
-            </ThemedText>
+            <ThemedText variant="title">{t("History")}</ThemedText>
+            <ThemedText variant="small" color="textSecondary">{t("What you have actually done")}</ThemedText>
           </View>
           <Button
-            title="+ Log"
+            title={t("+ Log")}
             variant="ghost"
             onPress={() => router.push('/log')}
             testID="log-work"
@@ -108,8 +123,8 @@ export function HistoryScreen() {
 
 const styles = StyleSheet.create({
   list: {
-    gap: 12,
-    paddingBottom: 16,
+    gap: 16,
+    paddingBottom: 24,
   },
   header: {
     flexDirection: 'row',

@@ -1,22 +1,18 @@
 import { z } from 'zod';
 
-const minutesField = z
-  .string()
-  .trim()
-  .regex(/^\d+$/, 'Enter a whole number')
-  .refine(
-    (value) => {
-      const minutes = Number(value);
-      return minutes >= 1 && minutes <= 1440;
-    },
-    { message: 'Between 1 and 1440' },
-  );
-
 export const habitSchema = z
   .object({
-    title: z.string().trim().min(1, 'Enter a title').max(255, 'Keep it under 255 characters'),
-    normalMinutes: minutesField,
-    minimumMinutes: minutesField,
+    title: z.string().trim().min(1, 'Title is required').max(255),
+    normalMinutes: z
+      .string()
+      .trim()
+      .regex(/^\d+$/, 'Enter minutes')
+      .refine((value) => Number(value) > 0, 'Must be positive'),
+    minimumMinutes: z
+      .string()
+      .trim()
+      .regex(/^\d+$/, 'Enter minutes')
+      .refine((value) => Number(value) > 0, 'Must be positive'),
   })
   .refine((values) => Number(values.minimumMinutes) <= Number(values.normalMinutes), {
     message: 'Minimum must not exceed normal',

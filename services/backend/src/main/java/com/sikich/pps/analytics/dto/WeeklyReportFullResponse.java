@@ -21,6 +21,7 @@ public record WeeklyReportFullResponse(
 		List<TimeAllocation> byArea,
 		BestDay bestDay,
 		BestTime bestTime,
+		WeeklyRhythm rhythm,
 		List<String> realResults,
 		List<PatternResponse> patterns,
 		PersonalBaseline baseline,

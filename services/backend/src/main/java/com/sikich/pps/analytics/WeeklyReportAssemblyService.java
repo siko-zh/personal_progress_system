@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.sikich.pps.analytics.baseline.BaselineService;
 import com.sikich.pps.analytics.dto.WeeklyReportFullResponse;
+import com.sikich.pps.analytics.dto.WeeklyRhythm;
 import com.sikich.pps.analytics.pattern.PatternService;
 import com.sikich.pps.analytics.pattern.dto.PatternResponse;
 import com.sikich.pps.analytics.weeklyreport.TimeAllocationService;
@@ -25,6 +26,10 @@ import com.sikich.pps.analytics.weeklyreport.dto.TimeAllocation;
 import com.sikich.pps.analytics.weeklyreport.dto.WeeklyReportResponse;
 import com.sikich.pps.identity.user.User;
 import com.sikich.pps.identity.user.UserRepository;
+import com.sikich.pps.planning.task.Task;
+import com.sikich.pps.planning.task.TaskRepository;
+import com.sikich.pps.planning.task.TaskStatus;
+import com.sikich.pps.progress.DailyActivityService;
 import com.sikich.pps.shared.error.UserNotFoundException;
 import com.sikich.pps.tracking.worksession.CompletionStatus;
 import com.sikich.pps.tracking.worksession.WorkSession;
@@ -44,17 +49,22 @@ public class WeeklyReportAssemblyService {
 	private final PatternService patternService;
 	private final UserRepository userRepository;
 	private final WorkSessionRepository workSessionRepository;
+	private final TaskRepository taskRepository;
+	private final DailyActivityService activityService;
 
 	public WeeklyReportAssemblyService(WeeklyReportService weeklyReportService,
 			TimeAllocationService allocationService, BaselineService baselineService,
 			PatternService patternService, UserRepository userRepository,
-			WorkSessionRepository workSessionRepository) {
+			WorkSessionRepository workSessionRepository, TaskRepository taskRepository,
+			DailyActivityService activityService) {
 		this.weeklyReportService = weeklyReportService;
 		this.allocationService = allocationService;
 		this.baselineService = baselineService;
 		this.patternService = patternService;
 		this.userRepository = userRepository;
 		this.workSessionRepository = workSessionRepository;
+		this.taskRepository = taskRepository;
+		this.activityService = activityService;
 	}
 
 	public WeeklyReportFullResponse weeklyReport(UUID userId, int weekOffset) {
@@ -84,10 +94,46 @@ public class WeeklyReportAssemblyService {
 				byArea,
 				bestDay,
 				bestTime,
+				weeklyRhythm(userId, weekStart, weekEnd, zone),
 				realResults,
 				patterns,
 				baselineService.baseline(userId),
 				recommendations(report, bestDay, bestTime));
+	}
+
+	private WeeklyRhythm weeklyRhythm(UUID userId, LocalDate from, LocalDate to, ZoneId zone) {
+		int activeDays = (int) activityService.loadActivityBetween(userId, from, to).values().stream()
+				.filter(activity -> activity.isActive())
+				.count();
+		Instant fromInstant = from.atStartOfDay(zone).toInstant();
+		Instant toInstant = to.plusDays(1).atStartOfDay(zone).toInstant();
+		List<Task> scheduled = taskRepository
+				.findAllByUserIdAndScheduledStartBetweenOrderByScheduledStartAsc(userId, fromInstant, toInstant)
+				.stream()
+				.filter(task -> task.getStatus() != TaskStatus.CANCELLED
+						&& task.getStatus() != TaskStatus.ARCHIVED)
+				.toList();
+		Instant now = Instant.now();
+		int completed = (int) scheduled.stream()
+				.filter(task -> task.getStatus() == TaskStatus.COMPLETED)
+				.count();
+		int missed = (int) scheduled.stream()
+				.filter(task -> task.getStatus() == TaskStatus.SKIPPED
+						|| (isOpen(task) && scheduledEnd(task).isBefore(now)))
+				.count();
+		return new WeeklyRhythm(activeDays, 7, scheduled.size(), completed, missed);
+	}
+
+	private boolean isOpen(Task task) {
+		return task.getStatus() == TaskStatus.TODO || task.getStatus() == TaskStatus.IN_PROGRESS;
+	}
+
+	private Instant scheduledEnd(Task task) {
+		if (task.getScheduledEnd() != null) {
+			return task.getScheduledEnd();
+		}
+		int minutes = task.getEstimatedMinutes() == null ? 60 : task.getEstimatedMinutes();
+		return task.getScheduledStart().plusSeconds(minutes * 60L);
 	}
 
 	private List<String> realResults(UUID userId, LocalDate from, LocalDate to, ZoneId zone) {

@@ -1,8 +1,9 @@
+import { t, useTranslation, errorMessage } from '@/lib/i18n';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
@@ -15,9 +16,12 @@ import { useCreateHabit } from './use-habits';
 import { habitSchema, type HabitForm } from './validation';
 
 export function HabitCreateScreen() {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
   const router = useRouter();
-  const { areaId, title, normal, minimum } = useLocalSearchParams<{
-    areaId: string;
+  const { goalId, areaId, title, normal, minimum } = useLocalSearchParams<{
+    goalId?: string;
+    areaId?: string;
     title?: string;
     normal?: string;
     minimum?: string;
@@ -42,7 +46,8 @@ export function HabitCreateScreen() {
     createHabit.mutate(
       {
         title: values.title,
-        areaId,
+        goalId: goalId || undefined,
+        areaId: areaId || undefined,
         measurementType: 'TIME',
         frequencyType: 'DAILY',
         normalTarget: Number(values.normalMinutes),
@@ -55,25 +60,28 @@ export function HabitCreateScreen() {
           router.back();
         },
         onError: (error) =>
-          setServerError(error instanceof Error ? error.message : 'Create failed'),
+          setServerError(error instanceof Error ? errorMessage(error) : t("Create failed")),
       },
     );
   };
 
   return (
     <Screen>
-      <View style={styles.container}>
-        <SectionLabel>New habit</SectionLabel>
-        <ThemedText variant="title">What will you repeat daily?</ThemedText>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled">
+        <SectionLabel>{t("New habit")}</SectionLabel>
+        <ThemedText variant="title">{t("What do you want to work on?")}</ThemedText>
         <Controller
           control={control}
           name="title"
           render={({ field: { value, onChange } }) => (
             <TextField
-              label="Title"
+              label={t("Title")}
               value={value}
               onChangeText={onChange}
-              placeholder="Study Java"
+              placeholder={t("Study Spring Boot")}
               error={errors.title?.message}
               testID="habit-title"
             />
@@ -84,7 +92,7 @@ export function HabitCreateScreen() {
           name="normalMinutes"
           render={({ field: { value, onChange } }) => (
             <TextField
-              label="Normal day (minutes)"
+              label={t("Normal day (minutes)")}
               value={value}
               onChangeText={onChange}
               placeholder="60"
@@ -99,7 +107,7 @@ export function HabitCreateScreen() {
           name="minimumMinutes"
           render={({ field: { value, onChange } }) => (
             <TextField
-              label="Minimum day (minutes)"
+              label={t("Minimum day (minutes)")}
               value={value}
               onChangeText={onChange}
               placeholder="20"
@@ -115,19 +123,32 @@ export function HabitCreateScreen() {
           </ThemedText>
         ) : null}
         <Button
-          title="Create habit"
+          title={t("Create habit")}
           onPress={handleSubmit(onSubmit)}
           loading={createHabit.isPending}
           testID="habit-submit"
         />
-      </View>
+        <Button
+          title={t("Describe in words")}
+          variant="secondary"
+          onPress={() =>
+            router.push(
+              `/ai-habit?${new URLSearchParams({
+                ...(goalId ? { goalId } : {}),
+                ...(areaId ? { areaId } : {}),
+              }).toString()}`,
+            )
+          }
+          testID="habit-ai"
+        />
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     gap: spacing.sm2,
   },
 });

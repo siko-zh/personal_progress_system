@@ -1,3 +1,4 @@
+import { systemMessage, errorMessage } from '@/lib/i18n';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -13,6 +14,8 @@ import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { spacing } from '@/theme/spacing';
 import { isoWeekdayName } from '@/lib/date';
+import { useLocaleStore } from '@/store/locale';
+import { getPlanningCopy } from '@/features/planning/copy';
 import {
   useAvailabilityParse,
   useSaveAvailability,
@@ -20,13 +23,13 @@ import {
   type ProposedWindowDto,
 } from './use-ai';
 
-const inputSchema = z.object({
-  text: z.string().trim().min(1, 'Describe when you are usually free').max(4000),
+const createInputSchema = (message: string) => z.object({
+  text: z.string().trim().min(1, message).max(4000),
 });
 
-type InputForm = z.infer<typeof inputSchema>;
+type InputForm = z.infer<ReturnType<typeof createInputSchema>>;
 
-function WindowList({ title, windows }: { title: string; windows: ProposedWindowDto[] }) {
+function WindowList({ title, windows, locale }: { title: string; windows: ProposedWindowDto[]; locale: 'en' | 'ru' }) {
   if (windows.length === 0) return null;
   return (
     <View style={styles.group}>
@@ -36,7 +39,7 @@ function WindowList({ title, windows }: { title: string; windows: ProposedWindow
           key={`${window.dayOfWeek}-${window.startTime}-${index}`}
           variant="body"
           testID={`window-${title}-${index}`}>
-          {isoWeekdayName(window.dayOfWeek)} · {window.startTime.slice(0, 5)}–
+          {isoWeekdayName(window.dayOfWeek, locale)} · {window.startTime.slice(0, 5)}–
           {window.endTime.slice(0, 5)}
           {window.title ? ` · ${window.title}` : ''}
         </ThemedText>
@@ -46,9 +49,13 @@ function WindowList({ title, windows }: { title: string; windows: ProposedWindow
 }
 
 export function AiAvailabilityScreen() {
+  "use no memo"; // Server message translations follow the selected locale.
   const router = useRouter();
   const parse = useAvailabilityParse();
   const save = useSaveAvailability();
+  const locale = useLocaleStore((state) => state.locale);
+  const copy = getPlanningCopy(locale);
+  const inputSchema = createInputSchema(copy.describeAvailability);
   const [proposal, setProposal] = useState<AvailabilityProposalDto | null>(null);
   const [proposalError, setProposalError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -63,7 +70,7 @@ export function AiAvailabilityScreen() {
     parse.mutate(values.text, {
       onSuccess: (response) => setProposal(response),
       onError: (error) =>
-        setProposalError(error instanceof Error ? error.message : 'Request failed'),
+        setProposalError(error instanceof Error ? errorMessage(error) : copy.requestFailed),
     });
   };
 
@@ -72,7 +79,7 @@ export function AiAvailabilityScreen() {
     setServerError(null);
     save.mutate(proposal, {
       onSuccess: () => router.back(),
-      onError: (error) => setServerError(error instanceof Error ? error.message : 'Save failed'),
+      onError: (error) => setServerError(error instanceof Error ? errorMessage(error) : copy.saveFailed),
     });
   };
 
@@ -84,45 +91,48 @@ export function AiAvailabilityScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.list}>
-        <SectionLabel>Availability with AI</SectionLabel>
-        <ThemedText variant="title">When do you usually have free time?</ThemedText>
+      <ScrollView
+        contentContainerStyle={styles.list}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled">
+        <SectionLabel>{copy.availabilityWithAi}</SectionLabel>
+        <ThemedText variant="title">{copy.freeTimeQuestion}</ThemedText>
 
         <Controller
           control={control}
           name="text"
           render={({ field: { value, onChange } }) => (
             <TextField
-              label="Describe it in your own words"
+              label={copy.describeOwnWords}
               value={value}
               onChangeText={onChange}
-              placeholder="Monday free after 13:00, Wednesday after 17:30…"
+              placeholder={copy.availabilityPlaceholder}
               testID="ai-availability-input"
             />
           )}
         />
         <Button
-          title="Understand my schedule"
+          title={copy.understandSchedule}
           onPress={handleSubmit(onSubmit)}
           loading={parse.isPending}
           testID="ai-availability-submit"
         />
 
         {parse.isPending ? (
-          <LoadingView text="Finding suitable time windows…" />
+          <LoadingView text={copy.findingWindows} />
         ) : null}
 
         {proposalError ? <ErrorView message={proposalError} onRetry={onRetry} /> : null}
 
         {proposal && !parse.isPending ? (
           <View style={styles.group}>
-            <WindowList title="Available" windows={proposal.available} />
-            <WindowList title="Preferred" windows={proposal.preferred} />
-            <WindowList title="Avoid" windows={proposal.avoid} />
-            <WindowList title="Fixed" windows={proposal.fixed} />
+            <WindowList title={copy.availableWindows} windows={proposal.available} locale={locale} />
+            <WindowList title={copy.preferredWindows} windows={proposal.preferred} locale={locale} />
+            <WindowList title={copy.avoidWindows} windows={proposal.avoid} locale={locale} />
+            <WindowList title={copy.fixedWindows} windows={proposal.fixed} locale={locale} />
             {proposal.constraints.map((constraint) => (
-              <ThemedText key={constraint} variant="small" color="textSecondary">
-                {constraint}
+              <ThemedText key={systemMessage(constraint)} variant="small" color="textSecondary">
+                {systemMessage(constraint)}
               </ThemedText>
             ))}
             {serverError ? (
@@ -131,7 +141,7 @@ export function AiAvailabilityScreen() {
               </ThemedText>
             ) : null}
             <Button
-              title="Save availability"
+              title={copy.saveAvailability}
               onPress={onSave}
               loading={save.isPending}
               testID="availability-save"

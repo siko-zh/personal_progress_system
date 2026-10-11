@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 
 import { apiPost } from '@/api/client';
+import type { PlanProposalDto } from '@/features/planning/types';
 
 export type HabitProposalDto = {
   title: string;
@@ -19,6 +20,25 @@ export type HabitProposalDto = {
 export function useHabitProposal() {
   return useMutation({
     mutationFn: (text: string) => apiPost<HabitProposalDto>('/ai/habit-proposals', { text }),
+  });
+}
+
+export type NaturalLanguagePlanInput = {
+  text: string;
+  date: string;
+  horizonDays: number;
+};
+
+export type NaturalLanguagePlanDto = {
+  interpretation: string;
+  proposals: PlanProposalDto[];
+  warnings: string[];
+};
+
+export function useNaturalLanguagePlan() {
+  return useMutation({
+    mutationFn: (input: NaturalLanguagePlanInput) =>
+      apiPost<NaturalLanguagePlanDto>('/ai/plan-proposals', input),
   });
 }
 

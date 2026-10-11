@@ -3,6 +3,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { useAuth } from '@/store/auth';
+import { useLocaleStore } from '@/store/locale';
 import { HistoryScreen } from './history-screen';
 
 const mockPush = jest.fn();
@@ -15,9 +16,12 @@ const sessionsFixture = [
     id: 'session-1',
     taskId: 'task-1',
     taskTitle: 'Kafka consumer',
+    title: 'Deep Kafka implementation',
     startedAt: '2026-09-22T10:00:00Z',
     endedAt: '2026-09-22T11:30:00Z',
     durationMinutes: 90,
+    focusMode: 'POMODORO',
+    completedFocusCycles: 3,
     trackingMethod: 'TIMER',
     resultNote: 'Consumer implemented',
     status: 'COMPLETED',
@@ -45,7 +49,7 @@ const jsonResponse = (status: number, body: unknown) =>
   }) as Response;
 
 async function renderHistory() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -55,6 +59,7 @@ async function renderHistory() {
 describe('HistoryScreen', () => {
   beforeEach(() => {
     useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
+    useLocaleStore.setState({ locale: 'en' });
     mockPush.mockClear();
     globalThis.fetch = jest.fn(() =>
       Promise.resolve(jsonResponse(200, sessionsFixture)),
@@ -65,9 +70,10 @@ describe('HistoryScreen', () => {
     const { findByText } = await renderHistory();
 
     expect(await findByText('History')).toBeOnTheScreen();
-    expect(await findByText('Kafka consumer')).toBeOnTheScreen();
+    expect(await findByText('Deep Kafka implementation')).toBeOnTheScreen();
+    expect(await findByText(/Pomodoro · 3 focus cycles/)).toBeOnTheScreen();
     expect(await findByText('→ Consumer implemented')).toBeOnTheScreen();
-    expect(await findByText('No task')).toBeOnTheScreen();
+    expect(await findByText('No target')).toBeOnTheScreen();
     expect(await findByText(/Manual/)).toBeOnTheScreen();
   });
 

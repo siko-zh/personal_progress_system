@@ -109,6 +109,88 @@ class WorkSessionApiTest extends AbstractIntegrationTest {
 	}
 
 	@Test
+	void startPomodoroPersistsConfigurationAndTitle() throws Exception {
+		String payload = """
+				{"title":"Spring Security","mode":"POMODORO","plannedMinutes":90,
+				 "focusMinutes":30,"shortBreakMinutes":7,"longBreakMinutes":20,
+				 "cyclesBeforeLongBreak":3}
+				""";
+
+		mockMvc.perform(post("/api/v1/work-sessions")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(payload))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.title").value("Spring Security"))
+				.andExpect(jsonPath("$.focusMode").value("POMODORO"))
+				.andExpect(jsonPath("$.plannedMinutes").value(90))
+				.andExpect(jsonPath("$.focusMinutes").value(30))
+				.andExpect(jsonPath("$.shortBreakMinutes").value(7))
+				.andExpect(jsonPath("$.longBreakMinutes").value(20))
+				.andExpect(jsonPath("$.cyclesBeforeLongBreak").value(3))
+				.andExpect(jsonPath("$.currentPhase").value("FOCUS"))
+				.andExpect(jsonPath("$.completedFocusCycles").value(0));
+	}
+
+	@Test
+	void linkedTaskProvidesDefaultTitleAndPlannedDuration() throws Exception {
+		mockMvc.perform(post("/api/v1/work-sessions")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"taskId\":\"%s\"}".formatted(task1.getId())))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.title").value("Kafka consumer"))
+				.andExpect(jsonPath("$.plannedMinutes").value(90))
+				.andExpect(jsonPath("$.focusMode").value("SIMPLE"));
+	}
+
+	@Test
+	void pomodoroCanPauseResumeAndAdvancePhases() throws Exception {
+		UUID sessionId = startPomodoro();
+
+		mockMvc.perform(post("/api/v1/work-sessions/" + sessionId + "/pause")
+						.header("Authorization", "Bearer " + token1))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.pausedAt").exists());
+
+		mockMvc.perform(post("/api/v1/work-sessions/" + sessionId + "/resume")
+						.header("Authorization", "Bearer " + token1))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.pausedAt", org.hamcrest.Matchers.nullValue()));
+
+		mockMvc.perform(post("/api/v1/work-sessions/" + sessionId + "/next-phase")
+						.header("Authorization", "Bearer " + token1))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.currentPhase").value("SHORT_BREAK"))
+				.andExpect(jsonPath("$.completedFocusCycles").value(1));
+
+		mockMvc.perform(post("/api/v1/work-sessions/" + sessionId + "/next-phase")
+						.header("Authorization", "Bearer " + token1))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.currentPhase").value("FOCUS"));
+	}
+
+	@Test
+	void pomodoroCompletionCountsFocusButNotBreakTime() throws Exception {
+		UUID sessionId = startPomodoro();
+		backdatePhase(sessionId, 25);
+
+		mockMvc.perform(post("/api/v1/work-sessions/" + sessionId + "/next-phase")
+						.header("Authorization", "Bearer " + token1))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.currentPhase").value("SHORT_BREAK"));
+		backdatePhase(sessionId, 5);
+
+		mockMvc.perform(post("/api/v1/work-sessions/" + sessionId + "/complete")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.durationMinutes").value(25))
+				.andExpect(jsonPath("$.completedFocusCycles").value(1));
+	}
+
+	@Test
 	void startSessionWithoutTask() throws Exception {
 		mockMvc.perform(post("/api/v1/work-sessions")
 						.header("Authorization", "Bearer " + token1)
@@ -502,10 +584,32 @@ class WorkSessionApiTest extends AbstractIntegrationTest {
 		return UUID.fromString(objectMapper.readTree(body).get("id").asText());
 	}
 
+	private UUID startPomodoro() throws Exception {
+		String body = mockMvc.perform(post("/api/v1/work-sessions")
+						.header("Authorization", "Bearer " + token1)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"mode\":\"POMODORO\"}"))
+				.andExpect(status().isCreated())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+		return UUID.fromString(objectMapper.readTree(body).get("id").asText());
+	}
+
 	private void backdateStart(UUID sessionId, int minutesAgo) {
 		entityManager.flush();
 		jdbcTemplate.update(
-				"update work_sessions set started_at = ? where id = ?",
+				"update work_sessions set started_at = ?, phase_started_at = ? where id = ?",
+				OffsetDateTime.now().minusMinutes(minutesAgo),
+				OffsetDateTime.now().minusMinutes(minutesAgo),
+				sessionId);
+		entityManager.clear();
+	}
+
+	private void backdatePhase(UUID sessionId, int minutesAgo) {
+		entityManager.flush();
+		jdbcTemplate.update(
+				"update work_sessions set phase_started_at = ? where id = ?",
 				OffsetDateTime.now().minusMinutes(minutesAgo),
 				sessionId);
 		entityManager.clear();

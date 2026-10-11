@@ -9,6 +9,7 @@ public record DashboardTodayResponse(
 		LocalDate date,
 		MomentumBlock momentum,
 		List<TaskResponse> todayTasks,
+		List<TodayHabitBlock> todayHabits,
 		ActiveSessionBlock activeSession,
 		CapacityBlock capacity) {
 }

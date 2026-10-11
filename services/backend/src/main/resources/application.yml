@@ -2,7 +2,7 @@ spring:
   application:
     name: pps-backend
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:${POSTGRES_PORT:5433}/${POSTGRES_DB:pps}}
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:${POSTGRES_PORT:5434}/${POSTGRES_DB:pps}}
     username: ${DATABASE_USER:${POSTGRES_USER:pps}}
     password: ${DATABASE_PASSWORD:${POSTGRES_PASSWORD:}}
   jpa:

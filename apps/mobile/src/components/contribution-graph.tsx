@@ -1,3 +1,4 @@
+import { t, useTranslation } from '@/lib/i18n';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { EmptyView } from '@/components/ui/states';
@@ -10,10 +11,10 @@ const CELL_SIZE = 16;
 const CELL_GAP = 4;
 
 function formatMinutes(minutes: number): string {
-  if (minutes < 60) return `${Math.round(minutes)}m`;
+  if (minutes < 60) return t("{{0}}m", Math.round(minutes));
   const hours = Math.floor(minutes / 60);
   const rest = Math.round(minutes % 60);
-  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+  return rest === 0 ? t("{{0}}h", hours) : t("{{0}}h {{1}}m", hours, rest);
 }
 
 function cellColor(value: number, theme: ReturnType<typeof useTheme>): string {
@@ -48,6 +49,8 @@ function groupByWeeks(days: HeatmapDayDto[]): WeekColumn[] {
 }
 
 function DetailRow({ label, value }: { label: string; value: string }) {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
   return (
     <View style={styles.detailRow}>
       <ThemedText variant="small" color="textSecondary">
@@ -67,13 +70,16 @@ export function ContributionGraph({
   selected: HeatmapDayDto | null;
   onSelect: (day: HeatmapDayDto) => void;
 }) {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
   const theme = useTheme();
 
   if (days.length === 0 || days.every((day) => day.value === 0)) {
     return (
       <EmptyView
-        title="Your history will grow here"
-        hint="Start completing habits and this map will become your visual history."
+        inline
+        title={t("Your history will grow here")}
+        hint={t("Every session, habit and result fills this map — a missed day never erases the rest.")}
       />
     );
   }
@@ -97,7 +103,8 @@ export function ContributionGraph({
                     key={day.date}
                     testID={`heatmap-day-${day.date}`}
                     accessibilityRole="button"
-                    accessibilityLabel={`${day.date}, momentum ${day.momentumScore ?? 'none'}`}
+                    accessibilityLabel={t("{{0}}, momentum {{1}}", day.date, day.momentumScore ?? '—')}
+                    hitSlop={14}
                     onPress={() => onSelect(day)}
                     style={[
                       styles.cell,
@@ -117,16 +124,14 @@ export function ContributionGraph({
           ))}
         </View>
       </ScrollView>
-      <ThemedText variant="caption" color="textSecondary">
-        Intensity: Momentum (0–100)
-      </ThemedText>
+      <ThemedText variant="caption" color="textSecondary">{t("Intensity: Momentum (0–100)")}</ThemedText>
       {selected ? (
         <View style={styles.details}>
           <ThemedText variant="subtitle">{selected.date}</ThemedText>
-          <DetailRow label="Momentum" value={selected.momentumScore?.toString() ?? '—'} />
-          <DetailRow label="Focused" value={formatMinutes(selected.workMinutes)} />
-          <DetailRow label="Tasks" value={selected.completedTasks.toString()} />
-          <DetailRow label="Habits" value={selected.completedHabits.toString()} />
+          <DetailRow label={t("Momentum")} value={selected.momentumScore?.toString() ?? '—'} />
+          <DetailRow label={t("Focused")} value={formatMinutes(selected.workMinutes)} />
+          <DetailRow label={t("Tasks")} value={selected.completedTasks.toString()} />
+          <DetailRow label={t("Habits")} value={selected.completedHabits.toString()} />
         </View>
       ) : null}
     </View>

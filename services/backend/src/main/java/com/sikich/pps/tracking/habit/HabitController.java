@@ -38,8 +38,9 @@ public class HabitController {
 	@GetMapping
 	public List<HabitResponse> list(
 			@RequestParam(required = false) Boolean active,
-			@RequestParam(required = false) UUID areaId) {
-		return habitService.listHabits(currentUser.id(), active, areaId);
+			@RequestParam(required = false) UUID areaId,
+			@RequestParam(required = false) UUID goalId) {
+		return habitService.listHabits(currentUser.id(), active, areaId, goalId);
 	}
 
 	@PostMapping

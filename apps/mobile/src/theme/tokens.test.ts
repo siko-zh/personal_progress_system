@@ -1,5 +1,5 @@
 import { darkColors, lightColors } from './colors';
-import { radius, spacing } from './spacing';
+import { radius, shadow, spacing } from './spacing';
 import { motion } from './motion';
 import { themeForScheme } from './index';
 import { typography } from './typography';
@@ -8,12 +8,19 @@ const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 const REQUIRED_COLOR_KEYS = [
   'backgroundPrimary',
+  'backgroundSunken',
   'backgroundSecondary',
+  'backgroundElevated',
   'textPrimary',
   'textSecondary',
+  'textTertiary',
   'accentPrimary',
+  'accentFaint',
   'accentSoft',
+  'accentBorder',
   'accentContrast',
+  'separator',
+  'progressTrack',
   'statusSuccess',
   'statusWarning',
   'statusError',
@@ -87,6 +94,58 @@ describe('design tokens', () => {
       expect(contrastRatio(colors.accentContrast, colors.accentPrimary)).toBeGreaterThanOrEqual(
         4.5,
       );
+    }
+  });
+
+  it('primary text stays readable on primary and elevated surfaces', () => {
+    for (const colors of [lightColors, darkColors]) {
+      expect(contrastRatio(colors.textPrimary, colors.backgroundPrimary)).toBeGreaterThanOrEqual(
+        4.5,
+      );
+      expect(contrastRatio(colors.textPrimary, colors.backgroundElevated)).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    }
+  });
+
+  it('secondary and tertiary text stay readable on primary and elevated surfaces', () => {
+    for (const colors of [lightColors, darkColors]) {
+      for (const textKey of ['textSecondary', 'textTertiary'] as const) {
+        expect(
+          contrastRatio(colors[textKey], colors.backgroundPrimary),
+        ).toBeGreaterThanOrEqual(4.5);
+        expect(
+          contrastRatio(colors[textKey], colors.backgroundElevated),
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('momentum high matches the accent family for a coherent system', () => {
+    for (const colors of [lightColors, darkColors]) {
+      expect(colors.momentumHigh).toBe(colors.accentPrimary);
+    }
+  });
+
+  it('matches the dark-first Figma semantic foundation', () => {
+    expect(darkColors.backgroundSunken).toBe('#07090C');
+    expect(darkColors.backgroundPrimary).toBe('#0B0D10');
+    expect(darkColors.backgroundSecondary).toBe('#151922');
+    expect(darkColors.backgroundElevated).toBe('#1B202B');
+    expect(darkColors.accentPrimary).toBe('#4D8DFF');
+    expect(darkColors.separator).toBe('#263044');
+  });
+
+  it('uses the same blue light source for accent elevation', () => {
+    expect(shadow.glow).toContain('77, 141, 255');
+    expect(shadow.glowSoft).toContain('77, 141, 255');
+    expect(Object.values(shadow).join(' ')).not.toContain('232, 168, 74');
+  });
+
+  it('does not use pure black or pure white surfaces', () => {
+    for (const colors of [lightColors, darkColors]) {
+      expect(colors.backgroundPrimary).not.toBe('#000000');
+      expect(colors.backgroundPrimary).not.toBe('#FFFFFF');
     }
   });
 });

@@ -1,0 +1,140 @@
+import { InMemoryLocalPlanningRepository } from './in-memory-planning-repository';
+import {
+  InvalidLocalPlanningDataError,
+  LocalPlanningEntityNotFoundError,
+} from './planning';
+
+function repository() {
+  const ids = [
+    'goal-1',
+    'area-1',
+    'habit-1',
+    'task-1',
+    'rule-1',
+    'commitment-1',
+  ];
+  let minute = 0;
+  return new InMemoryLocalPlanningRepository('workspace-1', {
+    idFactory: () => ids.shift() ?? `generated-${minute}`,
+    clock: () => `2026-10-11T10:${String(minute++).padStart(2, '0')}:00.000Z`,
+  });
+}
+
+describe('InMemoryLocalPlanningRepository', () => {
+  it('persists the local planning hierarchy and supports archive/edit flows', async () => {
+    const planning = repository();
+    const goal = await planning.createGoal({
+      title: '  Become a backend developer  ',
+      priority: 'HIGH',
+      startDate: '2026-10-11',
+      targetDate: '2027-06-01',
+    });
+    const area = await planning.createArea({ goalId: goal.id, title: 'Java', weight: 2 });
+    const habit = await planning.createHabit({
+      goalId: goal.id,
+      areaId: area.id,
+      title: 'Study Spring',
+      measurementType: 'TIME',
+      frequencyType: 'TIMES_PER_WEEK',
+      normalTarget: 60,
+      minimumTarget: 20,
+      targetUnit: 'MINUTES',
+    });
+    const task = await planning.createTask({
+      areaId: area.id,
+      habitId: habit.id,
+      title: 'Build repository adapter',
+      estimatedMinutes: 60,
+      minimumMinutes: 20,
+    });
+
+    expect(goal.title).toBe('Become a backend developer');
+    expect(await planning.listAreas(goal.id)).toEqual([area]);
+    expect(await planning.listHabits({ goalId: goal.id, active: true })).toEqual([habit]);
+    expect(await planning.listTasks({ areaId: area.id })).toEqual([task]);
+
+    const completed = await planning.updateTask(task.id, { status: 'COMPLETED' });
+    expect(completed.completedAt).not.toBeNull();
+    const reopened = await planning.updateTask(task.id, { status: 'TODO' });
+    expect(reopened).toMatchObject({ completedAt: null, skipReason: null });
+
+    await planning.updateHabit(habit.id, { active: false });
+    await planning.updateGoal(goal.id, { status: 'ARCHIVED' });
+    expect(await planning.listHabits({ active: true })).toEqual([]);
+    expect(await planning.listGoals('ARCHIVED')).toHaveLength(1);
+  });
+
+  it('stores availability and one-off/recurring commitments distinctly', async () => {
+    const planning = repository();
+    const rule = await planning.createAvailabilityRule({
+      dayOfWeek: 2,
+      startTime: '14:00',
+      endTime: '18:00',
+      kind: 'PREFERRED',
+    });
+    const oneOff = await planning.createFixedCommitment({
+      title: 'Exam',
+      date: '2026-10-20',
+      startTime: '09:00',
+      endTime: '11:00',
+    });
+    const recurring = await planning.createFixedCommitment({
+      title: 'Training',
+      dayOfWeek: 3,
+      startTime: '19:00',
+      endTime: '21:00',
+    });
+
+    expect(rule.source).toBe('MANUAL');
+    expect(oneOff.recurring).toBe(false);
+    expect(recurring.recurring).toBe(true);
+
+    await planning.updateAvailabilityRule(rule.id, { active: false });
+    expect(await planning.listAvailabilityRules(true)).toEqual([]);
+    await planning.deleteFixedCommitment(oneOff.id);
+    expect(await planning.listFixedCommitments()).toEqual([recurring]);
+  });
+
+  it('rejects invalid relationships, targets, schedules and time ranges', async () => {
+    const planning = repository();
+    const goal = await planning.createGoal({ title: 'Goal' });
+    const area = await planning.createArea({ goalId: goal.id, title: 'Area' });
+
+    await expect(
+      planning.createArea({ goalId: 'missing', title: 'Area' }),
+    ).rejects.toBeInstanceOf(LocalPlanningEntityNotFoundError);
+    await expect(
+      planning.createHabit({
+        areaId: area.id,
+        title: 'Habit',
+        measurementType: 'TIME',
+        frequencyType: 'DAILY',
+        normalTarget: 10,
+        minimumTarget: 20,
+      }),
+    ).rejects.toBeInstanceOf(InvalidLocalPlanningDataError);
+    await expect(
+      planning.createTask({
+        title: 'Task',
+        scheduledStart: '2026-10-11T12:00:00.000Z',
+      }),
+    ).rejects.toBeInstanceOf(InvalidLocalPlanningDataError);
+    await expect(
+      planning.createAvailabilityRule({
+        dayOfWeek: 8,
+        startTime: '14:00',
+        endTime: '13:00',
+        kind: 'AVAILABLE',
+      }),
+    ).rejects.toBeInstanceOf(InvalidLocalPlanningDataError);
+    await expect(
+      planning.createFixedCommitment({
+        title: 'Ambiguous',
+        date: '2026-10-12',
+        dayOfWeek: 1,
+        startTime: '10:00',
+        endTime: '11:00',
+      }),
+    ).rejects.toBeInstanceOf(InvalidLocalPlanningDataError);
+  });
+});

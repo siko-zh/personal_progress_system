@@ -3,6 +3,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { useAuth } from '@/store/auth';
+import { useLocaleStore } from '@/store/locale';
 import { useThemeStore } from '@/store/theme';
 import { ProfileScreen } from './profile-screen';
 
@@ -36,7 +37,7 @@ const jsonResponse = (status: number, body: unknown) =>
   }) as Response;
 
 async function renderProfile() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -47,6 +48,7 @@ describe('ProfileScreen', () => {
   beforeEach(() => {
     useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
     useThemeStore.setState({ mode: 'system' });
+    useLocaleStore.setState({ locale: 'en' });
     globalThis.fetch = jest.fn((url: string) => {
       if (typeof url !== 'string') return Promise.resolve(jsonResponse(404, null));
       if (url.endsWith('/goals')) {
@@ -63,7 +65,7 @@ describe('ProfileScreen', () => {
     const { findByText } = await renderProfile();
 
     expect(await findByText('Serik')).toBeOnTheScreen();
-    expect(await findByText('ASSISTED')).toBeOnTheScreen();
+    expect(await findByText('Assisted')).toBeOnTheScreen();
     expect(await findByText('Sign out')).toBeOnTheScreen();
   });
 
@@ -80,6 +82,20 @@ describe('ProfileScreen', () => {
     fireEvent.press(await findByTestId('theme-dark'));
 
     await waitFor(() => expect(useThemeStore.getState().mode).toBe('dark'));
+  });
+
+  it('switches the whole profile immediately and preserves user content', async () => {
+    const { findByTestId, findByText } = await renderProfile();
+
+    fireEvent.press(await findByTestId('language-ru'));
+
+    await waitFor(() => expect(useLocaleStore.getState().locale).toBe('ru'));
+    expect(await findByText('Оформление')).toBeOnTheScreen();
+    expect(await findByText('С подсказками')).toBeOnTheScreen();
+    expect(await findByText('Светлая')).toBeOnTheScreen();
+    expect(await findByText('Serik')).toBeOnTheScreen();
+    fireEvent.press(await findByTestId('language-en'));
+    expect(await findByText('Appearance')).toBeOnTheScreen();
   });
 
   it('signs out on button press', async () => {

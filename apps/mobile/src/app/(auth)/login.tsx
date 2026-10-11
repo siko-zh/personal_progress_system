@@ -1,10 +1,12 @@
+import { t, useTranslation, errorMessage } from '@/lib/i18n';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { Button } from '@/components/ui/button';
+import { LanguageSwitch } from '@/components/language-switch';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
@@ -12,6 +14,8 @@ import { loginSchema, type LoginForm } from '@/features/auth/validation';
 import { useAuth } from '@/store/auth';
 
 export default function LoginScreen() {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
   const signIn = useAuth((state) => state.signIn);
   const [serverError, setServerError] = useState<string | null>(null);
   const {
@@ -25,23 +29,25 @@ export default function LoginScreen() {
     try {
       await signIn(values.email, values.password);
     } catch (error) {
-      setServerError(error instanceof Error ? error.message : 'Login failed');
+      setServerError(error instanceof Error ? errorMessage(error) : t("Login failed"));
     }
   };
 
   return (
     <Screen>
-      <View style={styles.container}>
-        <ThemedText variant="display">Welcome back</ThemedText>
-        <ThemedText variant="body" color="textSecondary">
-          Sign in to see your progress.
-        </ThemedText>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled">
+        <LanguageSwitch />
+        <ThemedText variant="display">{t("Welcome back")}</ThemedText>
+        <ThemedText variant="body" color="textSecondary">{t("Sign in to see your progress.")}</ThemedText>
         <Controller
           control={control}
           name="email"
           render={({ field: { value, onChange } }) => (
             <TextField
-              label="Email"
+              label={t("Email")}
               value={value}
               onChangeText={onChange}
               placeholder="you@example.com"
@@ -55,7 +61,7 @@ export default function LoginScreen() {
           name="password"
           render={({ field: { value, onChange } }) => (
             <TextField
-              label="Password"
+              label={t("Password")}
               value={value}
               onChangeText={onChange}
               placeholder="••••••••"
@@ -70,25 +76,25 @@ export default function LoginScreen() {
             {serverError}
           </ThemedText>
         ) : null}
-        <Button title="Sign in" onPress={handleSubmit(onSubmit)} loading={isSubmitting} testID="login-submit" />
+        <Button title={t("Sign in")} onPress={handleSubmit(onSubmit)} loading={isSubmitting} testID="login-submit" />
         <Link href="/register" asChild>
-          <ThemedText variant="small" color="accentPrimary" style={styles.link}>
-            No account yet? Create one
-          </ThemedText>
+          <ThemedText variant="small" color="accentPrimary" style={styles.link}>{t("No account yet? Create one")}</ThemedText>
         </Link>
-      </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     gap: 12,
   },
   link: {
     textAlign: 'center',
     marginTop: 8,
+    minHeight: 48,
+    paddingVertical: 14,
   },
 });

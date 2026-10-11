@@ -1,0 +1,66 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+
+import { useAuth } from '@/store/auth';
+import { QuickAddScreen } from './quick-add-screen';
+
+const mockPush = jest.fn();
+const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({
+    push: mockPush,
+    replace: mockReplace,
+    dismissTo: mockDismissTo,
+  }),
+}));
+
+async function renderScreen() {
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: Infinity },
+      mutations: { retry: false, gcTime: Infinity },
+    },
+  });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return { ...(await render(<QuickAddScreen />, { wrapper })), client };
+}
+
+describe('QuickAddScreen', () => {
+  beforeEach(() => {
+    mockPush.mockClear();
+    mockReplace.mockClear();
+    mockDismissTo.mockClear();
+    useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
+  });
+
+  it('routes planning and creation actions to working flows', async () => {
+    const { getByTestId, unmount, client } = await renderScreen();
+
+    await fireEvent.press(getByTestId('quick-schedule-focus'));
+    await fireEvent.press(getByTestId('quick-add-task'));
+    await fireEvent.press(getByTestId('quick-add-event'));
+    await fireEvent.press(getByTestId('quick-ask-pps'));
+
+    expect(mockDismissTo).toHaveBeenCalledWith('/calendar');
+    expect(mockPush).toHaveBeenCalledWith('/tasks/new');
+    expect(mockPush).toHaveBeenCalledWith('/planner/commitment');
+    expect(mockPush).toHaveBeenCalledWith('/ai-availability');
+    await unmount();
+    client.clear();
+  });
+
+  it('opens focus setup before creating a WorkSession', async () => {
+    const { getByTestId, unmount, client } = await renderScreen();
+
+    await fireEvent.press(getByTestId('quick-start-focus'));
+
+    expect(mockPush).toHaveBeenCalledWith('/focus/new');
+    await unmount();
+    client.clear();
+  });
+});

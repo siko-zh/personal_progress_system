@@ -1,3 +1,4 @@
+import { t, useTranslation, errorMessage } from '@/lib/i18n';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -12,11 +13,12 @@ import { SectionLabel } from '@/components/section-label';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { hapticSuccess } from '@/lib/haptics';
-import { spacing } from '@/theme/spacing';
 import { useAllHabits, useAllTasks, useLogWork } from './use-tracking';
 import { logWorkSchema, type LogWorkForm } from './validation';
 
 export function LogWorkScreen() {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
   const router = useRouter();
   const habits = useAllHabits();
   const tasks = useAllTasks();
@@ -36,7 +38,7 @@ export function LogWorkScreen() {
   if (habits.isPending || tasks.isPending) {
     return (
       <Screen>
-        <LoadingView text="Loading options…" />
+        <LoadingView text={t("Loading options…")} />
       </Screen>
     );
   }
@@ -46,7 +48,7 @@ export function LogWorkScreen() {
     return (
       <Screen>
         <ErrorView
-          message={loadError instanceof Error ? loadError.message : 'Request failed'}
+          message={loadError instanceof Error ? errorMessage(loadError) : t("Request failed")}
           onRetry={() => {
             void habits.refetch();
             void tasks.refetch();
@@ -70,22 +72,23 @@ export function LogWorkScreen() {
           void hapticSuccess();
           router.back();
         },
-        onError: (error) => setServerError(error instanceof Error ? error.message : 'Save failed'),
+        onError: (error) => setServerError(error instanceof Error ? errorMessage(error) : t("Save failed")),
       },
     );
   };
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.list}>
-        <SectionLabel>Log work</SectionLabel>
-        <ThemedText variant="title">What did you work on?</ThemedText>
+      <ScrollView
+        contentContainerStyle={styles.list}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled">
+        <SectionLabel>{t("Log work")}</SectionLabel>
+        <ThemedText variant="title">{t("What did you work on?")}</ThemedText>
 
-        <SectionLabel>Habit</SectionLabel>
+        <SectionLabel>{t("Habit")}</SectionLabel>
         {(habits.data ?? []).length === 0 ? (
-          <ThemedText variant="small" color="textSecondary">
-            No active habits
-          </ThemedText>
+          <ThemedText variant="small" color="textSecondary">{t("No active habits")}</ThemedText>
         ) : (
           (habits.data ?? []).map((habit) => (
             <OptionRow
@@ -93,7 +96,7 @@ export function LogWorkScreen() {
               title={habit.title}
               meta={
                 habit.normalTarget
-                  ? `${habit.normalTarget}m${habit.minimumTarget ? ` · min ${habit.minimumTarget}m` : ''}`
+                  ? t("{{0}}m{{1}}", habit.normalTarget, habit.minimumTarget ? ` · min ${habit.minimumTarget}m` : '')
                   : null
               }
               selected={habitId === habit.id}
@@ -103,17 +106,15 @@ export function LogWorkScreen() {
           ))
         )}
 
-        <SectionLabel>Task</SectionLabel>
+        <SectionLabel>{t("Task")}</SectionLabel>
         {(tasks.data ?? []).length === 0 ? (
-          <ThemedText variant="small" color="textSecondary">
-            No tasks
-          </ThemedText>
+          <ThemedText variant="small" color="textSecondary">{t("No tasks")}</ThemedText>
         ) : (
           (tasks.data ?? []).map((task) => (
             <OptionRow
               key={task.id}
               title={task.title}
-              meta={task.estimatedMinutes ? `${task.estimatedMinutes}m` : null}
+              meta={task.estimatedMinutes ? t("{{0}}m", task.estimatedMinutes) : null}
               selected={taskId === task.id}
               onSelect={() => setTaskId(taskId === task.id ? null : task.id)}
               testID={`log-task-${task.id}`}
@@ -126,7 +127,7 @@ export function LogWorkScreen() {
           name="durationMinutes"
           render={({ field: { value, onChange } }) => (
             <TextField
-              label="Duration (minutes)"
+              label={t("Duration (minutes)")}
               value={value}
               onChangeText={onChange}
               placeholder="45"
@@ -141,10 +142,10 @@ export function LogWorkScreen() {
           name="result"
           render={({ field: { value, onChange } }) => (
             <TextField
-              label="Result (optional)"
+              label={t("Result (optional)")}
               value={value ?? ''}
               onChangeText={onChange}
-              placeholder="Implemented JWT authentication"
+              placeholder={t("Implemented JWT authentication")}
               error={errors.result?.message}
               testID="log-result"
             />
@@ -156,7 +157,7 @@ export function LogWorkScreen() {
           </ThemedText>
         ) : null}
         <Button
-          title="Save"
+          title={t("Save")}
           onPress={handleSubmit(onSave)}
           loading={logWork.isPending}
           testID="log-save"
@@ -168,7 +169,7 @@ export function LogWorkScreen() {
 
 const styles = StyleSheet.create({
   list: {
-    gap: spacing.sm2,
-    paddingBottom: spacing.md,
+    gap: 16,
+    paddingBottom: 24,
   },
 });

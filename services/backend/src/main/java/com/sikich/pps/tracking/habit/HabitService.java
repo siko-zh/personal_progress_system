@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sikich.pps.planning.area.AreaRepository;
+import com.sikich.pps.planning.goal.GoalRepository;
 import com.sikich.pps.tracking.habit.dto.CreateHabitRequest;
 import com.sikich.pps.tracking.habit.dto.HabitResponse;
 import com.sikich.pps.tracking.habit.dto.HabitRevisionResponse;
@@ -26,22 +27,28 @@ public class HabitService {
 	private final HabitRepository habitRepository;
 	private final HabitRevisionRepository habitRevisionRepository;
 	private final AreaRepository areaRepository;
+	private final GoalRepository goalRepository;
 	private final ObjectMapper objectMapper;
 
 	public HabitService(HabitRepository habitRepository, HabitRevisionRepository habitRevisionRepository,
-			AreaRepository areaRepository, ObjectMapper objectMapper) {
+			AreaRepository areaRepository, GoalRepository goalRepository, ObjectMapper objectMapper) {
 		this.habitRepository = habitRepository;
 		this.habitRevisionRepository = habitRevisionRepository;
 		this.areaRepository = areaRepository;
+		this.goalRepository = goalRepository;
 		this.objectMapper = objectMapper;
 	}
 
 	@Transactional(readOnly = true)
-	public List<HabitResponse> listHabits(UUID userId, Boolean active, UUID areaId) {
+	public List<HabitResponse> listHabits(UUID userId, Boolean active, UUID areaId, UUID goalId) {
 		List<Habit> habits;
 		if (areaId != null) {
 			requireAreaOfUser(areaId, userId);
 			habits = habitRepository.findAllByUserIdAndAreaIdOrderByCreatedAtDesc(userId, areaId);
+		}
+		else if (goalId != null) {
+			requireGoalOfUser(goalId, userId);
+			habits = habitRepository.findAllByUserIdAndGoalIdOrderByCreatedAtDesc(userId, goalId);
 		}
 		else if (active != null) {
 			habits = habitRepository.findAllByUserIdAndActiveOrderByCreatedAtDesc(userId, active);
@@ -57,6 +64,10 @@ public class HabitService {
 		if (areaId != null) {
 			requireAreaOfUser(areaId, userId);
 		}
+		UUID goalId = request.goalId();
+		if (goalId != null) {
+			requireGoalOfUser(goalId, userId);
+		}
 		validateJson(request.frequencyConfig(), "frequencyConfig");
 		validateJson(request.preferredTimeWindows(), "preferredTimeWindows");
 		validateJson(request.avoidTimeWindows(), "avoidTimeWindows");
@@ -65,6 +76,7 @@ public class HabitService {
 			Habit habit = new Habit(
 					UUID.randomUUID(),
 					userId,
+					goalId,
 					areaId,
 					request.title().trim(),
 					request.description(),
@@ -98,6 +110,9 @@ public class HabitService {
 		if (request.areaId() != null) {
 			requireAreaOfUser(request.areaId(), userId);
 		}
+		if (request.goalId() != null) {
+			requireGoalOfUser(request.goalId(), userId);
+		}
 		validateJson(request.frequencyConfig(), "frequencyConfig");
 		validateJson(request.preferredTimeWindows(), "preferredTimeWindows");
 		validateJson(request.avoidTimeWindows(), "avoidTimeWindows");
@@ -107,6 +122,7 @@ public class HabitService {
 			habit.update(
 					request.title() != null ? request.title().trim() : null,
 					request.description(),
+					request.goalId(),
 					request.areaId(),
 					request.measurementType(),
 					request.frequencyType(),
@@ -147,7 +163,7 @@ public class HabitService {
 			habitRepository.delete(habit);
 		}
 		else {
-			habit.update(null, null, null, null, null, null, null, null, null, null, null, null, false);
+			habit.update(null, null, null, null, null, null, null, null, null, null, null, null, null, false);
 			habitRepository.save(habit);
 		}
 	}
@@ -155,6 +171,11 @@ public class HabitService {
 	private void requireAreaOfUser(UUID areaId, UUID userId) {
 		areaRepository.findByIdAndUserId(areaId, userId)
 				.orElseThrow(() -> new HabitNotFoundException(areaId));
+	}
+
+	private void requireGoalOfUser(UUID goalId, UUID userId) {
+		goalRepository.findByIdAndUserId(goalId, userId)
+				.orElseThrow(() -> new HabitNotFoundException(goalId));
 	}
 
 	private void recordRevision(UUID habitId, Map<String, Object> before, Map<String, Object> after,
@@ -192,6 +213,9 @@ public class HabitService {
 		}
 		if (request.description() != null) {
 			values.put("description", habit.getDescription());
+		}
+		if (request.goalId() != null) {
+			values.put("goalId", stringify(habit.getGoalId()));
 		}
 		if (request.areaId() != null) {
 			values.put("areaId", stringify(habit.getAreaId()));

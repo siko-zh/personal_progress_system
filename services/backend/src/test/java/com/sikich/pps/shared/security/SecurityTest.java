@@ -50,6 +50,17 @@ class SecurityTest extends AbstractIntegrationTest {
 	}
 
 	@Test
+	void putPreflightRequestIsAllowedForWebOrigin() throws Exception {
+		mockMvc.perform(options("/api/v1/habits/00000000-0000-0000-0000-000000000000/entries/2026-10-11")
+						.header("Origin", "http://localhost:8081")
+						.header("Access-Control-Request-Method", "PUT"))
+				.andExpect(status().isOk())
+				.andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:8081"))
+				.andExpect(header().string("Access-Control-Allow-Methods",
+						org.hamcrest.Matchers.containsString("PUT")));
+	}
+
+	@Test
 	void apiResponsesCarryCorsHeader() throws Exception {
 		mockMvc.perform(get("/api/v1/test/me")
 						.header("Origin", "http://localhost:8081"))

@@ -18,6 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.sikich.pps.identity.user.User;
 import com.sikich.pps.identity.user.UserRepository;
+import com.sikich.pps.planning.area.Area;
+import com.sikich.pps.planning.area.AreaRepository;
+import com.sikich.pps.planning.goal.Goal;
+import com.sikich.pps.planning.goal.GoalPriority;
+import com.sikich.pps.planning.goal.GoalRepository;
 import com.sikich.pps.planning.task.Task;
 import com.sikich.pps.planning.task.TaskPriority;
 import com.sikich.pps.planning.task.TaskRepository;
@@ -37,6 +42,12 @@ class WorkSessionListApiTest extends AbstractIntegrationTest {
 
 	@Autowired
 	private TaskRepository taskRepository;
+
+	@Autowired
+	private GoalRepository goalRepository;
+
+	@Autowired
+	private AreaRepository areaRepository;
 
 	@Autowired
 	private WorkSessionRepository workSessionRepository;
@@ -90,6 +101,25 @@ class WorkSessionListApiTest extends AbstractIntegrationTest {
 						.header("Authorization", "Bearer " + token2))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(0));
+	}
+
+	@Test
+	void taskLinkedSessionIncludesItsGoalContext() throws Exception {
+		Goal goal = goalRepository.save(new Goal(
+				UUID.randomUUID(), user1.getId(), "Java Backend", null,
+				GoalPriority.HIGH, null, null));
+		Area area = areaRepository.save(new Area(
+				UUID.randomUUID(), goal.getId(), "Spring", null, 1));
+		Task goalTask = taskRepository.save(new Task(
+				UUID.randomUUID(), user1.getId(), area.getId(), "Security module", null,
+				TaskType.DEEP_WORK, 60, null, null, null, TaskPriority.HIGH));
+		completeSession(goalTask.getId(), 45, "JWT flow", 60);
+
+		mockMvc.perform(get("/api/v1/work-sessions")
+						.header("Authorization", "Bearer " + token1))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].goalId").value(goal.getId().toString()))
+				.andExpect(jsonPath("$[0].goalTitle").value("Java Backend"));
 	}
 
 	@Test

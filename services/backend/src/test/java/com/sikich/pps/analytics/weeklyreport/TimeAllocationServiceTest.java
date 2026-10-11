@@ -26,6 +26,12 @@ import com.sikich.pps.planning.task.TaskPriority;
 import com.sikich.pps.planning.task.TaskRepository;
 import com.sikich.pps.planning.task.TaskType;
 import com.sikich.pps.support.AbstractIntegrationTest;
+import com.sikich.pps.tracking.habit.FrequencyType;
+import com.sikich.pps.tracking.habit.Habit;
+import com.sikich.pps.tracking.habit.HabitPriority;
+import com.sikich.pps.tracking.habit.HabitRepository;
+import com.sikich.pps.tracking.habit.MeasurementType;
+import com.sikich.pps.tracking.habit.TargetUnit;
 import com.sikich.pps.tracking.worksession.TrackingMethod;
 import com.sikich.pps.tracking.worksession.WorkSession;
 import com.sikich.pps.tracking.worksession.WorkSessionRepository;
@@ -52,6 +58,9 @@ class TimeAllocationServiceTest extends AbstractIntegrationTest {
 
 	@Autowired
 	private WorkSessionRepository workSessionRepository;
+
+	@Autowired
+	private HabitRepository habitRepository;
 
 	private User user;
 	private Area area;
@@ -129,6 +138,28 @@ class TimeAllocationServiceTest extends AbstractIntegrationTest {
 	}
 
 	@Test
+	void keepsDirectGoalHabitWorkInSeparateGoalBuckets() {
+		LocalDate today = LocalDate.now(ZONE);
+		Goal first = goalRepository.save(new Goal(
+				UUID.randomUUID(), user.getId(), "Java", null, GoalPriority.HIGH, null, null));
+		Goal second = goalRepository.save(new Goal(
+				UUID.randomUUID(), user.getId(), "English", null, GoalPriority.MEDIUM, null, null));
+		Habit firstHabit = directGoalHabit(first.getId(), "Java practice");
+		Habit secondHabit = directGoalHabit(second.getId(), "English listening");
+		completeHabitSessionOn(today, firstHabit.getId(), 40);
+		completeHabitSessionOn(today, secondHabit.getId(), 20);
+
+		List<TimeAllocation> allocations =
+				allocationService.allocation(user.getId(), today.minusDays(7), today);
+
+		assertEquals(2, allocations.size());
+		assertEquals(first.getId(), allocations.get(0).goalId());
+		assertEquals(40, allocations.get(0).workMinutes());
+		assertEquals(second.getId(), allocations.get(1).goalId());
+		assertEquals(20, allocations.get(1).workMinutes());
+	}
+
+	@Test
 	void emptyRangeReturnsEmptyList() {
 		LocalDate today = LocalDate.now(ZONE);
 
@@ -139,6 +170,21 @@ class TimeAllocationServiceTest extends AbstractIntegrationTest {
 		var start = date.atTime(10, 0).atZone(ZONE).toInstant();
 		WorkSession session = new WorkSession(
 				UUID.randomUUID(), user.getId(), taskId, start, TrackingMethod.TIMER);
+		session.complete(start.plus(minutes, ChronoUnit.MINUTES), null);
+		workSessionRepository.saveAndFlush(session);
+	}
+
+	private Habit directGoalHabit(UUID goalId, String title) {
+		return habitRepository.save(new Habit(
+				UUID.randomUUID(), user.getId(), goalId, null, title, null,
+				MeasurementType.TIME, FrequencyType.DAILY, "{}", 30, 10,
+				TargetUnit.MINUTES, "[]", "[]", HabitPriority.MEDIUM));
+	}
+
+	private void completeHabitSessionOn(LocalDate date, UUID habitId, int minutes) {
+		var start = date.atTime(11, 0).atZone(ZONE).toInstant();
+		WorkSession session = new WorkSession(
+				UUID.randomUUID(), user.getId(), null, habitId, start, TrackingMethod.TIMER);
 		session.complete(start.plus(minutes, ChronoUnit.MINUTES), null);
 		workSessionRepository.saveAndFlush(session);
 	}

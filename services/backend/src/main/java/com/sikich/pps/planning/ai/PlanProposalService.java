@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -21,15 +22,20 @@ import com.sikich.pps.planning.ai.dto.AcceptPlanProposalRequest;
 import com.sikich.pps.planning.ai.dto.CandidateSlot;
 import com.sikich.pps.planning.ai.dto.CreatePlanProposalRequest;
 import com.sikich.pps.planning.ai.dto.PlanProposalResponse;
+import com.sikich.pps.planning.ai.dto.PlanSlotOverride;
 import com.sikich.pps.planning.availability.AvailabilityKind;
 import com.sikich.pps.planning.availability.AvailabilityRule;
 import com.sikich.pps.planning.availability.AvailabilityRuleRepository;
 import com.sikich.pps.planning.availability.FixedCommitment;
 import com.sikich.pps.planning.availability.FixedCommitmentRepository;
+import com.sikich.pps.planning.calendar.PlanningConstraintEngine;
+import com.sikich.pps.planning.calendar.PlanningWindow;
 import com.sikich.pps.planning.task.Task;
 import com.sikich.pps.planning.task.TaskPriority;
 import com.sikich.pps.planning.task.TaskRepository;
+import com.sikich.pps.planning.task.ScheduleSource;
 import com.sikich.pps.shared.error.UserNotFoundException;
+import com.sikich.pps.progress.recovery.RecoveryService;
 import com.sikich.pps.tracking.habit.Habit;
 import com.sikich.pps.tracking.habit.HabitNotFoundException;
 import com.sikich.pps.tracking.habit.HabitRepository;
@@ -54,10 +60,13 @@ public class PlanProposalService {
 	private final TaskRepository taskRepository;
 	private final UserRepository userRepository;
 	private final ObjectMapper objectMapper;
+	private final PlanningConstraintEngine constraintEngine;
+	private final RecoveryService recoveryService;
 
 	public PlanProposalService(PlanProposalRepository proposalRepository, HabitRepository habitRepository,
 			AvailabilityRuleRepository ruleRepository, FixedCommitmentRepository commitmentRepository,
-			TaskRepository taskRepository, UserRepository userRepository, ObjectMapper objectMapper) {
+			TaskRepository taskRepository, UserRepository userRepository, ObjectMapper objectMapper,
+			PlanningConstraintEngine constraintEngine, RecoveryService recoveryService) {
 		this.proposalRepository = proposalRepository;
 		this.habitRepository = habitRepository;
 		this.ruleRepository = ruleRepository;
@@ -65,6 +74,8 @@ public class PlanProposalService {
 		this.taskRepository = taskRepository;
 		this.userRepository = userRepository;
 		this.objectMapper = objectMapper;
+		this.constraintEngine = constraintEngine;
+		this.recoveryService = recoveryService;
 	}
 
 	public PlanProposalResponse createProposal(UUID userId, CreatePlanProposalRequest request) {
@@ -73,27 +84,42 @@ public class PlanProposalService {
 
 		ZoneId zone = userZone(userId);
 		LocalDate weekStart = request.weekStart() != null ? request.weekStart() : LocalDate.now(zone);
-		LocalDate weekEnd = weekStart.plusDays(HORIZON_DAYS - 1);
+		int horizonDays = request.horizonDays() != null ? request.horizonDays() : HORIZON_DAYS;
+		LocalDate weekEnd = weekStart.plusDays(horizonDays - 1L);
 
-		int duration = slotDuration(habit);
-		int needed = slotsNeeded(habit);
+		boolean recovery = recoveryService.status(userId).active();
+		int duration = recovery ? minimumDuration(habit) : slotDuration(habit);
+		int needed = Math.min(recovery ? Math.min(slotsNeeded(habit), 3) : slotsNeeded(habit), horizonDays);
 
 		List<AvailabilityRule> rules = ruleRepository.findAllByUserIdAndActiveOrderByDayOfWeekAscStartTimeAsc(
 				userId, true);
 		List<FixedCommitment> commitments = commitmentRepository.findAllByUserIdOrderByDayOfWeekAscStartTimeAsc(
 				userId);
-		List<Task> scheduledTasks = tasksInRange(userId, weekStart, zone);
+		List<Task> scheduledTasks = tasksInRange(userId, weekStart, horizonDays, zone);
 
-		List<Seed> seeds = carveSeeds(weekStart, duration, rules, commitments, scheduledTasks, zone);
+		List<Seed> seeds = carveSeeds(weekStart, horizonDays, duration, rules, commitments, scheduledTasks, zone);
+		boolean minimumFallback = false;
+		if (seeds.isEmpty() && !recovery && habit.getMeasurementType() == MeasurementType.TIME
+				&& habit.getMinimumTarget() != null && habit.getMinimumTarget() < duration) {
+			duration = habit.getMinimumTarget();
+			seeds = carveSeeds(weekStart, horizonDays, duration, rules, commitments, scheduledTasks, zone);
+			minimumFallback = !seeds.isEmpty();
+		}
 		List<CandidateSlot> candidates = selectTop(seeds, needed, duration);
 
 		List<String> warnings = new ArrayList<>();
 		if (candidates.isEmpty()) {
-			warnings.add("No free slots fit the availability in this week");
+			warnings.add("No free slots fit the planning horizon");
 		}
 		else if (candidates.size() < needed) {
 			warnings.add("Only %d of %d planned sessions fit the availability"
 					.formatted(candidates.size(), needed));
+		}
+		if (minimumFallback) {
+			warnings.add("Minimum target proposed because the normal target does not fit");
+		}
+		if (recovery) {
+			warnings.add("Recovery plan uses fewer actions and minimum targets");
 		}
 
 		String explanation = "Planned %d session(s) for '%s' between %s and %s from %d free slot(s)"
@@ -139,24 +165,51 @@ public class PlanProposalService {
 		if (selected.size() != request.slotIds().size()) {
 			throw new InvalidProposalException("Unknown slot ids in accept request");
 		}
+		Map<UUID, PlanSlotOverride> overrides = new LinkedHashMap<>();
+		for (PlanSlotOverride override : request.slotOverrides()) {
+			if (!request.slotIds().contains(override.slotId())) {
+				throw new InvalidProposalException("Slot overrides must refer to selected slots");
+			}
+			if (overrides.put(override.slotId(), override) != null) {
+				throw new InvalidProposalException("Duplicate slot override");
+			}
+		}
 
 		Habit habit = habitRepository.findByIdAndUserId(proposal.getHabitId(), userId)
 				.orElseThrow(() -> new HabitNotFoundException(proposal.getHabitId()));
 		ZoneId zone = userZone(userId);
+		List<AvailabilityRule> rules = ruleRepository.findAllByUserIdAndActiveOrderByDayOfWeekAscStartTimeAsc(
+				userId, true);
+		List<FixedCommitment> commitments = commitmentRepository.findAllByUserIdOrderByDayOfWeekAscStartTimeAsc(
+				userId);
+		List<Task> scheduledTasks = new ArrayList<>(taskRepository.findAllByUserIdOrderByCreatedAtDesc(userId));
 		for (CandidateSlot slot : selected) {
+			PlanSlotOverride override = overrides.get(slot.id());
+			LocalDate date = override == null ? slot.date() : override.date();
+			LocalTime startTime = override == null ? slot.startTime() : override.startTime();
+			LocalTime endTime = override == null ? slot.endTime() : override.endTime();
+			if (Duration.between(startTime, endTime).toMinutes() != slot.durationMinutes()) {
+				throw new InvalidProposalException("Edited slot must preserve its proposed duration");
+			}
+			if (!constraintEngine.canPlace(date, startTime, endTime, zone, rules, commitments,
+					scheduledTasks, null)) {
+				throw new InvalidProposalException("Selected slot no longer fits availability or conflicts");
+			}
 			Task task = new Task(
 					UUID.randomUUID(),
 					userId,
 					habit.getAreaId(),
+					habit.getId(),
 					habit.getTitle(),
 					null,
 					null,
 					slot.durationMinutes(),
 					minimumForTask(habit, slot.durationMinutes()),
-					slot.date().atTime(slot.startTime()).atZone(zone).toInstant(),
-					slot.date().atTime(slot.endTime()).atZone(zone).toInstant(),
-					TaskPriority.valueOf(habit.getPriority().name()));
-			taskRepository.save(task);
+					date.atTime(startTime).atZone(zone).toInstant(),
+					date.atTime(endTime).atZone(zone).toInstant(),
+					TaskPriority.valueOf(habit.getPriority().name()),
+					ScheduleSource.AI_PROPOSAL);
+			scheduledTasks.add(taskRepository.save(task));
 		}
 
 		proposal.accept();
@@ -199,6 +252,13 @@ public class PlanProposalService {
 		return DEFAULT_SLOT_MINUTES;
 	}
 
+	private int minimumDuration(Habit habit) {
+		if (habit.getMeasurementType() == MeasurementType.TIME && habit.getMinimumTarget() != null) {
+			return habit.getMinimumTarget();
+		}
+		return Math.min(DEFAULT_SLOT_MINUTES, slotDuration(habit));
+	}
+
 	private int slotsNeeded(Habit habit) {
 		return switch (habit.getFrequencyType()) {
 			case DAILY -> HORIZON_DAYS;
@@ -232,128 +292,35 @@ public class PlanProposalService {
 		return Math.min(habit.getMinimumTarget(), durationMinutes);
 	}
 
-	private List<Task> tasksInRange(UUID userId, LocalDate weekStart, ZoneId zone) {
+	private List<Task> tasksInRange(UUID userId, LocalDate weekStart, int horizonDays, ZoneId zone) {
 		Instant from = weekStart.atStartOfDay(zone).toInstant();
-		Instant to = weekStart.plusDays(HORIZON_DAYS).atStartOfDay(zone).toInstant();
+		Instant to = weekStart.plusDays(horizonDays).atStartOfDay(zone).toInstant();
 		return taskRepository.findAllByUserIdAndScheduledStartBetweenOrderByScheduledStartAsc(userId, from, to);
 	}
 
-	private List<Seed> carveSeeds(LocalDate weekStart, int duration, List<AvailabilityRule> rules,
+	private List<Seed> carveSeeds(LocalDate weekStart, int horizonDays, int duration, List<AvailabilityRule> rules,
 			List<FixedCommitment> commitments, List<Task> scheduledTasks, ZoneId zone) {
 		List<Seed> seeds = new ArrayList<>();
-		for (int offset = 0; offset < HORIZON_DAYS; offset++) {
+		for (int offset = 0; offset < horizonDays; offset++) {
 			LocalDate date = weekStart.plusDays(offset);
-			int weekday = date.getDayOfWeek().getValue();
-
-			List<Interval> usable = new ArrayList<>();
-			List<Interval> preferred = new ArrayList<>();
-			for (AvailabilityRule rule : rules) {
-				if (rule.getDayOfWeek() != weekday) {
-					continue;
-				}
-				if (rule.getKind() == AvailabilityKind.AVOID) {
-					continue;
-				}
-				usable.add(new Interval(rule.getStartTime(), rule.getEndTime()));
-				if (rule.getKind() == AvailabilityKind.PREFERRED) {
-					preferred.add(new Interval(rule.getStartTime(), rule.getEndTime()));
-				}
-			}
-			if (usable.isEmpty()) {
-				continue;
-			}
-
-			List<Interval> blockers = new ArrayList<>();
-			for (AvailabilityRule rule : rules) {
-				if (rule.getDayOfWeek() == weekday && rule.getKind() == AvailabilityKind.AVOID) {
-					blockers.add(new Interval(rule.getStartTime(), rule.getEndTime()));
-				}
-			}
-			for (FixedCommitment commitment : commitments) {
-				if (commitmentAppliesOn(commitment, date, weekday)) {
-					blockers.add(new Interval(commitment.getStartTime(), commitment.getEndTime()));
-				}
-			}
-			Instant dayStart = date.atStartOfDay(zone).toInstant();
-			Instant dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant();
-			for (Task task : scheduledTasks) {
-				if (task.getScheduledStart() == null) {
-					continue;
-				}
-				Instant taskStart = task.getScheduledStart();
-				Instant taskEnd = task.getScheduledEnd() != null
-						? task.getScheduledEnd()
-						: taskStart.plus(60, ChronoUnit.MINUTES);
-				Interval clipped = clipToDay(taskStart, taskEnd, dayStart, dayEnd, zone);
-				if (clipped != null) {
-					blockers.add(clipped);
-				}
-			}
-
-			for (Interval free : subtractAll(usable, blockers)) {
-				seeds.addAll(carve(free, date, duration, preferred));
+			for (PlanningWindow free : constraintEngine.freeWindows(
+					date, zone, rules, commitments, scheduledTasks, null)) {
+				seeds.addAll(carve(free, duration));
 			}
 		}
 		return seeds;
 	}
 
-	private Interval clipToDay(Instant start, Instant end, Instant dayStart, Instant dayEnd,
-			ZoneId zone) {
-		Instant clippedStart = start.isBefore(dayStart) ? dayStart : start;
-		Instant clippedEnd = end.isAfter(dayEnd) ? dayEnd : end;
-		if (!clippedEnd.isAfter(clippedStart)) {
-			return null;
-		}
-		return new Interval(
-				clippedStart.atZone(zone).toLocalTime(),
-				clippedEnd.atZone(zone).toLocalTime());
-	}
-
-	private boolean commitmentAppliesOn(FixedCommitment commitment, LocalDate date, int weekday) {
-		if (commitment.getDate() != null) {
-			return commitment.getDate().equals(date);
-		}
-		return commitment.getDayOfWeek() != null && commitment.getDayOfWeek() == weekday;
-	}
-
-	private List<Seed> carve(Interval free, LocalDate date, int duration, List<Interval> preferred) {
+	private List<Seed> carve(PlanningWindow free, int duration) {
 		List<Seed> seeds = new ArrayList<>();
-		LocalTime cursor = free.start();
-		while (!cursor.plusMinutes(duration).isAfter(free.end())) {
+		LocalTime cursor = free.startTime();
+		while (!cursor.plusMinutes(duration).isAfter(free.endTime())) {
 			LocalTime slotStart = cursor;
 			LocalTime slotEnd = cursor.plusMinutes(duration);
-			boolean inPreferred = preferred.stream()
-					.anyMatch(window -> !slotStart.isBefore(window.start()) && !slotEnd.isAfter(window.end()));
-			seeds.add(new Seed(date, slotStart, slotEnd, inPreferred));
+			seeds.add(new Seed(free.date(), slotStart, slotEnd, free.preferred()));
 			cursor = slotEnd;
 		}
 		return seeds;
-	}
-
-	private List<Interval> subtractAll(List<Interval> base, List<Interval> blockers) {
-		List<Interval> result = new ArrayList<>(base);
-		for (Interval blocker : blockers) {
-			List<Interval> next = new ArrayList<>();
-			for (Interval interval : result) {
-				next.addAll(subtract(interval, blocker));
-			}
-			result = next;
-		}
-		return result;
-	}
-
-	private List<Interval> subtract(Interval interval, Interval blocker) {
-		if (!blocker.start().isBefore(interval.end()) || !interval.start().isBefore(blocker.end())) {
-			return List.of(interval);
-		}
-		List<Interval> result = new ArrayList<>();
-		if (interval.start().isBefore(blocker.start())) {
-			result.add(new Interval(interval.start(), blocker.start()));
-		}
-		if (blocker.end().isBefore(interval.end())) {
-			result.add(new Interval(blocker.end(), interval.end()));
-		}
-		return result;
 	}
 
 	private List<CandidateSlot> selectTop(List<Seed> seeds, int needed, int duration) {
@@ -514,9 +481,6 @@ public class PlanProposalService {
 		User user = userRepository.findById(userId)
 				.orElseThrow(() -> new UserNotFoundException(userId));
 		return ZoneId.of(user.getTimezone());
-	}
-
-	private record Interval(LocalTime start, LocalTime end) {
 	}
 
 	private record Seed(LocalDate date, LocalTime start, LocalTime end, boolean preferred) {

@@ -3,6 +3,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { useAuth } from '@/store/auth';
+import { useLocaleStore } from '@/store/locale';
 import { HabitEditScreen } from './habit-edit-screen';
 
 jest.mock('expo-router', () => ({
@@ -36,7 +37,7 @@ const jsonResponse = (status: number, body: unknown) =>
   }) as Response;
 
 async function renderEdit() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -46,6 +47,7 @@ async function renderEdit() {
 describe('HabitEditScreen', () => {
   beforeEach(() => {
     useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
+    useLocaleStore.setState({ locale: 'en' });
     globalThis.fetch = jest.fn((url: string) => {
       if (typeof url === 'string' && url.endsWith('/habits/habit-1')) {
         return Promise.resolve(jsonResponse(200, habitFixture));

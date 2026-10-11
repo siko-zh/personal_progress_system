@@ -13,6 +13,7 @@ import jakarta.validation.constraints.Size;
 public record UpdateHabitRequest(
 		@Size(max = 255) String title,
 		@Size(max = 2000) String description,
+		UUID goalId,
 		UUID areaId,
 		MeasurementType measurementType,
 		FrequencyType frequencyType,

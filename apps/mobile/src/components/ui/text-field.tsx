@@ -1,3 +1,4 @@
+import { systemMessage, useTranslation } from '@/lib/i18n';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
@@ -13,6 +14,8 @@ export type TextFieldProps = {
   secureTextEntry?: boolean;
   editable?: boolean;
   keyboardType?: TextInputProps['keyboardType'];
+  multiline?: boolean;
+  numberOfLines?: number;
   testID?: string;
 };
 
@@ -25,8 +28,12 @@ export function TextField({
   secureTextEntry = false,
   editable = true,
   keyboardType,
+  multiline = false,
+  numberOfLines,
   testID,
 }: TextFieldProps) {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
 
@@ -45,6 +52,9 @@ export function TextField({
       ) : null}
       <TextInput
         testID={testID}
+        accessibilityLabel={label}
+        accessibilityHint={error ? systemMessage(error) : undefined}
+        accessibilityState={{ disabled: !editable }}
         value={value ?? ''}
         onChangeText={onChangeText}
         placeholder={placeholder}
@@ -52,11 +62,15 @@ export function TextField({
         secureTextEntry={secureTextEntry}
         editable={editable}
         keyboardType={keyboardType}
+        multiline={multiline}
+        numberOfLines={numberOfLines}
+        textAlignVertical={multiline ? 'top' : 'center'}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={[
           theme.typography.body,
           styles.input,
+          multiline && styles.multiline,
           {
             color: theme.colors.textPrimary,
             backgroundColor: theme.colors.backgroundPrimary,
@@ -69,8 +83,12 @@ export function TextField({
         ]}
       />
       {error ? (
-        <ThemedText variant="small" color="statusError" style={styles.label}>
-          {error}
+        <ThemedText
+          variant="small"
+          color="statusError"
+          style={styles.label}
+          accessibilityLiveRegion="polite">
+          {systemMessage(error)}
         </ThemedText>
       ) : null}
     </View>
@@ -87,5 +105,8 @@ const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
     minHeight: 48,
+  },
+  multiline: {
+    minHeight: 112,
   },
 });

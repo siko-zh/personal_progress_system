@@ -19,9 +19,11 @@ import com.sikich.pps.planning.area.AreaRepository;
 import com.sikich.pps.planning.task.Task;
 import com.sikich.pps.planning.task.TaskRepository;
 import com.sikich.pps.shared.error.UserNotFoundException;
+import com.sikich.pps.tracking.habit.Habit;
 import com.sikich.pps.tracking.habit.HabitEntry;
 import com.sikich.pps.tracking.habit.HabitEntryRepository;
 import com.sikich.pps.tracking.habit.HabitEntryStatus;
+import com.sikich.pps.tracking.habit.HabitRepository;
 import com.sikich.pps.tracking.worksession.CompletionStatus;
 import com.sikich.pps.tracking.worksession.WorkSession;
 import com.sikich.pps.tracking.worksession.WorkSessionRepository;
@@ -35,15 +37,17 @@ public class DailyActivityService {
 	private final TaskRepository taskRepository;
 	private final HabitEntryRepository habitEntryRepository;
 	private final AreaRepository areaRepository;
+	private final HabitRepository habitRepository;
 
 	public DailyActivityService(UserRepository userRepository, WorkSessionRepository workSessionRepository,
 			TaskRepository taskRepository, HabitEntryRepository habitEntryRepository,
-			AreaRepository areaRepository) {
+			AreaRepository areaRepository, HabitRepository habitRepository) {
 		this.userRepository = userRepository;
 		this.workSessionRepository = workSessionRepository;
 		this.taskRepository = taskRepository;
 		this.habitEntryRepository = habitEntryRepository;
 		this.areaRepository = areaRepository;
+		this.habitRepository = habitRepository;
 	}
 
 	public ZoneId userZone(UUID userId) {
@@ -69,6 +73,9 @@ public class DailyActivityService {
 				.forEach(task -> tasksById.put(task.getId(), task));
 		Map<UUID, UUID> areaToGoal = new HashMap<>();
 		areaRepository.findAllByUserId(userId).forEach(area -> areaToGoal.put(area.getId(), area.getGoalId()));
+		Map<UUID, Habit> habitsById = new HashMap<>();
+		habitRepository.findAllByUserIdOrderByCreatedAtDesc(userId)
+				.forEach(habit -> habitsById.put(habit.getId(), habit));
 
 		Map<LocalDate, DailyActivity> activityByDate = new HashMap<>();
 		for (WorkSession session : sessions) {
@@ -79,6 +86,7 @@ public class DailyActivityService {
 			DailyActivity activity = activityByDate.computeIfAbsent(day, key -> new DailyActivity());
 			activity.workMinutes += session.getDurationMinutes();
 			collectGoal(session.getTaskId(), tasksById, areaToGoal, activity.goals);
+			collectHabitGoal(session.getHabitId(), habitsById, areaToGoal, activity.goals);
 		}
 		for (Task task : completedTasks) {
 			if (task.getCompletedAt() == null) {
@@ -109,6 +117,24 @@ public class DailyActivityService {
 			return;
 		}
 		UUID goalId = areaToGoal.get(task.getAreaId());
+		if (goalId != null) {
+			goals.add(goalId);
+		}
+	}
+
+	private void collectHabitGoal(UUID habitId, Map<UUID, Habit> habitsById, Map<UUID, UUID> areaToGoal,
+			Set<UUID> goals) {
+		if (habitId == null) {
+			return;
+		}
+		Habit habit = habitsById.get(habitId);
+		if (habit == null) {
+			return;
+		}
+		UUID goalId = habit.getGoalId();
+		if (goalId == null && habit.getAreaId() != null) {
+			goalId = areaToGoal.get(habit.getAreaId());
+		}
 		if (goalId != null) {
 			goals.add(goalId);
 		}

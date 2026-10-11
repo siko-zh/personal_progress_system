@@ -25,9 +25,14 @@ export type AreaDto = {
 export type GoalTaskDto = {
   id: string;
   areaId: string | null;
+  habitId?: string | null;
   title: string;
   status: string;
   estimatedMinutes: number | null;
+  minimumMinutes?: number | null;
+  scheduledStart?: string | null;
+  scheduledEnd?: string | null;
+  completedAt?: string | null;
   skipReason: string | null;
 };
 

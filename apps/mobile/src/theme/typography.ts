@@ -23,7 +23,10 @@ export const fontFamily = Platform.select({
 
 export type TextVariant =
   | 'display'
+  | 'mega'
   | 'hero'
+  | 'metric'
+  | 'feature'
   | 'title'
   | 'subtitle'
   | 'body'
@@ -38,22 +41,73 @@ export type TextStyleTokens = {
   fontWeight: '400' | '500' | '600' | '700';
   fontFamily: string;
   letterSpacing?: number;
+  fontVariant?: 'tabular-nums'[];
 };
 
 export const typography: Record<TextVariant, TextStyleTokens> = {
-  display: { fontSize: 32, lineHeight: 40, fontWeight: '700', fontFamily: fontFamily.sans },
-  hero: { fontSize: 48, lineHeight: 56, fontWeight: '700', fontFamily: fontFamily.sans },
-  title: { fontSize: 24, lineHeight: 32, fontWeight: '700', fontFamily: fontFamily.sans },
-  subtitle: { fontSize: 18, lineHeight: 26, fontWeight: '600', fontFamily: fontFamily.sans },
-  body: { fontSize: 16, lineHeight: 24, fontWeight: '400', fontFamily: fontFamily.sans },
-  small: { fontSize: 14, lineHeight: 20, fontWeight: '400', fontFamily: fontFamily.sans },
-  caption: { fontSize: 12, lineHeight: 16, fontWeight: '400', fontFamily: fontFamily.sans },
+  display: {
+    fontSize: 34,
+    lineHeight: 40,
+    fontWeight: '700',
+    fontFamily: fontFamily.sans,
+    letterSpacing: -0.6,
+  },
+  /** Signature number only: Momentum, completion duration. */
+  mega: {
+    fontSize: 64,
+    lineHeight: 68,
+    fontWeight: '700',
+    fontFamily: fontFamily.sans,
+    letterSpacing: -2,
+    fontVariant: ['tabular-nums'],
+  },
+  hero: {
+    fontSize: 48,
+    lineHeight: 54,
+    fontWeight: '700',
+    fontFamily: fontFamily.sans,
+    letterSpacing: -1.2,
+    fontVariant: ['tabular-nums'],
+  },
+  /** Large metric (timers, cumulative effort) — tabular, tight. */
+  metric: {
+    fontSize: 36,
+    lineHeight: 42,
+    fontWeight: '700',
+    fontFamily: fontFamily.sans,
+    letterSpacing: -0.8,
+    fontVariant: ['tabular-nums'],
+  },
+  feature: {
+    fontSize: 28,
+    lineHeight: 33,
+    fontWeight: '700',
+    fontFamily: fontFamily.sans,
+    letterSpacing: -0.5,
+  },
+  title: {
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '700',
+    fontFamily: fontFamily.sans,
+    letterSpacing: -0.3,
+  },
+  subtitle: { fontSize: 17, lineHeight: 24, fontWeight: '600', fontFamily: fontFamily.sans },
+  body: { fontSize: 15, lineHeight: 22, fontWeight: '400', fontFamily: fontFamily.sans },
+  small: { fontSize: 13, lineHeight: 18, fontWeight: '400', fontFamily: fontFamily.sans },
+  caption: { fontSize: 11, lineHeight: 15, fontWeight: '500', fontFamily: fontFamily.sans },
   section: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 11,
+    lineHeight: 14,
     fontWeight: '600',
     fontFamily: fontFamily.sans,
-    letterSpacing: 1.5,
+    letterSpacing: 1.6,
   },
-  code: { fontSize: 14, lineHeight: 20, fontWeight: '400', fontFamily: fontFamily.mono },
+  code: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '400',
+    fontFamily: fontFamily.mono,
+    fontVariant: ['tabular-nums'],
+  },
 };

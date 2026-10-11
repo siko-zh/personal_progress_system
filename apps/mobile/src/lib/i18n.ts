@@ -1,0 +1,115 @@
+import { useLocaleStore, localeTag } from '@/store/locale';
+import { useCallback } from 'react';
+import { ru } from './translations';
+
+/** Explicitly translate application copy, never arbitrary rendered text. */
+export function t(message: string, ...values: (string | number)[]): string {
+  const localized = useLocaleStore.getState().locale === 'ru' ? (ru[message] ?? message) : message;
+  return localized.replace(/\{\{(\d+)\}\}/g, (_, index: string) => String(values[Number(index)] ?? ''));
+}
+
+export function useTranslation() {
+  const locale = useLocaleStore((state) => state.locale);
+  return useCallback((message: string, ...values: (string | number)[]) => {
+    const localized = locale === 'ru' ? (ru[message] ?? message) : message;
+    return localized.replace(/\{\{(\d+)\}\}/g, (_, index: string) => String(values[Number(index)] ?? ''));
+  }, [locale]);
+}
+
+export function currentLocaleTag(): string {
+  return localeTag(useLocaleStore.getState().locale);
+}
+
+const labels: Record<string, [string, string]> = {
+  NO_TIME: ['No time', 'Нет времени'], TIRED: ['Tired', 'Усталость'], TOO_HARD: ['Too hard', 'Слишком сложно'],
+  DID_NOT_KNOW_WHAT_TO_DO: ['Did not know what to do', 'Не было понятно, что делать'],
+  FORGOT: ['Forgot', 'Забылось'], LOW_MOTIVATION: ['Low motivation', 'Мало мотивации'], OTHER: ['Other', 'Другое'],
+  LOW_MOMENTUM: ['Low momentum', 'Низкий темп'], BELOW_BASELINE: ['Below your baseline', 'Ниже обычного уровня'],
+  SKIPPED_TASKS: ['Skipped tasks', 'Пропущенные задачи'],
+  ACTIVE: ['Active', 'Активно'], IN_PROGRESS: ['In progress', 'В работе'], COMPLETED: ['Completed', 'Завершено'],
+  ABANDONED: ['Abandoned', 'Отменено'], ARCHIVED: ['Archived', 'В архиве'], TODO: ['To do', 'Предстоит'],
+  DONE: ['Done', 'Выполнено'], MINIMUM: ['Minimum', 'Минимум'], SKIPPED: ['Skipped', 'Пропущено'],
+  DAILY: ['daily', 'ежедневно'], WEEKLY: ['weekly', 'еженедельно'],
+  TIMES_PER_WEEK: ['times per week', 'раз в неделю'], TIMES_PER_MONTH: ['times per month', 'раз в месяц'],
+  MINUTES: ['min', 'мин'], HOURS: ['h', 'ч'], TASKS: ['tasks', 'задач'], TIMES: ['×', '×'],
+  TIME: ['Time', 'Время'], COUNT: ['Count', 'Количество'], BOOLEAN: ['Done or not', 'Да или нет'], OPTIONAL_RESULT: ['Optional result', 'Необязательный результат'],
+  MANUAL: ['Manual', 'Вручную'], ASSISTED: ['Assisted', 'С подсказками'], AUTOMATIC: ['Automatic', 'Автоматический'],
+  SUPPORTIVE: ['Supportive', 'Поддерживающий'], DIRECT: ['Direct', 'Прямой'], NEUTRAL: ['Neutral', 'Нейтральный'],
+  LOW: ['Low', 'Низкий'], MEDIUM: ['Medium', 'Средний'], HIGH: ['High', 'Высокий'],
+  title: ['Title', 'Название'], description: ['Description', 'Описание'], normalTarget: ['Normal target', 'Обычная цель'],
+  minimumTarget: ['Minimum target', 'Минимальная цель'], frequencyType: ['Frequency', 'Частота'],
+  frequencyConfig: ['Frequency settings', 'Настройки частоты'], measurementType: ['Measurement', 'Способ учёта'],
+  targetUnit: ['Unit', 'Единица измерения'], active: ['Active', 'Активна'], priority: ['Priority', 'Приоритет'],
+  areaId: ['Area', 'Направление'], goalId: ['Goal', 'Цель'],
+  preferredTimeWindows: ['Preferred time', 'Предпочтительное время'], avoidTimeWindows: ['Avoid time', 'Исключённое время'],
+  other_days: ['other days', 'остальными днями'], other_dayparts: ['other dayparts', 'другими периодами дня'],
+  other_weekdays: ['other weekdays', 'остальными днями недели'],
+  other_areas: ['other areas', 'другими направлениями'],
+  morning: ['Mornings', 'Утром'], afternoon: ['Afternoons', 'Днём'], evening: ['Evenings', 'Вечером'], night: ['Nights', 'Ночью'],
+};
+
+export function enumLabel(value: string | null | undefined, fallback?: string): string {
+  if (!value) return '—';
+  const pair = labels[value];
+  if (pair) return pair[useLocaleStore.getState().locale === 'ru' ? 1 : 0];
+  return fallback ?? value;
+}
+
+export function changeValue(field: string, value: unknown): string {
+  if (value == null) return '—';
+  if (typeof value === 'boolean') return value ? t('Yes') : t('No');
+  if (['frequencyType', 'measurementType', 'targetUnit', 'priority'].includes(field)) return enumLabel(String(value));
+  // Titles, descriptions and identifiers retain exactly the proposed value.
+  return typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
+
+/** Only call for server-generated system copy, never for user-authored data. */
+export function systemMessage(message: string): string {
+  if (useLocaleStore.getState().locale !== 'ru') return message;
+  if (ru[message]) return t(message);
+  const patterns: [RegExp, (...parts: string[]) => string][] = [
+    [/^Only (\d+) of (\d+) planned sessions fit the availability$/, (a, b) => `В доступное время помещается сессий: ${a} из ${b}`],
+    [/^Down (\d+)% vs last week — a short minimum day can rebuild rhythm\.$/, a => `На ${a}% меньше прошлой недели. Небольшой минимум на день поможет восстановить ритм.`],
+    [/^Schedule demanding work on (\w+): historically your best day\.$/, day => `Планируйте сложную работу на день «${t(day)}»: по вашей истории он самый продуктивный.`],
+    [/^Your strongest hours are (.+)–(.+): protect them for deep work\.$/, (a,b) => `Ваше самое продуктивное время — ${a}–${b}. Сохраните его для сосредоточенной работы.`],
+    [/^Area '(.+)' was not found; the habit can be created without an area$/, name => `Направление «${name}» не найдено. Привычку можно создать без направления.`],
+    [/^Unknown field: '(.+)'$/, field => `Неизвестное поле: ${enumLabel(field)}`],
+    [/^Too big: expected string to have <=(\d+) characters$/, count => `Не более ${count} символов`],
+    [/^Field '(.+)' must be a positive number$/, field => `Поле «${enumLabel(field)}» должно быть положительным числом`],
+  ];
+  for (const [pattern, format] of patterns) {
+    const match = message.match(pattern);
+    if (match) return format(...match.slice(1));
+  }
+  return message;
+}
+
+const errorLabels: Record<string, string> = {
+  invalid_credentials: 'Неверная почта или пароль', email_already_used: 'Эта почта уже зарегистрирована',
+  invalid_refresh_token: 'Сессия истекла. Войдите снова.', ai_unavailable: 'Сервис ИИ временно недоступен. Попробуйте позже.',
+  rate_limited: 'Слишком много запросов. Попробуйте немного позже.', conflict: 'Изменения конфликтуют с существующими данными.',
+  session_already_active: 'Уже идёт другая сессия.', session_not_active: 'Эта сессия уже завершена.',
+  proposal_expired: 'Срок предложения истёк. Создайте новое.', proposal_not_pending: 'Это предложение уже обработано.',
+  invalid_timezone: 'Неизвестный часовой пояс.', invalid_proposal: 'Предложение не прошло проверку. Уточните запрос.',
+  invalid_task: 'Проверьте параметры задачи и выбранное время.', invalid_habit: 'Проверьте параметры привычки.',
+  invalid_availability: 'Проверьте даты и интервалы доступности.', invalid_goal_dates: 'Проверьте даты цели.',
+  invalid_session: 'Проверьте параметры сессии.', invalid_entry: 'Проверьте введённые значения.',
+  invalid_profile: 'Проверьте настройки профиля.', invalid_schedule_window: 'Проверьте начало и конец интервала.',
+  invalid_progress: 'Проверьте выбранный период.', validation_failed: 'Проверьте заполнение полей.',
+  invalid_request: 'Не удалось обработать запрос. Проверьте введённые данные.',
+};
+
+export function errorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : 'Request failed';
+  if (useLocaleStore.getState().locale !== 'ru') return message;
+  const translated = systemMessage(message);
+  if (translated !== message || /[А-Яа-яЁё]/.test(message)) return translated;
+  const details = error as { code?: string; status?: number } | null;
+  if (details?.code && errorLabels[details.code]) return errorLabels[details.code];
+  if (details?.code?.endsWith('_not_found') || details?.status === 404) return 'Запись не найдена. Обновите экран.';
+  if (details?.status === 401) return 'Войдите в аккаунт снова.';
+  if (details?.status === 403) return 'Нет доступа к этой записи.';
+  if (details?.status === 429) return errorLabels.rate_limited;
+  if (/network|fetch/i.test(message)) return 'Нет связи с сервером. Проверьте подключение и повторите.';
+  return t('Request failed');
+}

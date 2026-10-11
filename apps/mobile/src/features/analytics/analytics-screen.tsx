@@ -1,12 +1,15 @@
+import { t, useTranslation, enumLabel, systemMessage, errorMessage, currentLocaleTag } from '@/lib/i18n';
+import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/ui/button';
 import { Divider } from '@/components/divider';
-import { EmptyView, ErrorView } from '@/components/ui/states';
+import { ErrorView } from '@/components/ui/states';
 import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
-import { spacing } from '@/theme/spacing';
+import { useTheme } from '@/hooks/use-theme';
 import { weekdayName } from '@/lib/date';
 import { usePatterns, useSkipReasons, useWeeklyReport, useAllAreas } from './use-analytics';
 
@@ -15,42 +18,38 @@ function capitalize(word: string): string {
 }
 
 function formatCondition(condition: string, areaTitles: Map<string, string>): string {
-  if (condition.startsWith('weekday_')) {
-    return `${capitalize(condition.slice('weekday_'.length))}s`;
-  }
-  if (condition.startsWith('daypart_')) {
-    return `${capitalize(condition.slice('daypart_'.length))}s`;
-  }
+  if (condition.startsWith('weekday_')) return currentLocaleTag() === 'ru-RU' ? t(capitalize(condition.slice(8))) : `${capitalize(condition.slice(8))}s`;
+  if (condition.startsWith('daypart_')) return enumLabel(condition.slice(8).toLowerCase());
   if (condition.startsWith('area_')) {
-    const title = areaTitles.get(condition.slice('area_'.length));
-    return title ? `"${title}" sessions` : 'Sessions in one area';
+    const title = areaTitles.get(condition.slice(5));
+    return title ? t("“{{0}}” sessions", title) : t("Sessions in one area");
   }
-  return condition;
+  return condition.replace(/_/g, ' ');
 }
 
 function formatComparison(comparison: string): string {
-  return comparison.replace(/_/g, ' ');
+  return enumLabel(comparison, comparison.replace(/_/g, ' '));
 }
 
 function formatMinutes(minutes: number): string {
-  if (minutes < 60) return `${Math.round(minutes)}m`;
+  if (minutes < 60) return t("{{0}}m", Math.round(minutes));
   const hours = Math.floor(minutes / 60);
   const rest = Math.round(minutes % 60);
-  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+  return rest === 0 ? t("{{0}}h", hours) : t("{{0}}h {{1}}m", hours, rest);
 }
 
 export function AnalyticsScreen() {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
+  const router = useRouter();
+  const theme = useTheme();
   const weekly = useWeeklyReport();
   const patterns = usePatterns();
   const skipReasons = useSkipReasons();
   const areas = useAllAreas();
 
   if (weekly.isPending || patterns.isPending || skipReasons.isPending) {
-    return (
-      <Screen>
-        <LoadingSkeleton />
-      </Screen>
-    );
+    return <Screen><LoadingSkeleton /></Screen>;
   }
 
   const error = weekly.error ?? patterns.error ?? skipReasons.error;
@@ -58,7 +57,7 @@ export function AnalyticsScreen() {
     return (
       <Screen>
         <ErrorView
-          message={error instanceof Error ? error.message : 'Request failed'}
+          message={error instanceof Error ? errorMessage(error) : t("Request failed")}
           onRetry={() => {
             void weekly.refetch();
             void patterns.refetch();
@@ -70,152 +69,244 @@ export function AnalyticsScreen() {
   }
 
   const report = weekly.data;
-  if (!report) {
-    return (
-      <Screen>
-        <LoadingSkeleton />
-      </Screen>
-    );
-  }
+  if (!report) return <Screen><LoadingSkeleton /></Screen>;
+
   const patternList = patterns.data ?? [];
   const skipList = skipReasons.data ?? [];
   const areaTitles = new Map((areas.data ?? []).map((area) => [area.id, area.title]));
-  const learning =
-    report.totals.workMinutes === 0 && patternList.length === 0 && skipList.length === 0;
-  const change =
-    report.workChangePercent === null || report.workChangePercent === undefined
-      ? null
-      : `${report.workChangePercent >= 0 ? '+' : ''}${Math.round(report.workChangePercent)}% vs last week`;
+  const hasWeeklyOutput = report.totals.workMinutes > 0
+    || report.totals.tasksCompleted > 0
+    || report.totals.habitsLogged > 0
+    || report.rhythm.scheduledBlocks > 0
+    || report.realResults.length > 0;
+  const learning = !hasWeeklyOutput && patternList.length === 0 && skipList.length === 0;
+  const hasInsightEvidence = report.baseline.activeDays >= 10;
+  const activeDayPercent = report.rhythm.periodDays === 0
+    ? 0
+    : Math.min(100, Math.round((report.rhythm.activeDays / report.rhythm.periodDays) * 100));
+  const change = report.workChangePercent == null
+    ? null
+    : t("{{0}}{{1}}% vs last week", report.workChangePercent >= 0 ? '+' : '', Math.round(report.workChangePercent));
 
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.list}>
-        <SectionLabel>Analytics</SectionLabel>
+        <View style={styles.header}>
+          <ThemedText variant="section" color="accentPrimary">{t("Statistics")}</ThemedText>
+          <ThemedText variant="feature">{t("Patterns in your effort")}</ThemedText>
+          <ThemedText variant="small" color="textTertiary">{t("Observations from your own history — never invented causes.")}</ThemedText>
+        </View>
 
         {learning ? (
-          <View style={styles.group}>
-            <ThemedText variant="title">We&apos;re still learning your patterns</ThemedText>
-            <ThemedText variant="body" color="textSecondary">
-              Keep using PPS and we&apos;ll show your best working hours, strongest days and
-              common skip reasons.
-            </ThemedText>
+          <View style={styles.learning}>
+            <View style={styles.dormantSignal}>
+              {[0.28, 0.46, 0.34, 0.62, 0.42, 0.76, 0.54].map((height, index) => (
+                <View
+                  key={index}
+                  style={[
+                    styles.signalBar,
+                    {
+                      height: Math.round(height * 72),
+                      backgroundColor: theme.colors.progressTrack,
+                      borderRadius: theme.radius.full,
+                    },
+                  ]}
+                />
+              ))}
+            </View>
+            <ThemedText variant="feature">{t("Patterns need lived evidence.")}</ThemedText>
+            <ThemedText variant="body" color="textSecondary">{t("Focused sessions, completed habits and skips will reveal your working rhythm here.")}</ThemedText>
+            <View style={styles.learningRows}>
+              {[t("Strongest days"), t("Productive hours"), t("Common friction")].map((label) => (
+                <View key={label} style={[styles.learningRow, { borderBottomColor: theme.colors.separator }]}>
+                  <ThemedText variant="body">{t(label)}</ThemedText>
+                  <ThemedText variant="caption" color="textTertiary">{t("waiting for evidence")}</ThemedText>
+                </View>
+              ))}
+            </View>
+            <Button title={t("Go to Today")} onPress={() => router.push('/')} fullWidth />
           </View>
         ) : (
-          <View style={styles.group}>
-            <View>
-              <SectionLabel>
-                This week · Week {report.weekNumber}
-              </SectionLabel>
+          <>
+            <View
+              style={[
+                styles.weekHero,
+                {
+                  backgroundColor: theme.colors.accentFaint,
+                  borderColor: theme.colors.accentBorder,
+                  borderRadius: theme.radius.xl,
+                },
+              ]}>
+              <SectionLabel>{t("This week · Week")}{" "}{report.weekNumber}</SectionLabel>
+              <ThemedText variant="caption" color="textTertiary">{t("Focused this week")}</ThemedText>
               <ThemedText variant="hero">{formatMinutes(report.totals.workMinutes)}</ThemedText>
-              {change ? (
-                <ThemedText variant="small" color="textSecondary">
-                  {change}
-                </ThemedText>
-              ) : null}
+              {change ? <ThemedText variant="small" color="accentPrimary">{change}</ThemedText> : null}
             </View>
 
-            {report.bestTime ? (
-              <View>
-                <SectionLabel>When you work best</SectionLabel>
-                <ThemedText variant="title">
-                  {report.bestTime.startTime.slice(0, 5)}–{report.bestTime.endTime.slice(0, 5)}
-                </ThemedText>
-                <ThemedText variant="small" color="textSecondary">
-                  {formatMinutes(report.bestTime.workMinutes)} in that window
-                </ThemedText>
+            <View style={styles.section}>
+              <SectionLabel>{t("Weekly rhythm")}</SectionLabel>
+              <View style={[styles.rhythmCard, { borderColor: theme.colors.separator, borderRadius: theme.radius.lg }]}>
+                <View style={styles.rhythmHeader}>
+                  <View style={styles.stat}>
+                    <ThemedText variant="subtitle">{t("{{0}} of {{1}} active days", report.rhythm.activeDays, report.rhythm.periodDays)}</ThemedText>
+                    <ThemedText variant="caption" color="textTertiary">{t("Active days")}</ThemedText>
+                  </View>
+                  <ThemedText variant="title" color="accentPrimary">{activeDayPercent}%</ThemedText>
+                </View>
+                <View
+                  accessibilityRole="progressbar"
+                  accessibilityValue={{ min: 0, max: report.rhythm.periodDays, now: report.rhythm.activeDays }}
+                  style={[styles.rhythmTrack, { backgroundColor: theme.colors.progressTrack, borderRadius: theme.radius.full }]}
+                >
+                  <View
+                    testID="weekly-rhythm-progress"
+                    style={[
+                      styles.rhythmFill,
+                      {
+                        width: `${activeDayPercent}%`,
+                        backgroundColor: theme.colors.accentPrimary,
+                        borderRadius: theme.radius.full,
+                      },
+                    ]}
+                  />
+                </View>
+                <View style={[styles.rhythmStats, { borderTopColor: theme.colors.separator }]}>
+                  <View style={[styles.stat, styles.metricStat]}><ThemedText variant="subtitle">{report.rhythm.scheduledBlocks}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Scheduled blocks")}</ThemedText></View>
+                  <View style={[styles.stat, styles.metricStat]}><ThemedText variant="subtitle">{report.rhythm.completedBlocks}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Completed blocks")}</ThemedText></View>
+                  <View style={[styles.stat, styles.metricStat]}><ThemedText variant="subtitle">{report.rhythm.missedBlocks}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Missed blocks")}</ThemedText></View>
+                </View>
+                <ThemedText variant="caption" color="textTertiary">{t("Missed means skipped or left unfinished after its scheduled end.")}</ThemedText>
+              </View>
+            </View>
+
+            <View style={styles.section}>
+              <SectionLabel>{t("Weekly output")}</SectionLabel>
+              <View style={[styles.outputStats, { borderColor: theme.colors.separator, borderRadius: theme.radius.lg }]}>
+                <View style={[styles.stat, styles.metricStat]}><ThemedText variant="title">{report.totals.sessions}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("sessions")}</ThemedText></View>
+                <View style={[styles.stat, styles.metricStat]}><ThemedText variant="title">{report.totals.tasksCompleted}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Completed tasks")}</ThemedText></View>
+                <View style={[styles.stat, styles.metricStat]}><ThemedText variant="title">{report.totals.habitsLogged}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Habits logged")}</ThemedText></View>
+              </View>
+              <ThemedText variant="caption" color="textTertiary">{t("Recorded results")}</ThemedText>
+              {report.realResults.length > 0 ? report.realResults.map((result, index) => (
+                <View key={`${index}-${result}`} style={styles.resultRow}>
+                  <View style={[styles.resultDot, { backgroundColor: theme.colors.accentPrimary }]} />
+                  <ThemedText variant="body" style={styles.resultText}>{result}</ThemedText>
+                </View>
+              )) : (
+                <ThemedText variant="small" color="textSecondary">{t("No result notes recorded this week.")}</ThemedText>
+              )}
+            </View>
+
+            {hasInsightEvidence && (report.bestTime || report.bestDay) ? (
+              <View style={styles.section}>
+                <SectionLabel>{t("Where your rhythm is strongest")}</SectionLabel>
+                <View style={[styles.insightPair, { borderColor: theme.colors.separator, borderRadius: theme.radius.lg }]}>
+                  {report.bestDay ? (
+                    <View style={styles.insight}>
+                      <ThemedText variant="caption" color="textTertiary">{t("Strongest day")}</ThemedText>
+                      <ThemedText variant="title">{weekdayName(report.bestDay.date)}</ThemedText>
+                      <ThemedText variant="small" color="textSecondary">{formatMinutes(report.bestDay.workMinutes)}{" "}{t("focused")}</ThemedText>
+                    </View>
+                  ) : null}
+                  {report.bestTime ? (
+                    <View style={styles.insight}>
+                      <ThemedText variant="caption" color="textTertiary">{t("Best working window")}</ThemedText>
+                      <ThemedText variant="title">{report.bestTime.startTime.slice(0, 5)}–{report.bestTime.endTime.slice(0, 5)}</ThemedText>
+                      <ThemedText variant="small" color="textSecondary">{formatMinutes(report.bestTime.workMinutes)}{" "}{t("observed")}</ThemedText>
+                    </View>
+                  ) : null}
+                </View>
               </View>
             ) : null}
 
-            {report.bestDay ? (
-              <View>
-                <SectionLabel>Your strongest day</SectionLabel>
-                <ThemedText variant="title">{weekdayName(report.bestDay.date)}</ThemedText>
-                <ThemedText variant="small" color="textSecondary">
-                  {formatMinutes(report.bestDay.workMinutes)} focused work
-                </ThemedText>
+            {hasInsightEvidence && report.recommendations.length > 0 ? (
+              <View style={[styles.suggestion, { borderLeftColor: theme.colors.accentPrimary }]}>
+                <SectionLabel>{t("Suggested next adjustment")}</SectionLabel>
+                {report.recommendations.map((tip) => <ThemedText key={systemMessage(tip)} variant="body">{systemMessage(tip)}</ThemedText>)}
               </View>
             ) : null}
 
-            {report.recommendations.length > 0 ? (
-              <View style={styles.group}>
-                <SectionLabel>Suggestions</SectionLabel>
-                {report.recommendations.map((tip) => (
-                  <ThemedText key={tip} variant="body">
-                    • {tip}
-                  </ThemedText>
-                ))}
+            {!hasInsightEvidence ? (
+              <View style={[styles.suggestion, { borderLeftColor: theme.colors.accentBorder }]}>
+                <SectionLabel>{t("Early signal")}</SectionLabel>
+                <ThemedText variant="body" color="textSecondary">{t("This week is recorded. Strongest days and hours appear after at least 10 active days.")}</ThemedText>
               </View>
             ) : null}
 
             <Divider />
 
-            <View style={styles.group}>
-              <SectionLabel>Observed patterns</SectionLabel>
+            <View style={styles.section}>
+              <SectionLabel>{t("Observed patterns")}</SectionLabel>
+              <ThemedText variant="caption" color="textTertiary">{t("Associations appear only after at least 10 observations and do not establish cause.")}</ThemedText>
               {patternList.length === 0 ? (
-                <EmptyView
-                  title="Not enough data yet"
-                  hint="Patterns appear after at least 10 similar observations"
-                />
-              ) : (
-                patternList.map((pattern) => (
-                  <View key={`${pattern.condition}-${pattern.comparison}`}>
-                    <ThemedText variant="body">
-                      {formatCondition(pattern.condition, areaTitles)}
-                    </ThemedText>
-                    <ThemedText variant="small" color="textSecondary">
-                      {pattern.differencePercent >= 0 ? '+' : ''}
-                      {pattern.differencePercent}% vs {formatComparison(pattern.comparison)} ·{' '}
-                      {pattern.observations} observations · {pattern.interpretation}
-                    </ThemedText>
+                <ThemedText variant="small" color="textSecondary">{t("No reliable pattern yet. Keep recording sessions to build enough evidence.")}</ThemedText>
+              ) : null}
+              {patternList.map((pattern) => (
+                <View key={`${pattern.condition}-${pattern.comparison}`} style={[styles.pattern, { borderBottomColor: theme.colors.separator }]}>
+                  <View style={styles.patternTop}>
+                    <ThemedText variant="subtitle">{formatCondition(pattern.condition, areaTitles)}</ThemedText>
+                    <ThemedText variant="subtitle" color="accentPrimary">{pattern.differencePercent >= 0 ? '+' : ''}{pattern.differencePercent}%</ThemedText>
                   </View>
-                ))
-              )}
-            </View>
-          </View>
-        )}
-
-        <View style={styles.group}>
-          <SectionLabel>Skip reasons</SectionLabel>
-          {skipList.length === 0 ? (
-            <EmptyView title="No skips recorded" hint="Skipped tasks and habits show up here" />
-          ) : (
-            skipList.map((item, index) => (
-              <View key={item.reason}>
-                {index > 0 ? <Divider /> : null}
-                <View style={styles.skipRow}>
-                  <ThemedText variant="body">{item.label}</ThemedText>
-                  <ThemedText variant="body" color="textSecondary">
-                    {item.count}×
+                  <ThemedText variant="caption" color="textTertiary">{t("OBSERVED · vs")}{" "}{formatComparison(pattern.comparison)} · {pattern.observations}{t("observations")}</ThemedText>
+                  <ThemedText variant="small" color="textSecondary">{t("INTERPRETATION ·")}{" "}{systemMessage(pattern.interpretation)}
                   </ThemedText>
                 </View>
-              </View>
-            ))
-          )}
-        </View>
+              ))}
+            </View>
+          </>
+        )}
 
-        <View>
-          <SectionLabel>Sleep ↔ productivity</SectionLabel>
-          <ThemedText variant="body">No health data yet</ThemedText>
-          <ThemedText variant="small" color="textSecondary">
-            Connect health data to see how sleep relates to your work
-          </ThemedText>
-        </View>
+        {!learning && skipList.length > 0 ? (
+          <View style={styles.section}>
+            <SectionLabel>{t("What interrupted the plan")}</SectionLabel>
+            {skipList.map((item) => {
+              const max = Math.max(...skipList.map((skip) => skip.count));
+              return (
+                <View key={item.reason} style={styles.skipItem}>
+                  <View style={styles.patternTop}>
+                    <ThemedText variant="body">{enumLabel(item.reason, item.label)}</ThemedText>
+                    <ThemedText variant="body" color="textSecondary">{item.count}×</ThemedText>
+                  </View>
+                  <View style={[styles.skipTrack, { backgroundColor: theme.colors.progressTrack, borderRadius: theme.radius.full }]}>
+                    <View style={[styles.skipFill, { width: `${Math.round((item.count / max) * 100)}%`, backgroundColor: theme.colors.accentPrimary, borderRadius: theme.radius.full }]} />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
       </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: {
-    gap: spacing.sm2,
-    paddingBottom: spacing.md,
-  },
-  group: {
-    gap: spacing.sm,
-  },
-  skipRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
-  },
+  list: { gap: 24, paddingBottom: 48 },
+  header: { gap: 3 },
+  section: { gap: 12 },
+  learning: { gap: 16, paddingVertical: 8 },
+  dormantSignal: { height: 84, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  signalBar: { flex: 1, minHeight: 8 },
+  learningRows: { gap: 0 },
+  learningRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  weekHero: { gap: 8, padding: 20, borderWidth: StyleSheet.hairlineWidth },
+  stat: { gap: 1 },
+  metricStat: { flex: 1 },
+  rhythmCard: { gap: 14, padding: 16, borderWidth: StyleSheet.hairlineWidth },
+  rhythmHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 },
+  rhythmTrack: { height: 8, overflow: 'hidden' },
+  rhythmFill: { height: 8 },
+  rhythmStats: { flexDirection: 'row', gap: 20, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth },
+  outputStats: { flexDirection: 'row', gap: 20, padding: 16, borderWidth: StyleSheet.hairlineWidth },
+  resultRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  resultDot: { width: 6, height: 6, borderRadius: 3, marginTop: 8 },
+  resultText: { flex: 1 },
+  insightPair: { flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  insight: { flex: 1, gap: 4, padding: 16 },
+  suggestion: { gap: 8, paddingLeft: 16, borderLeftWidth: 2 },
+  pattern: { gap: 5, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  patternTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
+  skipItem: { gap: 7 },
+  skipTrack: { height: 6, overflow: 'hidden' },
+  skipFill: { height: 6 },
 });

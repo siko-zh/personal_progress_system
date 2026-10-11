@@ -1,0 +1,252 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { OptionRow } from '@/components/option-row';
+import { SectionLabel } from '@/components/section-label';
+import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/ui/button';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SheetScreen } from '@/components/ui/sheet';
+import { TextField } from '@/components/ui/text-field';
+import { ErrorView, LoadingView } from '@/components/ui/states';
+import { useStartSession, type FocusSessionMode } from '@/features/today/use-today';
+import { useAllHabits, useAllTasks } from '@/features/tracking/use-tracking';
+import { hapticSuccess } from '@/lib/haptics';
+import { errorMessage, t, useTranslation } from '@/lib/i18n';
+
+type NumberField = 'planned' | 'focus' | 'shortBreak' | 'longBreak' | 'cycles';
+
+function positiveInteger(value: string, max: number): number | null {
+  if (!/^\d+$/.test(value)) return null;
+  const number = Number(value);
+  return number >= 1 && number <= max ? number : null;
+}
+
+export function FocusCreateScreen() {
+  "use no memo"; // Copy follows the current locale.
+  useTranslation();
+  const router = useRouter();
+  const tasks = useAllTasks();
+  const habits = useAllHabits();
+  const start = useStartSession();
+  const [mode, setMode] = useState<FocusSessionMode>('SIMPLE');
+  const [title, setTitle] = useState('');
+  const [taskId, setTaskId] = useState<string | null>(null);
+  const [habitId, setHabitId] = useState<string | null>(null);
+  const [values, setValues] = useState<Record<NumberField, string>>({
+    planned: '45',
+    focus: '25',
+    shortBreak: '5',
+    longBreak: '15',
+    cycles: '4',
+  });
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  if (tasks.isPending || habits.isPending) {
+    return (
+      <SheetScreen title={t('Set up focus')} eyebrow={t('Focus session')}>
+        <LoadingView text={t('Loading options…')} />
+      </SheetScreen>
+    );
+  }
+
+  const loadError = tasks.error ?? habits.error;
+  if (loadError) {
+    return (
+      <SheetScreen title={t('Set up focus')} eyebrow={t('Focus session')}>
+        <ErrorView
+          message={loadError instanceof Error ? errorMessage(loadError) : t('Request failed')}
+          onRetry={() => {
+            void tasks.refetch();
+            void habits.refetch();
+          }}
+        />
+      </SheetScreen>
+    );
+  }
+
+  const update = (field: NumberField, value: string) =>
+    setValues((current) => ({ ...current, [field]: value }));
+
+  const begin = () => {
+    const plannedMinutes = positiveInteger(values.planned, 1440);
+    const focusMinutes = positiveInteger(values.focus, 180);
+    const shortBreakMinutes = positiveInteger(values.shortBreak, 60);
+    const longBreakMinutes = positiveInteger(values.longBreak, 180);
+    const cyclesBeforeLongBreak = positiveInteger(values.cycles, 12);
+    if (
+      plannedMinutes == null ||
+      (mode === 'POMODORO' &&
+        [focusMinutes, shortBreakMinutes, longBreakMinutes, cyclesBeforeLongBreak].some(
+          (value) => value == null,
+        ))
+    ) {
+      setValidationError(t('Enter valid focus durations'));
+      return;
+    }
+    setValidationError(null);
+    start.mutate(
+      {
+        taskId: taskId ?? undefined,
+        habitId: habitId ?? undefined,
+        title: title.trim() || undefined,
+        mode,
+        plannedMinutes,
+        ...(mode === 'POMODORO'
+          ? {
+              focusMinutes: focusMinutes!,
+              shortBreakMinutes: shortBreakMinutes!,
+              longBreakMinutes: longBreakMinutes!,
+              cyclesBeforeLongBreak: cyclesBeforeLongBreak!,
+            }
+          : {}),
+      },
+      {
+        onSuccess: () => {
+          void hapticSuccess();
+          router.replace('/session');
+        },
+      },
+    );
+  };
+
+  const openTasks = (tasks.data ?? []).filter(
+    (task) => task.status !== 'COMPLETED' && task.status !== 'ARCHIVED',
+  );
+
+  return (
+    <SheetScreen
+      eyebrow={t('Focus session')}
+      title={t('Set up focus')}
+      description={t('Choose a timer and optionally connect the work to an existing action.')}
+      keyboardShouldPersistTaps="handled"
+      footer={
+        <Button
+          title={t('Start focus')}
+          onPress={begin}
+          loading={start.isPending}
+          fullWidth
+          testID="focus-start"
+        />
+      }>
+      <SegmentedControl
+        options={[
+          { value: 'SIMPLE', label: t('Simple timer') },
+          { value: 'POMODORO', label: t('Pomodoro') },
+        ]}
+        value={mode}
+        onChange={(next) => {
+          setMode(next);
+          if (next === 'POMODORO' && values.planned === '45') update('planned', '25');
+        }}
+        testID="focus-mode"
+      />
+
+      <TextField
+        label={t('Title (optional)')}
+        placeholder={t('What are you focusing on?')}
+        value={title}
+        onChangeText={setTitle}
+        testID="focus-title"
+      />
+      <TextField
+        label={t('Planned focus minutes')}
+        value={values.planned}
+        onChangeText={(value) => update('planned', value)}
+        keyboardType="number-pad"
+        testID="focus-planned"
+      />
+
+      {mode === 'POMODORO' ? (
+        <View style={styles.config} testID="pomodoro-config">
+          <SectionLabel>{t('Pomodoro defaults')}</SectionLabel>
+          <View style={styles.fieldRow}>
+            <View style={styles.field}>
+              <TextField
+                label={t('Focus')}
+                value={values.focus}
+                onChangeText={(value) => update('focus', value)}
+                keyboardType="number-pad"
+                testID="focus-block-minutes"
+              />
+            </View>
+            <View style={styles.field}>
+              <TextField
+                label={t('Short break')}
+                value={values.shortBreak}
+                onChangeText={(value) => update('shortBreak', value)}
+                keyboardType="number-pad"
+                testID="focus-short-break"
+              />
+            </View>
+          </View>
+          <View style={styles.fieldRow}>
+            <View style={styles.field}>
+              <TextField
+                label={t('Long break')}
+                value={values.longBreak}
+                onChangeText={(value) => update('longBreak', value)}
+                keyboardType="number-pad"
+                testID="focus-long-break"
+              />
+            </View>
+            <View style={styles.field}>
+              <TextField
+                label={t('Cycles')}
+                value={values.cycles}
+                onChangeText={(value) => update('cycles', value)}
+                keyboardType="number-pad"
+                testID="focus-cycles"
+              />
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      <View style={styles.links}>
+        <SectionLabel>{t('Related task (optional)')}</SectionLabel>
+        {openTasks.map((task) => (
+          <OptionRow
+            key={task.id}
+            title={task.title}
+            meta={task.estimatedMinutes ? t('{{0}}m', task.estimatedMinutes) : null}
+            selected={taskId === task.id}
+            onSelect={() => {
+              setTaskId(taskId === task.id ? null : task.id);
+              setHabitId(null);
+            }}
+            testID={`focus-task-${task.id}`}
+          />
+        ))}
+        <SectionLabel>{t('Related habit (optional)')}</SectionLabel>
+        {(habits.data ?? []).map((habit) => (
+          <OptionRow
+            key={habit.id}
+            title={habit.title}
+            meta={habit.normalTarget ? t('{{0}}m', habit.normalTarget) : null}
+            selected={habitId === habit.id}
+            onSelect={() => {
+              setHabitId(habitId === habit.id ? null : habit.id);
+              setTaskId(null);
+            }}
+            testID={`focus-habit-${habit.id}`}
+          />
+        ))}
+      </View>
+
+      {validationError || start.isError ? (
+        <ThemedText variant="small" color="statusError" testID="focus-error">
+          {validationError ?? errorMessage(start.error)}
+        </ThemedText>
+      ) : null}
+    </SheetScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  config: { gap: 12 },
+  fieldRow: { flexDirection: 'row', gap: 12 },
+  field: { flex: 1 },
+  links: { gap: 8 },
+});

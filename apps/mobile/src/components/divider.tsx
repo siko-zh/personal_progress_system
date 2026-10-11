@@ -13,7 +13,7 @@ export function Divider({ style }: DividerProps) {
     <View
       style={[
         styles.line,
-        { backgroundColor: theme.colors.backgroundSecondary },
+        { backgroundColor: theme.colors.separator },
         style,
       ]}
     />

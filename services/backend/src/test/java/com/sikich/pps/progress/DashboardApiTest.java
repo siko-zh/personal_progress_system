@@ -26,6 +26,10 @@ import com.sikich.pps.planning.task.TaskRepository;
 import com.sikich.pps.planning.task.TaskType;
 import com.sikich.pps.shared.security.JwtTokenService;
 import com.sikich.pps.support.AbstractIntegrationTest;
+import com.sikich.pps.tracking.habit.FrequencyType;
+import com.sikich.pps.tracking.habit.Habit;
+import com.sikich.pps.tracking.habit.MeasurementType;
+import com.sikich.pps.tracking.habit.TargetUnit;
 import com.sikich.pps.tracking.worksession.TrackingMethod;
 import com.sikich.pps.tracking.worksession.WorkSession;
 import com.sikich.pps.tracking.worksession.WorkSessionRepository;
@@ -47,6 +51,12 @@ class DashboardApiTest extends AbstractIntegrationTest {
 
 	@Autowired
 	private WorkSessionRepository workSessionRepository;
+
+	@Autowired
+	private com.sikich.pps.tracking.habit.HabitRepository habitRepository;
+
+	@Autowired
+	private com.sikich.pps.tracking.habit.HabitEntryRepository habitEntryRepository;
 
 	@Autowired
 	private JwtTokenService jwtTokenService;
@@ -108,11 +118,15 @@ class DashboardApiTest extends AbstractIntegrationTest {
 		Task inProgress = createTask("Ongoing", null, null);
 		inProgress.markInProgress();
 		taskRepository.saveAndFlush(inProgress);
+		createTask("Anytime open", null, null);
 
 		mockMvc.perform(get("/api/v1/dashboard/today")
 						.header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.todayTasks.length()").value(2));
+				.andExpect(jsonPath("$.todayTasks.length()").value(4))
+				.andExpect(jsonPath("$.todayTasks[?(@.title == 'Anytime open')]").exists())
+				.andExpect(jsonPath("$.todayTasks[?(@.title == 'Done')]").exists())
+				.andExpect(jsonPath("$.todayTasks[?(@.title == 'Tomorrow')]").doesNotExist());
 	}
 
 	@Test
@@ -120,14 +134,65 @@ class DashboardApiTest extends AbstractIntegrationTest {
 		mockMvc.perform(post("/api/v1/work-sessions")
 						.header("Authorization", "Bearer " + token)
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{}"))
+						.content("""
+								{"title":"Dashboard focus","mode":"POMODORO","plannedMinutes":50,
+								 "focusMinutes":25,"shortBreakMinutes":5,"longBreakMinutes":15,
+								 "cyclesBeforeLongBreak":4}
+								"""))
 				.andExpect(status().isCreated());
 
 		mockMvc.perform(get("/api/v1/dashboard/today")
 						.header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.activeSession").exists())
-				.andExpect(jsonPath("$.activeSession.startedAt").exists());
+				.andExpect(jsonPath("$.activeSession.startedAt").exists())
+				.andExpect(jsonPath("$.activeSession.title").value("Dashboard focus"))
+				.andExpect(jsonPath("$.activeSession.focusMode").value("POMODORO"))
+				.andExpect(jsonPath("$.activeSession.currentPhase").value("FOCUS"))
+				.andExpect(jsonPath("$.activeSession.focusMinutes").value(25))
+				.andExpect(jsonPath("$.activeSession.pausedAt", org.hamcrest.Matchers.nullValue()));
+	}
+
+	@Test
+	void countHabitTodayValueUsesCountsNotMinutes() throws Exception {
+		Habit habit = habitRepository.save(new Habit(
+				UUID.randomUUID(), user.getId(), null, "LeetCode", null,
+				MeasurementType.COUNT, FrequencyType.DAILY, null,
+				2, 1, TargetUnit.TASKS, null, null, null));
+		completeHabitSession(habit.getId(), 45);
+		completeHabitSession(habit.getId(), 35);
+
+		mockMvc.perform(get("/api/v1/dashboard/today")
+						.header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.todayHabits[0].title").value("LeetCode"))
+				.andExpect(jsonPath("$.todayHabits[0].measurementType").value("COUNT"))
+				.andExpect(jsonPath("$.todayHabits[0].todayValue").value(2));
+	}
+
+	@Test
+	void booleanHabitTodayValueIsOneWhenDone() throws Exception {
+		Habit habit = habitRepository.save(new Habit(
+				UUID.randomUUID(), user.getId(), null, "Creatine", null,
+				MeasurementType.BOOLEAN, FrequencyType.DAILY, null,
+				null, null, null, null, null, null));
+		completeHabitSession(habit.getId(), 30);
+
+		mockMvc.perform(get("/api/v1/dashboard/today")
+						.header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.todayHabits[0].measurementType").value("BOOLEAN"))
+				.andExpect(jsonPath("$.todayHabits[0].todayValue").value(0));
+
+		habitEntryRepository.save(new com.sikich.pps.tracking.habit.HabitEntry(
+				UUID.randomUUID(), habit.getId(), user.getId(), LocalDate.now(ZONE),
+				com.sikich.pps.tracking.habit.HabitEntryStatus.DONE, null, null, null));
+
+		mockMvc.perform(get("/api/v1/dashboard/today")
+						.header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.todayHabits[0].todayValue").value(1))
+				.andExpect(jsonPath("$.todayHabits[0].entryStatus").value("DONE"));
 	}
 
 	@Test
@@ -142,6 +207,14 @@ class DashboardApiTest extends AbstractIntegrationTest {
 		var start = date.atTime(10, 0).atZone(ZONE).toInstant();
 		WorkSession session = new WorkSession(
 				UUID.randomUUID(), user.getId(), null, start, TrackingMethod.TIMER);
+		session.complete(start.plus(minutes, ChronoUnit.MINUTES), null);
+		workSessionRepository.saveAndFlush(session);
+	}
+
+	private void completeHabitSession(UUID habitId, int minutes) {
+		var start = LocalDate.now(ZONE).atTime(11, 0).atZone(ZONE).toInstant();
+		WorkSession session = new WorkSession(
+				UUID.randomUUID(), user.getId(), null, habitId, start, TrackingMethod.TIMER);
 		session.complete(start.plus(minutes, ChronoUnit.MINUTES), null);
 		workSessionRepository.saveAndFlush(session);
 	}

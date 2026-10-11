@@ -1,3 +1,4 @@
+import { t, useTranslation, enumLabel, errorMessage } from '@/lib/i18n';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -14,6 +15,8 @@ import { spacing } from '@/theme/spacing';
 import { useReopenTask, useSkipReasons, useSkipTask, useTask } from './use-goals';
 
 export function SkipTaskScreen() {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
   const router = useRouter();
   const { taskId } = useLocalSearchParams<{ taskId: string }>();
   const task = useTask(taskId ?? null);
@@ -27,7 +30,7 @@ export function SkipTaskScreen() {
   if (task.isPending || reasons.isPending) {
     return (
       <Screen>
-        <LoadingView text="Loading…" />
+        <LoadingView text={t("Loading…")} />
       </Screen>
     );
   }
@@ -37,7 +40,7 @@ export function SkipTaskScreen() {
     return (
       <Screen>
         <ErrorView
-          message={loadError instanceof Error ? loadError.message : 'Request failed'}
+          message={loadError instanceof Error ? errorMessage(loadError) : t("Request failed")}
           onRetry={() => {
             void task.refetch();
             void reasons.refetch();
@@ -60,7 +63,7 @@ export function SkipTaskScreen() {
           void hapticCommit();
           router.back();
         },
-        onError: (error) => setServerError(error instanceof Error ? error.message : 'Skip failed'),
+        onError: (error) => setServerError(error instanceof Error ? errorMessage(error) : t("Skip failed")),
       },
     );
   };
@@ -70,26 +73,22 @@ export function SkipTaskScreen() {
     setServerError(null);
     reopenTask.mutate(taskId, {
       onSuccess: () => router.back(),
-      onError: (error) => setServerError(error instanceof Error ? error.message : 'Reopen failed'),
+      onError: (error) => setServerError(error instanceof Error ? errorMessage(error) : t("Reopen failed")),
     });
   };
 
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.list}>
-        <SectionLabel>{skipped ? 'Skipped' : 'Skip task'}</SectionLabel>
+        <SectionLabel>{skipped ? t("Skipped") : t("Skip task")}</SectionLabel>
         <ThemedText variant="title">{task.data.title}</ThemedText>
 
-        <ThemedText variant="body">
-          Skipped today. Your previous progress is still intact. Momentum may dip slightly, but you
-          can restore the pace tomorrow.
-        </ThemedText>
+        <ThemedText variant="body">{t("Skipped today. Your previous progress is still intact. Momentum may dip slightly, but you can restore the pace tomorrow.")}</ThemedText>
 
         {skipped ? (
           <View style={styles.group}>
             {task.data.skipReason ? (
-              <ThemedText variant="small" color="textSecondary">
-                Reason: {task.data.skipReason}
+              <ThemedText variant="small" color="textSecondary">{t("Reason:")}{" "}{enumLabel(task.data.skipReason)}
               </ThemedText>
             ) : null}
             {serverError ? (
@@ -98,7 +97,7 @@ export function SkipTaskScreen() {
               </ThemedText>
             ) : null}
             <Button
-              title="Reopen task"
+              title={t("Reopen task")}
               onPress={onReopen}
               loading={reopenTask.isPending}
               testID="task-reopen"
@@ -113,7 +112,7 @@ export function SkipTaskScreen() {
                   key={option.code}
                   testID={`skip-reason-${option.code}`}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected }}
+                  accessibilityState={{ selected, checked: selected }}
                   onPress={() => setReason(option.code)}
                   style={styles.reasonRow}>
                   <Ionicons
@@ -121,7 +120,7 @@ export function SkipTaskScreen() {
                     size={22}
                     color={selected ? theme.colors.accentPrimary : theme.colors.textSecondary}
                   />
-                  <ThemedText variant="body">{option.label}</ThemedText>
+                  <ThemedText variant="body">{enumLabel(option.code, option.label)}</ThemedText>
                 </Pressable>
               );
             })}
@@ -131,7 +130,7 @@ export function SkipTaskScreen() {
               </ThemedText>
             ) : null}
             <Button
-              title="Confirm skip"
+              title={t("Confirm skip")}
               onPress={onConfirm}
               loading={skipTask.isPending}
               disabled={!reason || busy}
@@ -156,6 +155,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm2,
+    minHeight: 48,
     paddingVertical: spacing.sm,
   },
 });

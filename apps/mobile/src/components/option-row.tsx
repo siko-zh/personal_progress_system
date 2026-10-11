@@ -20,7 +20,9 @@ export function OptionRow({ title, meta, selected, onSelect, testID }: OptionRow
     <Pressable
       testID={testID}
       accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      accessibilityLabel={`${title}. ${meta ?? ''}`.trim()}
+      accessibilityState={{ selected, checked: selected }}
+      aria-checked={selected}
       onPress={onSelect}
       style={styles.row}>
       <Ionicons
@@ -45,6 +47,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm2,
+    minHeight: 48,
     paddingVertical: spacing.sm,
   },
   info: {

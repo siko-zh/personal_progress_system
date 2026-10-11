@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.sikich.pps.planning.task.Task;
 import com.sikich.pps.planning.task.TaskPriority;
+import com.sikich.pps.planning.task.ScheduleSource;
 import com.sikich.pps.planning.task.TaskStatus;
 import com.sikich.pps.planning.task.TaskType;
 import com.sikich.pps.tracking.skipreason.SkipReason;
@@ -13,6 +14,7 @@ public record TaskResponse(
 		UUID id,
 		UUID userId,
 		UUID areaId,
+		UUID habitId,
 		String title,
 		String description,
 		TaskType taskType,
@@ -20,6 +22,7 @@ public record TaskResponse(
 		Integer minimumMinutes,
 		Instant scheduledStart,
 		Instant scheduledEnd,
+		ScheduleSource scheduleSource,
 		TaskStatus status,
 		TaskPriority priority,
 		SkipReason skipReason,
@@ -32,6 +35,7 @@ public record TaskResponse(
 				task.getId(),
 				task.getUserId(),
 				task.getAreaId(),
+				task.getHabitId(),
 				task.getTitle(),
 				task.getDescription(),
 				task.getTaskType(),
@@ -39,6 +43,7 @@ public record TaskResponse(
 				task.getMinimumMinutes(),
 				task.getScheduledStart(),
 				task.getScheduledEnd(),
+				task.getScheduleSource(),
 				task.getStatus(),
 				task.getPriority(),
 				task.getSkipReason(),

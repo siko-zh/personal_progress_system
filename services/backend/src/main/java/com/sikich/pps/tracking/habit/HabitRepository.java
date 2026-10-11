@@ -14,5 +14,7 @@ public interface HabitRepository extends JpaRepository<Habit, UUID> {
 
 	List<Habit> findAllByUserIdAndAreaIdOrderByCreatedAtDesc(UUID userId, UUID areaId);
 
+	List<Habit> findAllByUserIdAndGoalIdOrderByCreatedAtDesc(UUID userId, UUID goalId);
+
 	Optional<Habit> findByIdAndUserId(UUID id, UUID userId);
 }

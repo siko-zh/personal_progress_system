@@ -1,3 +1,4 @@
+import { t, useTranslation, enumLabel, systemMessage, errorMessage } from '@/lib/i18n';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -25,24 +26,31 @@ type InputForm = z.infer<typeof inputSchema>;
 function frequencyText(proposal: HabitProposalDto): string {
   const times =
     proposal.frequencyValue && proposal.frequencyValue > 1 ? ` × ${proposal.frequencyValue}` : '';
-  return `${proposal.frequencyType.toLowerCase().replace(/_/g, ' ')}${times}`;
+  return `${enumLabel(proposal.frequencyType)}${times}`;
 }
 
 function ProposalView({
   proposal,
+  fallbackGoalId,
   fallbackAreaId,
   onCreated,
 }: {
   proposal: HabitProposalDto;
+  fallbackGoalId: string | undefined;
   fallbackAreaId: string | undefined;
   onCreated: () => void;
 }) {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
   const router = useRouter();
   const createHabit = useCreateHabit();
   const [serverError, setServerError] = useState<string | null>(null);
   const areaId = proposal.areaId ?? fallbackAreaId ?? null;
+  const goalId = fallbackGoalId ?? null;
   const canCreate =
-    proposal.measurementType === 'TIME' && proposal.normalTarget !== null && areaId !== null;
+    proposal.measurementType === 'TIME' &&
+    proposal.normalTarget !== null &&
+    (areaId !== null || goalId !== null);
 
   const onCreate = () => {
     if (!canCreate || proposal.normalTarget === null) return;
@@ -50,7 +58,8 @@ function ProposalView({
     createHabit.mutate(
       {
         title: proposal.title,
-        areaId: areaId as string,
+        goalId: goalId ?? undefined,
+        areaId: areaId ?? undefined,
         measurementType: 'TIME',
         frequencyType: proposal.frequencyType ?? 'DAILY',
         frequencyConfig:
@@ -64,34 +73,34 @@ function ProposalView({
       {
         onSuccess: onCreated,
         onError: (error) =>
-          setServerError(error instanceof Error ? error.message : 'Create failed'),
+          setServerError(error instanceof Error ? errorMessage(error) : t("Create failed")),
       },
     );
   };
 
   const onEdit = () => {
     const params = new URLSearchParams({
+      ...(goalId ? { goalId } : {}),
       ...(areaId ? { areaId } : {}),
       title: proposal.title,
       ...(proposal.normalTarget !== null ? { normal: String(proposal.normalTarget) } : {}),
       ...(proposal.minimumTarget !== null ? { minimum: String(proposal.minimumTarget) } : {}),
     });
-    router.push(`/goals/habits/new?${params.toString()}`);
+    router.push(`/habits/new?${params.toString()}`);
   };
 
   return (
     <View style={styles.group}>
       <ThemedText variant="title">{proposal.title}</ThemedText>
       <ThemedText variant="body" color="textSecondary">
-        {proposal.normalTarget !== null ? `${proposal.normalTarget} min` : 'Time-based'} ·{' '}
+        {proposal.normalTarget !== null ? t("{{0}} min", proposal.normalTarget) : t("Time-based")} ·{' '}
         {frequencyText(proposal)}
       </ThemedText>
-      <ThemedText variant="small" color="textSecondary">
-        Area: {proposal.areaTitle ?? proposal.suggestedAreaTitle ?? 'not matched'}
+      <ThemedText variant="small" color="textSecondary">{t("Area:")}{" "}{proposal.areaTitle ?? proposal.suggestedAreaTitle ?? t("not matched")}
       </ThemedText>
       {(proposal.warnings ?? []).map((warning) => (
-        <ThemedText key={warning} variant="small" color="statusWarning">
-          {warning}
+        <ThemedText key={systemMessage(warning)} variant="small" color="statusWarning">
+          {systemMessage(warning)}
         </ThemedText>
       ))}
       {serverError ? (
@@ -100,25 +109,25 @@ function ProposalView({
         </ThemedText>
       ) : null}
       {!canCreate ? (
-        <ThemedText variant="small" color="textSecondary">
-          Direct creation works for time-based habits with a matched area — otherwise use Edit.
-        </ThemedText>
+        <ThemedText variant="small" color="textSecondary">{t("Direct creation works for time-based habits — otherwise use Edit.")}</ThemedText>
       ) : null}
       <Button
-        title="Create plan"
+        title={t("Create plan")}
         onPress={onCreate}
         loading={createHabit.isPending}
         disabled={!canCreate}
         testID="proposal-create"
       />
-      <Button title="Edit" variant="secondary" onPress={onEdit} testID="proposal-edit" />
+      <Button title={t("Edit")} variant="secondary" onPress={onEdit} testID="proposal-edit" />
     </View>
   );
 }
 
 export function AiHabitScreen() {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
   const router = useRouter();
-  const { areaId } = useLocalSearchParams<{ areaId?: string }>();
+  const { goalId, areaId } = useLocalSearchParams<{ goalId?: string; areaId?: string }>();
   const propose = useHabitProposal();
   const [proposal, setProposal] = useState<HabitProposalDto | null>(null);
   const [proposalError, setProposalError] = useState<string | null>(null);
@@ -133,9 +142,9 @@ export function AiHabitScreen() {
       onSuccess: (response) => setProposal(response),
       onError: (error) => {
         if (error instanceof ApiError && error.status === 422) {
-          setProposalError('Could not understand that yet — try shorter, concrete wording.');
+          setProposalError(t("Could not understand that yet — try shorter, concrete wording."));
         } else {
-          setProposalError(error instanceof Error ? error.message : 'Request failed');
+          setProposalError(error instanceof Error ? errorMessage(error) : t("Request failed"));
         }
       },
     });
@@ -149,25 +158,28 @@ export function AiHabitScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.list}>
-        <SectionLabel>New habit with AI</SectionLabel>
-        <ThemedText variant="title">What do you want to work on?</ThemedText>
+      <ScrollView
+        contentContainerStyle={styles.list}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled">
+        <SectionLabel>{t("New habit with AI")}</SectionLabel>
+        <ThemedText variant="title">{t("What do you want to work on?")}</ThemedText>
 
         <Controller
           control={control}
           name="text"
           render={({ field: { value, onChange } }) => (
             <TextField
-              label="Describe it in your own words"
+              label={t("Describe it in your own words")}
               value={value}
               onChangeText={onChange}
-              placeholder="An hour of Spring Boot, three times a week after lunch"
+              placeholder={t("An hour of Spring Boot, three times a week after lunch")}
               testID="ai-habit-input"
             />
           )}
         />
         <Button
-          title="Propose a plan"
+          title={t("Propose a plan")}
           onPress={handleSubmit(onSubmit)}
           loading={propose.isPending}
           testID="ai-habit-submit"
@@ -175,7 +187,7 @@ export function AiHabitScreen() {
 
         {propose.isPending ? (
           <View style={styles.group}>
-            <LoadingView text="Understanding your description…" />
+            <LoadingView text={t("Understanding your description…")} />
           </View>
         ) : null}
 
@@ -186,6 +198,7 @@ export function AiHabitScreen() {
         {proposal && !propose.isPending ? (
           <ProposalView
             proposal={proposal}
+            fallbackGoalId={goalId}
             fallbackAreaId={areaId}
             onCreated={() => router.back()}
           />

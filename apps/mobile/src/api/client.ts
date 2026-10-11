@@ -47,3 +47,12 @@ export async function apiPatch<T>(path: string, body?: unknown): Promise<T> {
   );
   return parseResponse<T>(response);
 }
+
+export async function apiPut<T>(path: string, body?: unknown): Promise<T> {
+  const response = await authedFetch(
+    path,
+    { method: 'PUT', body: body === undefined ? undefined : JSON.stringify(body) },
+    callbacks(),
+  );
+  return parseResponse<T>(response);
+}

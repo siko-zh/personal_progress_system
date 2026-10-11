@@ -1,7 +1,7 @@
 # Personal Progress System — Product, UX, Architecture & AI Coding Specification
 
-**Версия:** 3.0  
-**Дата:** 20 сентября 2026  
+**Версия:** 3.1
+**Дата:** 11 октября 2026
 **Статус:** source of truth for AI-assisted development  
 **Owner:** Sikich  
 **Primary development workflow:** OpenCode + DeepSeek + project skills + selected MCP servers
@@ -29,6 +29,64 @@ USER DESCRIBES INTENT + REAL-LIFE CONSTRAINTS
 The application should minimize configuration burden. The user should not be required to manually fill every field of a habit or schedule before using it.
 
 AI is an assistant for interpretation and planning, not an autonomous controller of the user's schedule. It must propose changes and wait for confirmation.
+
+---
+
+## 0.5. Version 3.1 architecture amendment — accountless local-first
+
+По явному решению владельца продукта PPS является однопользовательским
+**local-first приложением без аккаунта**.
+
+Это изменение имеет приоритет над прежними требованиями об email, регистрации,
+пароле, login/logout, JWT, облачной синхронизации, PostgreSQL как product source
+of truth и Railway как обязательном production runtime. В частности, оно
+заменяет противоречащие требования в §3, §4.1–4.1A, §16–20, §24, §31, §34,
+§41, ADR-002, ADR-006, §49.2, §53.1 и §57.
+
+Целевой пользовательский поток:
+
+```text
+FIRST LAUNCH
+    ↓
+OPTIONAL PERSONALIZATION QUESTIONS
+    ↓
+LOCAL PROFILE + PERSONAL PLAN
+    ↓
+DEVICE-LOCAL DATABASE
+    ↓
+VERSIONED EXPORT / IMPORT BACKUP
+```
+
+Обязательные правила:
+
+1. Пользователь не создаёт аккаунт и не вводит email или пароль.
+2. Данные планирования, трекинга, прогресса, аналитики и настроек хранятся на
+   устройстве и доступны без сети.
+3. Device-local database является product source of truth. Сетевой backend и
+   удалённая БД не требуются для обычного использования приложения.
+4. Cloud sync и multi-device sync отсутствуют. Перенос и восстановление данных
+   выполняются через явный versioned export/import.
+5. Onboarding задаёт короткие, пропускаемые вопросы для первоначальной
+   персонализации; ответы остаются редактируемыми. Персонализация не должна
+   изображать знания, которых у продукта ещё нет.
+6. Внутренний стабильный `workspace_id` допустим только как технический ключ для
+   связей и backup. Он не является пользовательской identity или аккаунтом.
+7. Импорт сначала валидируется и показывает последствия, затем требует явного
+   подтверждения. Ошибка импорта не должна повреждать текущие локальные данные.
+8. AI остаётся опциональной сетевой возможностью. Provider key не встраивается
+   в клиент. Допустим заменяемый stateless relay, который получает только
+   минимальный явно подтверждённый контекст и не хранит пользовательские данные.
+9. Инвариант сохраняется: **AI предлагает → локальный детерминированный код
+   валидирует → пользователь подтверждает → локальные данные изменяются**.
+10. Переход выполняется по repository ports/adapters, без Big Bang удаления
+    рабочего backend. Старый Spring/PostgreSQL/auth контур считается
+    transitional legacy до замены соответствующих mobile repositories.
+
+Целевое локальное хранилище native mobile — SQLite с версионируемыми миграциями.
+Web остаётся средой разработки/визуальной QA; его persistence adapter не должен
+определять архитектуру native приложения.
+
+Подробное решение и этапы миграции: `docs/architecture/adr-010-local-first-no-accounts.md`.
 
 ---
 
@@ -212,7 +270,7 @@ Training
 # 3. Core product modules
 
 ```text
-Identity
+Local Workspace / Onboarding
 Planning
 Tracking
 Progress
@@ -222,10 +280,11 @@ Notifications
 Settings
 ```
 
-Базовая backend-модульность:
+Целевая product-модульность:
 
 ```text
-identity/
+local-data/
+onboarding/
 planning/
 tracking/
 progress/
@@ -235,29 +294,35 @@ notifications/
 shared/
 ```
 
+Существующий `identity/` backend-модуль сохраняется только как transitional
+legacy во время поэтапной миграции и не является частью целевого runtime.
+
 ---
 
 # 4. Domain model
 
-## 4.1. User
+## 4.1. Local Workspace
 
 ```text
 id UUID
-email
-password_hash
 timezone
 locale
+onboarding_completed_at nullable
 created_at
 updated_at
 ```
 
-## 4.1A. User Profile and Personal Preferences
+`id` — локальный технический ключ, а не remote identity. Email, password hash и
+authentication credentials в product model отсутствуют.
 
-The product must have a real user account and profile. Profile data personalizes planning and UX but must remain editable by the user.
+## 4.1A. Local Profile and Personal Preferences
+
+The product has one editable local profile. It personalizes planning and UX
+without creating an account or requiring network access.
 
 ```text
-User
-├── account identity
+Local Workspace
+├── editable local profile
 ├── goals
 ├── habits
 ├── availability profile
@@ -289,7 +354,10 @@ late_evening_avoid = true
 minimum_day_enabled = true
 ```
 
-Do not require the user to fill these fields manually during onboarding. The application may infer optional preferences from behavior later and ask for confirmation before changing persistent preferences.
+Do not require the user to fill every field manually during onboarding. Questions
+must be short, optional and skippable. The application may infer optional
+preferences from behavior later and ask for confirmation before changing
+persistent preferences.
 
 ## 4.2. Goal
 
@@ -1364,34 +1432,37 @@ Do not put business rules in controllers.
 
 # 18. Security
 
-Use:
+The accountless app has no login boundary. Protect local data through platform
+application sandboxing, validated database access, safe import/export handling
+and explicit destructive confirmations.
+
+Use in the target mobile runtime:
 
 ```text
-Spring Security
-JWT access token
-Refresh token strategy
-Password hashing
-Validation
-Ownership checks
-Rate limiting
-CORS
+parameterized SQLite queries
+schema and backup validation
+transactional migrations/import
+minimum necessary OS permissions
+no embedded provider or backend secrets
+explicit local data export/delete controls
 ```
 
-Every resource must verify user ownership.
+If a stateless AI relay is used, it must have its own transport security, abuse
+protection and secret storage. It must not become a user account service or a
+product data store.
 
-Example:
-
-```text
-GET /api/v1/tasks/{id}
-```
-
-must not return another user's task even if the ID is known.
-
-Health data requires particularly careful access control.
+Existing Spring Security/JWT/ownership checks remain required only while legacy
+backend endpoints are still reachable during migration. Health data requires
+particularly careful consent, minimization and local access control.
 
 ---
 
 # 19. API principles
+
+The target application does not require CRUD/auth APIs for ordinary product
+use. Local repositories expose typed domain operations over the device database.
+The endpoints below document the transitional backend and are not target-runtime
+requirements.
 
 Base path:
 
@@ -1402,9 +1473,9 @@ Base path:
 Examples:
 
 ```text
-POST   /auth/register
-POST   /auth/login
-POST   /auth/refresh
+LEGACY POST /auth/register
+LEGACY POST /auth/login
+LEGACY POST /auth/refresh
 
 GET    /goals
 POST   /goals
@@ -1637,16 +1708,19 @@ Notification limits must be configurable.
 
 # 24. Deployment
 
-## 24.1. Local
+## 24.1. Product runtime
 
 ```text
-Docker Compose
-├── Spring Boot
-├── PostgreSQL
-└── Redis
+Expo native application
+└── device-local SQLite database
 ```
 
-Kafka can be added to the local compose only when the Kafka phase begins.
+Normal product use, including planning, tracking, progress and analytics, must
+work without Docker, backend availability or network access.
+
+Docker Compose remains a transitional backend development environment until the
+local repository migration is complete. Kafka and Redis must not be added to
+the target runtime without a new concrete requirement.
 
 ## 24.2. Repository
 
@@ -1675,24 +1749,26 @@ Docker build
 
 ## 24.4. Production
 
-Railway is the recommended first production platform.
+The native app package and its local database are the production product
+runtime. Railway is not required for data persistence, authentication or core
+features.
 
 ```text
-Railway project
-├── backend
-├── PostgreSQL
-└── Redis
+App Store / internal distribution
+└── accountless Expo native application
 ```
 
-Later:
+An optional network deployment may contain only capabilities that inherently
+need a server, such as an AI provider relay:
 
 ```text
-Kafka
-workers
-additional services
+stateless AI relay
+├── provider secret storage
+├── request validation / rate limits
+└── no product database and no retained personal context
 ```
 
-Reason: the project benefits from managed deployment while development focus remains on product and Java backend rather than infrastructure operations.
+Provider/platform selection for such a relay is a separate future decision.
 
 ## 24.5. Environment configuration
 
@@ -1707,6 +1783,10 @@ REDIS_URL
 HUAWEI_*_CONFIG
 APP_BASE_URL
 ```
+
+The first three values above are legacy-backend configuration during migration,
+not requirements of the target accountless app. AI provider keys must never be
+included in the mobile bundle.
 
 ---
 
@@ -2161,13 +2241,14 @@ The root `AGENTS.md` must tell the coding agent:
 
 ## MUST HAVE
 
-### Authentication
+### Local onboarding and data ownership
 
 ```text
-register
-login
-refresh
-logout/revoke strategy
+no account, email or password
+short optional personalization questions
+device-local persistence and migrations
+versioned export/import backup
+local data deletion with explicit confirmation
 ```
 
 ### Goals
@@ -2301,7 +2382,7 @@ mobile skeleton
 ## Phase 1 — Data model
 
 ```text
-User
+Local Workspace / Profile
 Goal
 Area
 Task
@@ -2310,14 +2391,14 @@ Habit
 Schedule
 ```
 
-## Phase 2 — Auth
+## Phase 2 — Local-first foundation
 
 ```text
-register
-login
-JWT
-refresh
-ownership
+SQLite schema + migrations
+repository ports/adapters
+onboarding state
+export/import backup
+local data lifecycle
 ```
 
 ## Phase 3 — Tracking
@@ -2380,12 +2461,11 @@ accessibility
 ## Phase 9 — Production
 
 ```text
-Docker
+native build/distribution
 GitHub Actions
-Railway
-PostgreSQL
-Redis
-monitoring/logging basics
+local migration/backup verification
+privacy and data-loss QA
+optional stateless AI relay only if required
 ```
 
 ## Phase 10 — Huawei
@@ -2614,6 +2694,9 @@ API/controller
 security/authorization
 ```
 
+Backend coverage remains a migration safety net while legacy backend adapters
+exist; it is not a release dependency after all core repositories are local.
+
 Priority tests:
 
 ```text
@@ -2623,7 +2706,8 @@ Recovery activation
 Daily timezone boundaries
 Weekly aggregation
 X→Y sample suppression
-User ownership
+Local migration and referential integrity
+Backup validation and atomic import
 ```
 
 ## Mobile
@@ -2641,13 +2725,15 @@ Expo visual verification
 At least the critical journey:
 
 ```text
-register
+complete or skip onboarding questions
 → create goal
 → create task
 → run session
 → complete session
 → Momentum updates
 → weekly report reflects session
+→ export backup
+→ restore backup into a clean local database
 ```
 
 ---
@@ -2683,7 +2769,10 @@ Do not log passwords, JWTs, health payloads or other secrets.
 
 ## ADR-002
 
-**PostgreSQL is source of truth.**
+**Superseded by ADR-010: device-local storage is product source of truth.**
+
+PostgreSQL remains a legacy migration aid only while backend repositories are
+still in use.
 
 ## ADR-003
 
@@ -2699,7 +2788,10 @@ Do not log passwords, JWTs, health payloads or other secrets.
 
 ## ADR-006
 
-**Railway is initial production platform.**
+**Superseded by ADR-010: the native app is the production runtime.**
+
+Any future hosting choice applies only to optional stateless network
+capabilities and requires a separate decision.
 
 ## ADR-007
 
@@ -2712,6 +2804,11 @@ Do not log passwords, JWTs, health payloads or other secrets.
 ## ADR-009
 
 **Figma is UI source of truth; Expo MCP is used for implementation verification where supported.**
+
+## ADR-010
+
+**PPS is accountless and local-first: device-local data is authoritative;
+backup/transfer uses explicit versioned export/import; cloud sync is absent.**
 
 ---
 

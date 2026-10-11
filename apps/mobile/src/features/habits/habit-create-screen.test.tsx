@@ -3,6 +3,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { useAuth } from '@/store/auth';
+import { useLocaleStore } from '@/store/locale';
 import { HabitCreateScreen } from './habit-create-screen';
 
 jest.mock('expo-router', () => ({
@@ -18,7 +19,7 @@ const jsonResponse = (status: number, body: unknown) =>
   }) as Response;
 
 async function renderCreate() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -28,6 +29,7 @@ async function renderCreate() {
 describe('HabitCreateScreen', () => {
   beforeEach(() => {
     useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
+    useLocaleStore.setState({ locale: 'en' });
   });
 
   it('creates a TIME habit with targets', async () => {

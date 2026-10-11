@@ -1,16 +1,22 @@
-import { ActivityIndicator, Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import type { ReactNode } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
+export type ButtonSize = 'sm' | 'md';
 
 export type ButtonProps = {
   title: string;
   onPress: () => void;
   variant?: ButtonVariant;
+  size?: ButtonSize;
   disabled?: boolean;
   loading?: boolean;
+  icon?: ReactNode;
+  fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
@@ -19,18 +25,24 @@ export function Button({
   title,
   onPress,
   variant = 'primary',
+  size = 'md',
   disabled = false,
   loading = false,
+  icon,
+  fullWidth = false,
   style,
   testID,
 }: ButtonProps) {
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
   const inactive = disabled || loading;
+  const compact = size === 'sm';
 
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={title}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}
@@ -43,24 +55,40 @@ export function Button({
               : variant === 'secondary'
                 ? theme.colors.backgroundSecondary
                 : 'transparent',
+          borderColor:
+            variant === 'secondary' ? theme.colors.separator : 'transparent',
+          borderWidth: variant === 'secondary' ? StyleSheet.hairlineWidth : 0,
           borderRadius: theme.radius.md,
-          paddingVertical: theme.spacing.sm,
-          paddingHorizontal: theme.spacing.md,
+          paddingVertical: compact ? theme.spacing.xs : theme.spacing.sm,
+          paddingHorizontal: compact ? theme.spacing.sm : theme.spacing.md,
+          minHeight: 48,
           opacity: inactive ? 0.5 : pressed ? 0.85 : 1,
+          alignSelf: fullWidth ? 'stretch' : 'flex-start',
+          transform: [{ scale: pressed && !inactive && !reducedMotion ? 0.985 : 1 }],
         },
         style,
       ]}>
       {loading ? (
         <ActivityIndicator
           color={variant === 'primary' ? theme.colors.accentContrast : theme.colors.accentPrimary}
+          size="small"
         />
       ) : (
-        <ThemedText
-          variant="subtitle"
-          color={variant === 'primary' ? 'accentContrast' : variant === 'secondary' ? 'textPrimary' : 'accentPrimary'}
-          style={styles.label}>
-          {title}
-        </ThemedText>
+        <View style={styles.content}>
+          {icon}
+          <ThemedText
+            variant={compact ? 'small' : 'subtitle'}
+            color={
+              variant === 'primary'
+                ? 'accentContrast'
+                : variant === 'secondary'
+                  ? 'textPrimary'
+                  : 'accentPrimary'
+            }
+            style={[styles.label, compact && styles.labelCompact]}>
+            {title}
+          </ThemedText>
+        </View>
       )}
     </Pressable>
   );
@@ -68,11 +96,22 @@ export function Button({
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
+    alignSelf: 'flex-start',
+    overflow: 'hidden',
+  },
+  content: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
   label: {
     textAlign: 'center',
+    fontWeight: '600',
+  },
+  labelCompact: {
+    fontWeight: '600',
   },
 });

@@ -60,6 +60,21 @@ public class WorkSessionController {
 		workSessionService.abandonSession(currentUser.id(), id);
 	}
 
+	@PostMapping("/{id}/pause")
+	public WorkSessionResponse pause(@PathVariable UUID id) {
+		return workSessionService.pauseSession(currentUser.id(), id);
+	}
+
+	@PostMapping("/{id}/resume")
+	public WorkSessionResponse resume(@PathVariable UUID id) {
+		return workSessionService.resumeSession(currentUser.id(), id);
+	}
+
+	@PostMapping("/{id}/next-phase")
+	public WorkSessionResponse nextPhase(@PathVariable UUID id) {
+		return workSessionService.advancePhase(currentUser.id(), id);
+	}
+
 	@PostMapping("/manual")
 	@ResponseStatus(HttpStatus.CREATED)
 	public WorkSessionResponse createManual(

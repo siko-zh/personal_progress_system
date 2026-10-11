@@ -1,0 +1,254 @@
+import { bootstrapLocalData } from '../bootstrap';
+import type {
+  LocalDatabase,
+  LocalSqlExecutor,
+  LocalSqlRunResult,
+  LocalSqlValue,
+} from '../database';
+import { LocalPlanningEntityNotFoundError } from '../planning';
+import { LocalSessionAlreadyActiveError } from '../tracking';
+
+type NodeSqliteStatement = {
+  run(...parameters: LocalSqlValue[]): { changes: number | bigint; lastInsertRowid: number | bigint };
+  get(...parameters: LocalSqlValue[]): unknown;
+  all(...parameters: LocalSqlValue[]): unknown[];
+};
+
+type NodeSqliteDatabase = {
+  exec(sql: string): void;
+  prepare(sql: string): NodeSqliteStatement;
+  close(): void;
+};
+
+declare const require: (moduleName: string) => unknown;
+
+const { DatabaseSync } = require('node:sqlite') as {
+  DatabaseSync: new (filename: string) => NodeSqliteDatabase;
+};
+
+function nodeValues(parameters: readonly LocalSqlValue[]): LocalSqlValue[] {
+  return [...parameters];
+}
+
+class NodeSqliteLocalDatabase implements LocalDatabase {
+  private readonly database = new DatabaseSync(':memory:');
+
+  async exec(sql: string): Promise<void> {
+    this.database.exec(sql);
+  }
+
+  async run(
+    sql: string,
+    parameters: readonly LocalSqlValue[] = [],
+  ): Promise<LocalSqlRunResult> {
+    const result = this.database.prepare(sql).run(...nodeValues(parameters));
+    return {
+      changes: Number(result.changes),
+      lastInsertRowId: Number(result.lastInsertRowid),
+    };
+  }
+
+  async first<T>(sql: string, parameters: readonly LocalSqlValue[] = []): Promise<T | null> {
+    return (this.database.prepare(sql).get(...nodeValues(parameters)) as T | undefined) ?? null;
+  }
+
+  async all<T>(sql: string, parameters: readonly LocalSqlValue[] = []): Promise<T[]> {
+    return this.database.prepare(sql).all(...nodeValues(parameters)) as T[];
+  }
+
+  async transaction(task: (transaction: LocalSqlExecutor) => Promise<void>): Promise<void> {
+    this.database.exec('BEGIN IMMEDIATE');
+    try {
+      await task(this);
+      this.database.exec('COMMIT');
+    } catch (error) {
+      this.database.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  close(): void {
+    this.database.close();
+  }
+}
+
+describe('SqliteLocalPlanningRepository integration', () => {
+  it('round-trips the planning hierarchy through the real SQLite schema', async () => {
+    const database = new NodeSqliteLocalDatabase();
+    const ids = ['workspace-1', 'goal-1', 'area-1', 'habit-1', 'task-1', 'rule-1', 'fixed-1'];
+    let minute = 0;
+
+    try {
+      const context = await bootstrapLocalData(async () => database, {
+        idFactory: () => ids.shift() ?? `id-${minute}`,
+        migrationClock: () => '2026-10-11T09:00:00.000Z',
+        repositoryClock: () =>
+          `2026-10-11T10:${String(minute++).padStart(2, '0')}:00.000Z`,
+      });
+      await context.repositories.workspace.create({ locale: 'ru', timezone: 'Asia/Almaty' });
+      const planning = context.repositories.planning;
+
+      const goal = await planning.createGoal({ title: 'Backend career', priority: 'HIGH' });
+      const area = await planning.createArea({ goalId: goal.id, title: 'Spring' });
+      const habit = await planning.createHabit({
+        goalId: goal.id,
+        areaId: area.id,
+        title: 'Study Spring',
+        measurementType: 'TIME',
+        frequencyType: 'TIMES_PER_WEEK',
+        normalTarget: 60,
+        minimumTarget: 20,
+        targetUnit: 'MINUTES',
+      });
+      const task = await planning.createTask({
+        areaId: area.id,
+        habitId: habit.id,
+        title: 'Implement local repository',
+        estimatedMinutes: 60,
+        minimumMinutes: 20,
+        scheduledStart: '2026-10-12T08:00:00.000Z',
+        scheduledEnd: '2026-10-12T09:00:00.000Z',
+        scheduleSource: 'MANUAL',
+      });
+      const rule = await planning.createAvailabilityRule({
+        dayOfWeek: 1,
+        startTime: '13:00',
+        endTime: '17:00',
+        kind: 'PREFERRED',
+      });
+      const fixed = await planning.createFixedCommitment({
+        title: 'Training',
+        dayOfWeek: 1,
+        startTime: '19:00',
+        endTime: '21:00',
+      });
+
+      expect(await planning.listGoals('ACTIVE')).toEqual([goal]);
+      expect(await planning.listAreas(goal.id)).toEqual([area]);
+      expect(await planning.listHabits({ areaId: area.id, active: true })).toEqual([habit]);
+      expect(await planning.listTasks({ habitId: habit.id })).toEqual([task]);
+      expect(await planning.listAvailabilityRules(true)).toEqual([rule]);
+      expect(await planning.listFixedCommitments()).toEqual([fixed]);
+
+      const archivedHabit = await planning.updateHabit(habit.id, { active: false });
+      const completedTask = await planning.updateTask(task.id, { status: 'COMPLETED' });
+      expect(archivedHabit.active).toBe(false);
+      expect(completedTask.completedAt).not.toBeNull();
+
+      await planning.deleteFixedCommitment(fixed.id);
+      expect(await planning.listFixedCommitments()).toEqual([]);
+      await expect(planning.deleteFixedCommitment(fixed.id)).rejects.toBeInstanceOf(
+        LocalPlanningEntityNotFoundError,
+      );
+    } finally {
+      database.close();
+    }
+  });
+
+  it('persists offline tracking, habit history and immutable session labels in SQLite', async () => {
+    const database = new NodeSqliteLocalDatabase();
+    const ids = [
+      'workspace-1',
+      'goal-1',
+      'area-1',
+      'habit-1',
+      'task-1',
+      'session-1',
+      'entry-1',
+    ];
+    let now = '2026-10-11T08:00:00.000Z';
+
+    try {
+      const options = {
+        idFactory: () => ids.shift() ?? 'generated-id',
+        migrationClock: () => '2026-10-11T07:00:00.000Z',
+        repositoryClock: () => now,
+        today: () => '2026-10-11',
+      };
+      const context = await bootstrapLocalData(async () => database, options);
+      await context.repositories.workspace.create({ locale: 'ru', timezone: 'Asia/Almaty' });
+      const goal = await context.repositories.planning.createGoal({ title: 'Original goal' });
+      const area = await context.repositories.planning.createArea({
+        goalId: goal.id,
+        title: 'Area',
+      });
+      const habit = await context.repositories.planning.createHabit({
+        goalId: goal.id,
+        areaId: area.id,
+        title: 'Original habit',
+        measurementType: 'TIME',
+        frequencyType: 'DAILY',
+        normalTarget: 60,
+        minimumTarget: 20,
+        targetUnit: 'MINUTES',
+      });
+      const task = await context.repositories.planning.createTask({
+        areaId: area.id,
+        habitId: habit.id,
+        title: 'Original task',
+        estimatedMinutes: 45,
+      });
+
+      now = '2026-10-11T10:00:00.000Z';
+      const started = await context.repositories.tracking.startSession({ taskId: task.id });
+      await expect(
+        context.repositories.tracking.startSession({ title: 'Second' }),
+      ).rejects.toBeInstanceOf(LocalSessionAlreadyActiveError);
+
+      const reopened = await bootstrapLocalData(async () => database, options);
+      expect(await reopened.repositories.tracking.getActiveSession()).toEqual(started);
+      now = '2026-10-11T10:15:00.000Z';
+      await reopened.repositories.tracking.pauseSession(started.id);
+      now = '2026-10-11T10:20:00.000Z';
+      await reopened.repositories.tracking.resumeSession(started.id);
+      now = '2026-10-11T10:50:00.000Z';
+      const completed = await reopened.repositories.tracking.completeSession(started.id, {
+        resultNote: 'Stored on device',
+        completeTask: true,
+      });
+      expect(completed).toMatchObject({
+        focusedSeconds: 2700,
+        durationMinutes: 45,
+        status: 'COMPLETED',
+      });
+      expect(await reopened.repositories.planning.getTask(task.id)).toMatchObject({
+        status: 'COMPLETED',
+      });
+
+      now = '2026-10-11T10:51:00.000Z';
+      const entry = await reopened.repositories.tracking.upsertHabitEntry({
+        habitId: habit.id,
+        localDate: '2026-10-11',
+        status: 'MINIMUM',
+        value: 20,
+        note: 'Kept the chain',
+      });
+      now = '2026-10-11T10:52:00.000Z';
+      const replaced = await reopened.repositories.tracking.upsertHabitEntry({
+        habitId: habit.id,
+        localDate: '2026-10-11',
+        status: 'DONE',
+        value: 60,
+      });
+      expect(replaced).toMatchObject({ id: entry.id, createdAt: entry.createdAt });
+
+      await reopened.repositories.planning.updateTask(task.id, { title: 'Renamed task' });
+      await reopened.repositories.planning.updateHabit(habit.id, {
+        title: 'Renamed habit',
+        normalTarget: 90,
+        minimumTarget: 30,
+      });
+      await reopened.repositories.planning.updateGoal(goal.id, { title: 'Renamed goal' });
+      expect((await reopened.repositories.tracking.listSessions())[0]).toMatchObject({
+        taskTitle: 'Original task',
+        habitTitle: 'Original habit',
+        goalTitle: 'Original goal',
+      });
+      expect(await reopened.repositories.tracking.listHabitEntries(habit.id)).toEqual([
+        replaced,
+      ]);
+    } finally {
+      database.close();
+    }
+  });
+});

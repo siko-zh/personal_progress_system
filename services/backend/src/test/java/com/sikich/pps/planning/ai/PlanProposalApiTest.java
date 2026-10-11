@@ -247,6 +247,27 @@ class PlanProposalApiTest extends AbstractIntegrationTest {
 	}
 
 	@Test
+	void minimumTargetIsProposedWhenNormalDoesNotFit() throws Exception {
+		Habit constrained = habitRepository.save(new Habit(
+				UUID.randomUUID(), user2.getId(), null, "English", null,
+				MeasurementType.TIME, FrequencyType.DAILY, null,
+				60, 20, TargetUnit.MINUTES, null, null, null));
+		ruleRepository.save(new AvailabilityRule(UUID.randomUUID(), user2.getId(), 1,
+				LocalTime.of(20, 0), LocalTime.of(20, 25), AvailabilityKind.AVAILABLE,
+				AvailabilitySource.MANUAL));
+
+		mockMvc.perform(post("/api/v1/planning/proposals")
+					.header("Authorization", "Bearer " + token2)
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("{\"habitId\":\"%s\",\"weekStart\":\"2026-09-21\",\"horizonDays\":1}"
+							.formatted(constrained.getId())))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.candidates.length()").value(1))
+				.andExpect(jsonPath("$.candidates[0].durationMinutes").value(20))
+				.andExpect(jsonPath("$.warnings[0]").value(org.hamcrest.Matchers.containsString("Minimum")));
+	}
+
+	@Test
 	void foreignHabitIsRejected() throws Exception {
 		mockMvc.perform(post("/api/v1/planning/proposals")
 						.header("Authorization", "Bearer " + token2)
@@ -276,7 +297,78 @@ class PlanProposalApiTest extends AbstractIntegrationTest {
 		assertEquals(2, tasks.size());
 		assertEquals("Study Java", tasks.get(0).getTitle());
 		assertNull(tasks.get(0).getAreaId());
+		assertEquals(habit.getId(), tasks.get(0).getHabitId());
+		assertEquals(com.sikich.pps.planning.task.ScheduleSource.AI_PROPOSAL,
+				tasks.get(0).getScheduleSource());
 		assertEquals(60, tasks.get(0).getEstimatedMinutes());
+	}
+
+	@Test
+	void acceptUsesEditedSlotAfterDeterministicValidation() throws Exception {
+		PlanProposalResponse proposal = createProposal(token1);
+		String slotId = proposal.candidates().get(0).id().toString();
+
+		mockMvc.perform(post("/api/v1/planning/proposals/" + proposal.id() + "/accept")
+					.header("Authorization", "Bearer " + token1)
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("""
+							{"slotIds":["%s"],"slotOverrides":[{
+							  "slotId":"%s","date":"2026-09-21",
+							  "startTime":"15:00","endTime":"16:00"
+							}]}
+							""".formatted(slotId, slotId)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("ACCEPTED"));
+
+		Task created = taskRepository.findAllByUserIdOrderByCreatedAtDesc(user1.getId()).getFirst();
+		assertEquals(MONDAY.atTime(15, 0),
+				created.getScheduledStart().atZone(ZoneId.of("Europe/Prague")).toLocalDateTime());
+		assertEquals(MONDAY.atTime(16, 0),
+				created.getScheduledEnd().atZone(ZoneId.of("Europe/Prague")).toLocalDateTime());
+	}
+
+	@Test
+	void acceptRejectsEditedSlotThatConflictsWithFixedCommitment() throws Exception {
+		PlanProposalResponse proposal = createProposal(token1);
+		String slotId = proposal.candidates().get(0).id().toString();
+		commitmentRepository.save(new FixedCommitment(
+				UUID.randomUUID(), user1.getId(), "Review",
+				MONDAY, null, LocalTime.of(15, 0), LocalTime.of(16, 0),
+				AvailabilitySource.MANUAL));
+
+		mockMvc.perform(post("/api/v1/planning/proposals/" + proposal.id() + "/accept")
+					.header("Authorization", "Bearer " + token1)
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("""
+							{"slotIds":["%s"],"slotOverrides":[{
+							  "slotId":"%s","date":"2026-09-21",
+							  "startTime":"15:00","endTime":"16:00"
+							}]}
+							""".formatted(slotId, slotId)))
+				.andExpect(status().isUnprocessableEntity())
+				.andExpect(jsonPath("$.code").value("invalid_proposal"));
+
+		assertEquals(0, taskRepository.findAllByUserIdOrderByCreatedAtDesc(user1.getId()).size());
+	}
+
+	@Test
+	void acceptRevalidatesOriginalSlotAgainstCurrentSchedule() throws Exception {
+		PlanProposalResponse proposal = createProposal(token1);
+		CandidateSlot slot = proposal.candidates().getFirst();
+		ZoneId zone = ZoneId.of("Europe/Prague");
+		taskRepository.save(new Task(
+				UUID.randomUUID(), user1.getId(), null, "New conflict", null,
+				TaskType.DEEP_WORK, slot.durationMinutes(), null,
+				slot.date().atTime(slot.startTime()).atZone(zone).toInstant(),
+				slot.date().atTime(slot.endTime()).atZone(zone).toInstant(),
+				TaskPriority.HIGH));
+
+		mockMvc.perform(post("/api/v1/planning/proposals/" + proposal.id() + "/accept")
+					.header("Authorization", "Bearer " + token1)
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("{\"slotIds\":[\"%s\"]}".formatted(slot.id())))
+				.andExpect(status().isUnprocessableEntity())
+				.andExpect(jsonPath("$.code").value("invalid_proposal"));
 	}
 
 	@Test

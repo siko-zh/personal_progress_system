@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { apiGet } from '@/api/client';
+import { getDeviceLocalData } from '@/local-data/native';
 import type { WorkSessionListItemDto } from './types';
 
 export function useSessions(limit = 50) {
   return useQuery({
     queryKey: ['sessions', limit],
-    queryFn: () => apiGet<WorkSessionListItemDto[]>(`/work-sessions?limit=${limit}`),
+    queryFn: async (): Promise<WorkSessionListItemDto[]> => {
+      const { repositories } = await getDeviceLocalData();
+      return repositories.tracking.listSessions(limit);
+    },
   });
 }

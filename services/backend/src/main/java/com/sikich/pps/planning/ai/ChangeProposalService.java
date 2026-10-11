@@ -298,6 +298,7 @@ public class ChangeProposalService {
 		return new UpdateHabitRequest(
 				(String) after.get("title"),
 				(String) after.get("description"),
+				after.get("goalId") != null ? UUID.fromString((String) after.get("goalId")) : null,
 				after.get("areaId") != null ? UUID.fromString((String) after.get("areaId")) : null,
 				after.get("measurementType") != null
 						? MeasurementType.valueOf((String) after.get("measurementType")) : null,
