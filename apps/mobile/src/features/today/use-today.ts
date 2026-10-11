@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { apiGet, apiPost } from '@/api/client';
-import type { DashboardTodayDto, WorkSessionDto } from './types';
+import { invalidateLocalQueries, localRepositories, withLocalData } from '@/local-data/access';
+import { loadTodayDashboard } from './today-read-model';
+import type { WorkSessionDto } from './types';
 
 const TODAY_KEY = ['dashboard', 'today'];
 
 export function useTodayDashboard() {
   return useQuery({
     queryKey: TODAY_KEY,
-    queryFn: () => apiGet<DashboardTodayDto>('/dashboard/today'),
+    queryFn: () => withLocalData(loadTodayDashboard),
   });
 }
 
@@ -29,38 +30,34 @@ export type FocusSessionMode = 'SIMPLE' | 'POMODORO';
 export function useStartSession() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (target?: StartSessionTarget) => {
-      const payload = {
+    mutationFn: async (target?: StartSessionTarget): Promise<WorkSessionDto> => {
+      const { tracking } = await localRepositories();
+      return tracking.startSession({
         taskId: target?.taskId ?? null,
-        habitId: target?.habitId ?? null,
-        ...(target?.title ? { title: target.title } : {}),
-        ...(target?.mode ? { mode: target.mode } : {}),
+        ...(target?.habitId !== undefined ? { habitId: target.habitId } : {}),
+        title: target?.title ?? null,
+        mode: target?.mode,
         ...(target?.plannedMinutes != null ? { plannedMinutes: target.plannedMinutes } : {}),
-        ...(target?.focusMinutes != null ? { focusMinutes: target.focusMinutes } : {}),
-        ...(target?.shortBreakMinutes != null
-          ? { shortBreakMinutes: target.shortBreakMinutes }
-          : {}),
-        ...(target?.longBreakMinutes != null ? { longBreakMinutes: target.longBreakMinutes } : {}),
-        ...(target?.cyclesBeforeLongBreak != null
-          ? { cyclesBeforeLongBreak: target.cyclesBeforeLongBreak }
-          : {}),
-      };
-      return apiPost<WorkSessionDto>('/work-sessions', payload);
+        focusMinutes: target?.focusMinutes,
+        shortBreakMinutes: target?.shortBreakMinutes,
+        longBreakMinutes: target?.longBreakMinutes,
+        cyclesBeforeLongBreak: target?.cyclesBeforeLongBreak,
+      });
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-    },
+    onSuccess: () => invalidateLocalQueries(queryClient),
   });
 }
 
 function useSessionCommand(command: 'pause' | 'resume' | 'next-phase') {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (sessionId: string) =>
-      apiPost<WorkSessionDto>(`/work-sessions/${sessionId}/${command}`, {}),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    mutationFn: async (sessionId: string): Promise<WorkSessionDto> => {
+      const { tracking } = await localRepositories();
+      if (command === 'pause') return tracking.pauseSession(sessionId);
+      if (command === 'resume') return tracking.resumeSession(sessionId);
+      return tracking.advanceSessionPhase(sessionId);
     },
+    onSuccess: () => invalidateLocalQueries(queryClient),
   });
 }
 
@@ -79,7 +76,7 @@ export function useNextSessionPhase() {
 export function useCompleteSession() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       sessionId,
       resultNote,
       completeTask,
@@ -87,26 +84,24 @@ export function useCompleteSession() {
       sessionId: string;
       resultNote?: string;
       completeTask?: boolean;
-    }) =>
-      apiPost<WorkSessionDto>(`/work-sessions/${sessionId}/complete`, {
-        resultNote: resultNote || null,
+    }): Promise<WorkSessionDto> => {
+      const { tracking } = await localRepositories();
+      return tracking.completeSession(sessionId, {
+        resultNote: resultNote?.trim() || null,
         completeTask: completeTask ?? false,
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      void queryClient.invalidateQueries({ queryKey: ['sessions'] });
-      void queryClient.invalidateQueries({ queryKey: ['progress'] });
+      });
     },
+    onSuccess: () => invalidateLocalQueries(queryClient),
   });
 }
 
 export function useAbandonSession() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (sessionId: string) => apiPost<void>(`/work-sessions/${sessionId}/abandon`, {}),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      void queryClient.invalidateQueries({ queryKey: ['sessions'] });
+    mutationFn: async (sessionId: string): Promise<WorkSessionDto> => {
+      const { tracking } = await localRepositories();
+      return tracking.abandonSession(sessionId);
     },
+    onSuccess: () => invalidateLocalQueries(queryClient),
   });
 }

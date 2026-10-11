@@ -20,7 +20,6 @@ import { RecoveryCard } from '@/features/recovery/recovery-card';
 import { PlanningView } from '@/features/planning/planning-view';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticCommit, hapticSuccess } from '@/lib/haptics';
-import { localDateToday } from '@/lib/date';
 import { useLogHabitEntry } from '@/features/habits/use-habits';
 import {
   useStartSession,
@@ -383,7 +382,7 @@ export function TodayScreen() {
     logEntry.mutate(
       {
         habitId: habit.id,
-        localDate: localDateToday(),
+        localDate: data.date,
         status: 'DONE',
         ...(isBoolean
           ? {}
@@ -398,7 +397,7 @@ export function TodayScreen() {
     logEntry.mutate(
       {
         habitId: habit.id,
-        localDate: localDateToday(),
+        localDate: data.date,
         status: 'MINIMUM',
         value: Math.max(habit.todayValue, habit.minimumTarget ?? habit.todayValue),
       },
@@ -411,7 +410,7 @@ export function TodayScreen() {
     logEntry.mutate(
       {
         habitId,
-        localDate: localDateToday(),
+        localDate: data.date,
         status: 'SKIPPED',
         skipReason: 'OTHER',
       },

@@ -1,7 +1,10 @@
 import { createLocalId, type LocalClock, type LocalIdFactory, utcNow } from './id';
 import {
+  diffHabit,
   InvalidLocalPlanningDataError,
   LocalPlanningEntityNotFoundError,
+  type LocalHabitRevision,
+  type LocalHabitRevisionSource,
   type CreateLocalArea,
   type CreateLocalAvailabilityRule,
   type CreateLocalFixedCommitment,
@@ -27,6 +30,7 @@ import {
   type UpdateLocalTask,
 } from './planning';
 import {
+  applyTaskStatusSemantics,
   assertAvailabilityRule,
   assertDateOrder,
   assertFixedCommitment,
@@ -58,6 +62,7 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
   private readonly habits = new Map<string, LocalHabit>();
   private readonly availabilityRules = new Map<string, LocalAvailabilityRule>();
   private readonly fixedCommitments = new Map<string, LocalFixedCommitment>();
+  private readonly habitRevisions: LocalHabitRevision[] = [];
   private readonly idFactory: LocalIdFactory;
   private readonly clock: LocalClock;
 
@@ -198,13 +203,7 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
     const updated = mergeDefined<LocalTask>(current, input);
     const now = this.clock();
     if (input.title !== undefined) updated.title = requireTitle(input.title);
-    if (input.status === 'COMPLETED' && input.completedAt === undefined) {
-      updated.completedAt = now;
-    }
-    if (input.status === 'TODO') {
-      updated.completedAt = null;
-      updated.skipReason = null;
-    }
+    applyTaskStatusSemantics(current, updated, input, now);
     if (updated.scheduledStart === null && updated.scheduledEnd === null) {
       updated.scheduleSource = null;
     }
@@ -259,15 +258,37 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
     return copy(habit);
   }
 
-  async updateHabit(id: string, input: UpdateLocalHabit): Promise<LocalHabit> {
+  async updateHabit(
+    id: string,
+    input: UpdateLocalHabit,
+    source: LocalHabitRevisionSource = 'USER_UI',
+  ): Promise<LocalHabit> {
     const current = this.require(this.habits, 'Habit', id);
     const updated = mergeDefined<LocalHabit>(current, input);
     if (input.title !== undefined) updated.title = requireTitle(input.title);
     updated.updatedAt = this.clock();
     this.validateHabitLinks(updated.goalId, updated.areaId);
     assertHabitTargets(updated);
+    const diff = diffHabit(current, updated);
+    if (diff.changedFields.length === 0) return copy(current);
     this.habits.set(id, updated);
+    this.habitRevisions.push({
+      id: this.idFactory(),
+      workspaceId: this.workspaceId,
+      habitId: id,
+      version: this.habitRevisions.filter((revision) => revision.habitId === id).length + 1,
+      ...diff,
+      source,
+      createdAt: updated.updatedAt,
+    });
     return copy(updated);
+  }
+
+  async listHabitRevisions(habitId: string): Promise<LocalHabitRevision[]> {
+    this.require(this.habits, 'Habit', habitId);
+    return this.habitRevisions
+      .filter((revision) => revision.habitId === habitId)
+      .map((revision) => ({ ...revision, changedFields: [...revision.changedFields] }));
   }
 
   async listAvailabilityRules(active?: boolean): Promise<LocalAvailabilityRule[]> {

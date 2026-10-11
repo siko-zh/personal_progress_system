@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { apiPost } from '@/api/client';
+import { invalidateLocalQueries, localRepositories } from '@/local-data/access';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
@@ -31,8 +31,11 @@ export function CommitmentScreen() {
   const copy = getPlanningCopy(locale);
   const schema = createSchema(copy);
   const save = useMutation({
-    mutationFn: (values: FormValues) => apiPost('/availability/commitments', { ...values, source: 'MANUAL' }),
-    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['planning'] }); router.back(); },
+    mutationFn: async (values: FormValues) => {
+      const { planning } = await localRepositories();
+      return planning.createFixedCommitment({ ...values, source: 'MANUAL' });
+    },
+    onSuccess: () => { void invalidateLocalQueries(queryClient); router.back(); },
   });
   const { control, handleSubmit, formState: { errors } } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { title: '', date: params.date ?? localDateToday(), startTime: '09:00', endTime: '10:00' } });
   return <Screen><ScrollView

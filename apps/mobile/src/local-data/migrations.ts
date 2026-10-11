@@ -314,6 +314,30 @@ export const LOCAL_MIGRATIONS: readonly LocalMigration[] = [
       `);
     },
   },
+  {
+    version: 4,
+    name: 'create_local_habit_revisions',
+    up: async (database) => {
+      await database.exec(`
+        CREATE TABLE IF NOT EXISTS local_habit_revisions (
+          id TEXT PRIMARY KEY NOT NULL,
+          workspace_id TEXT NOT NULL,
+          habit_id TEXT NOT NULL,
+          version INTEGER NOT NULL CHECK (version > 0),
+          changed_fields TEXT NOT NULL,
+          previous_values TEXT NOT NULL,
+          new_values TEXT NOT NULL,
+          source TEXT NOT NULL CHECK (source IN (
+            'USER_UI', 'USER_NATURAL_LANGUAGE', 'AI_PROPOSAL_CONFIRMED', 'SYSTEM_MIGRATION'
+          )),
+          created_at TEXT NOT NULL,
+          UNIQUE (habit_id, version),
+          FOREIGN KEY (workspace_id) REFERENCES local_workspace(id) ON DELETE CASCADE,
+          FOREIGN KEY (habit_id) REFERENCES local_habits(id) ON DELETE CASCADE
+        );
+      `);
+    },
+  },
 ];
 
 export const LOCAL_SCHEMA_VERSION = LOCAL_MIGRATIONS.at(-1)?.version ?? 0;

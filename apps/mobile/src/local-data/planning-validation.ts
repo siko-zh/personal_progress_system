@@ -18,6 +18,39 @@ export function mergeDefined<T extends object>(current: T, patch: Partial<T>): T
   return merged;
 }
 
+/**
+ * Keeps completion and skip metadata consistent with the task status: only
+ * COMPLETED tasks carry `completedAt`, only SKIPPED tasks carry `skipReason`.
+ */
+export function applyTaskStatusSemantics(
+  current: LocalTask,
+  updated: LocalTask,
+  input: { status?: LocalTask['status']; completedAt?: string | null },
+  now: string,
+): void {
+  if (updated.status === 'COMPLETED') {
+    if (input.completedAt === undefined && current.status !== 'COMPLETED') {
+      updated.completedAt = now;
+    }
+  } else {
+    updated.completedAt = null;
+  }
+  if (updated.status !== 'SKIPPED') updated.skipReason = null;
+  if (updated.skipReason !== null && !TASK_SKIP_REASONS.has(updated.skipReason)) {
+    throw new InvalidLocalPlanningDataError('Skip reason is not supported.');
+  }
+}
+
+const TASK_SKIP_REASONS = new Set([
+  'NO_TIME',
+  'TIRED',
+  'TOO_HARD',
+  'DID_NOT_KNOW_WHAT_TO_DO',
+  'FORGOT',
+  'LOW_MOTIVATION',
+  'OTHER',
+]);
+
 export function requireTitle(title: string): string {
   const normalized = title.trim();
   if (!normalized || normalized.length > 255) {

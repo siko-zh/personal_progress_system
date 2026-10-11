@@ -1,9 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { fireEvent, waitFor } from '@testing-library/react-native';
 
-import { useAuth } from '@/store/auth';
+import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import { useLocaleStore } from '@/store/locale';
+import { renderWithClient } from '@/testing/render';
 import { FocusCreateScreen } from './focus-create-screen';
 
 const mockReplace = jest.fn();
@@ -12,52 +11,26 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ replace: mockReplace }),
 }));
 
-const task = {
-  id: 'task-1',
-  areaId: null,
-  title: 'Implement focus mode',
-  status: 'OPEN',
-  estimatedMinutes: 50,
-  skipReason: null,
-};
-
-const jsonResponse = (status: number, body: unknown) =>
-  ({
-    ok: status >= 200 && status < 300,
-    status,
-    json: () => Promise.resolve(body),
-  }) as Response;
-
-async function renderScreen() {
-  const client = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, gcTime: Infinity },
-      mutations: { retry: false, gcTime: Infinity },
-    },
+async function seed() {
+  const data = await setupTestLocalData();
+  data.useIds('task-1');
+  await data.repositories.planning.createTask({
+    title: 'Implement focus mode',
+    estimatedMinutes: 50,
   });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  return { ...(await render(<FocusCreateScreen />, { wrapper })), client };
+  return data;
 }
 
 describe('FocusCreateScreen', () => {
   beforeEach(() => {
     mockReplace.mockClear();
-    useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
     useLocaleStore.setState({ locale: 'en' });
-    globalThis.fetch = jest.fn((url: string, init?: RequestInit) => {
-      if (url.includes('/habits?active=true')) return Promise.resolve(jsonResponse(200, []));
-      if (url.endsWith('/tasks')) return Promise.resolve(jsonResponse(200, [task]));
-      if (url.endsWith('/work-sessions') && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse(201, { id: 'session-1', status: 'RUNNING' }));
-      }
-      return Promise.resolve(jsonResponse(404, null));
-    }) as jest.Mock;
   });
 
   it('starts a linked Pomodoro with configurable durations', async () => {
-    const { findByTestId, client, unmount } = await renderScreen();
+    const data = await seed();
+
+    const { findByTestId } = await renderWithClient(<FocusCreateScreen />);
 
     fireEvent.press(await findByTestId('focus-mode-pomodoro'));
     fireEvent.press(await findByTestId('focus-task-task-1'));
@@ -66,42 +39,41 @@ describe('FocusCreateScreen', () => {
     fireEvent.press(await findByTestId('focus-start'));
 
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/session'));
-    const starts = (globalThis.fetch as jest.Mock).mock.calls.filter(
-      ([url, init]: [string, RequestInit | undefined]) =>
-        url.endsWith('/work-sessions') && init?.method === 'POST',
-    );
-    expect(starts).toHaveLength(1);
-    expect(JSON.parse((starts[0][1]?.body as string) ?? '{}')).toEqual({
+    expect(await data.repositories.tracking.getActiveSession()).toMatchObject({
       taskId: 'task-1',
       habitId: null,
       title: 'Deep implementation',
-      mode: 'POMODORO',
+      focusMode: 'POMODORO',
       plannedMinutes: 25,
       focusMinutes: 30,
       shortBreakMinutes: 5,
       longBreakMinutes: 15,
       cyclesBeforeLongBreak: 4,
+      currentPhase: 'FOCUS',
     });
-
-    unmount();
-    client.clear();
   });
 
-  it('rejects invalid duration values before calling the API', async () => {
-    const { findByTestId, findByText, client, unmount } = await renderScreen();
+  it('rejects invalid duration values before starting a session', async () => {
+    const data = await seed();
+
+    const { findByTestId, findByText } = await renderWithClient(<FocusCreateScreen />);
 
     fireEvent.changeText(await findByTestId('focus-planned'), '0');
     fireEvent.press(await findByTestId('focus-start'));
 
     expect(await findByText('Enter valid focus durations')).toBeOnTheScreen();
-    expect(
-      (globalThis.fetch as jest.Mock).mock.calls.some(
-        ([url, init]: [string, RequestInit | undefined]) =>
-          url.endsWith('/work-sessions') && init?.method === 'POST',
-      ),
-    ).toBe(false);
+    expect(await data.repositories.tracking.getActiveSession()).toBeNull();
+  });
 
-    unmount();
-    client.clear();
+  it('explains that only one session can run at a time', async () => {
+    const data = await seed();
+    await data.repositories.tracking.startSession({});
+
+    const { findByTestId, findByText } = await renderWithClient(<FocusCreateScreen />);
+
+    fireEvent.press(await findByTestId('focus-start'));
+
+    expect(await findByText('Another session is already running.')).toBeOnTheScreen();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 });

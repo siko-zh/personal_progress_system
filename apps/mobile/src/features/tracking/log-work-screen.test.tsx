@@ -1,9 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { fireEvent, waitFor } from '@testing-library/react-native';
 
-import { useAuth } from '@/store/auth';
+import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import { useLocaleStore } from '@/store/locale';
+import { renderWithClient } from '@/testing/render';
 import { LogWorkScreen } from './log-work-screen';
 
 const mockBack = jest.fn();
@@ -11,85 +10,71 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), back: mockBack }),
 }));
 
-const habitsFixture = [
-  {
-    id: 'habit-1',
-    userId: 'user-1',
-    areaId: 'area-1',
+const NOW = '2026-09-22T18:00:00.000Z';
+
+async function seed() {
+  const data = await setupTestLocalData({ now: NOW });
+  const { planning } = data.repositories;
+  data.useIds('goal-1', 'area-1', 'habit-1', 'task-archived');
+  await planning.createGoal({ title: 'Java Backend' });
+  await planning.createArea({ goalId: 'goal-1', title: 'Spring' });
+  await planning.createHabit({
     title: 'Study Java',
-    description: null,
+    areaId: 'area-1',
     measurementType: 'TIME',
     frequencyType: 'DAILY',
-    frequencyConfig: null,
     normalTarget: 60,
     minimumTarget: 20,
     targetUnit: 'MINUTES',
-    priority: 'MEDIUM',
-    active: true,
-    createdAt: '2026-09-01T00:00:00Z',
-    updatedAt: '2026-09-01T00:00:00Z',
-  },
-];
-
-const jsonResponse = (status: number, body: unknown) =>
-  ({
-    ok: status >= 200 && status < 300,
-    status,
-    json: () => Promise.resolve(body),
-  }) as Response;
-
-async function renderLog() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  return render(<LogWorkScreen />, { wrapper });
+  });
+  await planning.createTask({ title: 'Old idea' });
+  await planning.updateTask('task-archived', { status: 'ARCHIVED' });
+  return data;
 }
 
 describe('LogWorkScreen', () => {
   beforeEach(() => {
-    useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
     useLocaleStore.setState({ locale: 'en' });
     mockBack.mockClear();
-    globalThis.fetch = jest.fn((url: string) => {
-      if (typeof url !== 'string') return Promise.resolve(jsonResponse(404, null));
-      if (url.includes('/habits?active=true')) return Promise.resolve(jsonResponse(200, habitsFixture));
-      if (url.endsWith('/tasks')) return Promise.resolve(jsonResponse(200, []));
-      if (url.endsWith('/work-sessions/manual')) {
-        return Promise.resolve(jsonResponse(201, { id: 'session-9' }));
-      }
-      return Promise.resolve(jsonResponse(404, null));
-    }) as jest.Mock;
   });
 
-  it('logs work for a habit with duration and result', async () => {
-    const { findByText, findByTestId } = await renderLog();
+  it('logs work for a habit with duration and result into the local history', async () => {
+    const data = await seed();
 
+    const { findByText, findByTestId, queryByTestId } = await renderWithClient(<LogWorkScreen />);
+
+    expect(await findByText('No tasks')).toBeOnTheScreen();
+    expect(queryByTestId('log-task-task-archived')).toBeNull();
     fireEvent.press(await findByTestId('log-habit-habit-1'));
     fireEvent.changeText(await findByTestId('log-duration'), '45');
     fireEvent.changeText(await findByTestId('log-result'), 'JWT implemented');
     fireEvent.press(await findByText('Save'));
 
-    await findByText('Save');
-    const manuals = (globalThis.fetch as jest.Mock).mock.calls.filter(
-      ([url, init]: [string, RequestInit | undefined]) =>
-        url.endsWith('/work-sessions/manual') && init?.method === 'POST',
-    );
-    expect(manuals.length).toBeGreaterThan(0);
-    expect(JSON.parse((manuals[0][1]?.body as string) ?? '{}')).toMatchObject({
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    const [session] = await data.repositories.tracking.listSessions();
+    expect(session).toMatchObject({
       habitId: 'habit-1',
+      habitTitle: 'Study Java',
+      goalId: 'goal-1',
+      goalTitle: 'Java Backend',
       durationMinutes: 45,
       resultNote: 'JWT implemented',
+      trackingMethod: 'MANUAL',
+      status: 'COMPLETED',
+      startedAt: '2026-09-22T17:15:00.000Z',
+      endedAt: NOW,
     });
-    expect(mockBack).toHaveBeenCalled();
   });
 
-  it('rejects out-of-range durations', async () => {
-    const { findByText, findByTestId } = await renderLog();
+  it('rejects out-of-range durations before writing', async () => {
+    const data = await seed();
+
+    const { findByText, findByTestId } = await renderWithClient(<LogWorkScreen />);
 
     fireEvent.changeText(await findByTestId('log-duration'), '2000');
     fireEvent.press(await findByText('Save'));
 
     expect(await findByText('Between 1 and 1440')).toBeOnTheScreen();
+    expect(await data.repositories.tracking.listSessions()).toEqual([]);
   });
 });

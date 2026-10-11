@@ -1,0 +1,146 @@
+import type { LocalDataContext } from '@/local-data/bootstrap';
+import type { LocalArea, LocalGoal, LocalHabit, LocalTask } from '@/local-data/planning';
+import { habitGoalId } from '@/local-data/progress/activity';
+import { newestFirst } from '@/local-data/ordering';
+import { loadEvidence, momentumWindow, summarizeMomentum, localToday } from '@/local-data/progress/evidence';
+import { localDateOf } from '@/local-data/time';
+import type { LocalHabitEntry, LocalWorkSession } from '@/local-data/tracking';
+import type { ActiveSessionDto, DashboardTodayDto, TodayHabitDto } from './types';
+
+const CAPACITY_NOTE = 'Connect health data for capacity insights';
+
+/** Today's work: open tasks for today or unscheduled, plus tasks completed today. */
+export function isTodayTask(task: LocalTask, today: string, timezone: string): boolean {
+  if (task.status === 'COMPLETED') {
+    return task.completedAt !== null && localDateOf(task.completedAt, timezone) === today;
+  }
+  if (task.status === 'ARCHIVED' || task.status === 'CANCELLED') return false;
+  if (task.status === 'IN_PROGRESS') return true;
+  if (task.scheduledStart === null) return true;
+  return localDateOf(task.scheduledStart, timezone) === today;
+}
+
+/**
+ * TIME counts session minutes, COUNT counts sessions (never minutes), BOOLEAN
+ * and OPTIONAL_RESULT are 1 when the entry is DONE or MINIMUM.
+ */
+function todayValue(
+  habit: LocalHabit,
+  entry: LocalHabitEntry | undefined,
+  minutes: number,
+  sessions: number,
+): number {
+  const entryValue = entry?.value ?? null;
+  switch (habit.measurementType) {
+    case 'BOOLEAN':
+    case 'OPTIONAL_RESULT':
+      return entry && (entry.status === 'DONE' || entry.status === 'MINIMUM') ? 1 : 0;
+    case 'COUNT':
+      return entryValue !== null ? Math.max(entryValue, sessions) : sessions;
+    default:
+      return entryValue !== null ? Math.max(minutes, entryValue) : minutes;
+  }
+}
+
+function todayHabits(
+  habits: readonly LocalHabit[],
+  goals: readonly LocalGoal[],
+  areas: readonly LocalArea[],
+  todaysSessions: readonly LocalWorkSession[],
+  todaysEntries: readonly LocalHabitEntry[],
+): TodayHabitDto[] {
+  const goalTitles = new Map(goals.map((goal) => [goal.id, goal.title]));
+  const areasById = new Map(areas.map((area) => [area.id, area]));
+  const areaGoals = new Map(areas.map((area) => [area.id, area.goalId]));
+  const minutesByHabit = new Map<string, number>();
+  const sessionsByHabit = new Map<string, number>();
+  for (const session of todaysSessions) {
+    if (session.status !== 'COMPLETED' || !session.habitId) continue;
+    sessionsByHabit.set(session.habitId, (sessionsByHabit.get(session.habitId) ?? 0) + 1);
+    minutesByHabit.set(
+      session.habitId,
+      (minutesByHabit.get(session.habitId) ?? 0) + (session.durationMinutes ?? 0),
+    );
+  }
+  const entriesByHabit = new Map(todaysEntries.map((entry) => [entry.habitId, entry]));
+
+  return newestFirst(habits.filter((habit) => habit.active)).map((habit) => {
+    const area = habit.areaId ? areasById.get(habit.areaId) : undefined;
+    const goalId = habitGoalId(habit, areaGoals);
+    const entry = entriesByHabit.get(habit.id);
+    return {
+      id: habit.id,
+      goalId,
+      goalTitle: goalId ? (goalTitles.get(goalId) ?? null) : null,
+      areaId: habit.areaId,
+      areaTitle: area?.title ?? null,
+      title: habit.title,
+      measurementType: habit.measurementType,
+      normalTarget: habit.normalTarget,
+      minimumTarget: habit.minimumTarget,
+      targetUnit: habit.targetUnit,
+      todayValue: todayValue(
+        habit,
+        entry,
+        minutesByHabit.get(habit.id) ?? 0,
+        sessionsByHabit.get(habit.id) ?? 0,
+      ),
+      entryStatus: entry?.status ?? null,
+      skipReason: entry?.skipReason ?? null,
+    };
+  });
+}
+
+export function toActiveSession(session: LocalWorkSession | null): ActiveSessionDto {
+  if (!session) return null;
+  return {
+    id: session.id,
+    taskId: session.taskId,
+    taskTitle: session.taskTitle,
+    habitId: session.habitId,
+    habitTitle: session.habitTitle,
+    title: session.title,
+    goalId: session.goalId,
+    goalTitle: session.goalTitle,
+    plannedMinutes: session.plannedMinutes,
+    startedAt: session.startedAt,
+    focusMode: session.focusMode,
+    focusMinutes: session.focusMinutes,
+    shortBreakMinutes: session.shortBreakMinutes,
+    longBreakMinutes: session.longBreakMinutes,
+    cyclesBeforeLongBreak: session.cyclesBeforeLongBreak,
+    currentPhase: session.currentPhase,
+    phaseStartedAt: session.phaseStartedAt,
+    phaseElapsedSeconds: session.phaseElapsedSeconds,
+    focusedSeconds: session.focusedSeconds,
+    completedFocusCycles: session.completedFocusCycles,
+    pausedAt: session.pausedAt,
+  };
+}
+
+/** Local equivalent of the former `GET /dashboard/today`. */
+export async function loadTodayDashboard(context: LocalDataContext): Promise<DashboardTodayDto> {
+  const today = await localToday(context);
+  const evidence = await loadEvidence(context, momentumWindow(today));
+  const momentum = summarizeMomentum(evidence);
+  const { sources, goals, timezone } = evidence;
+  const activeSession = await context.repositories.tracking.getActiveSession();
+  const todaysSessions = sources.sessions.filter(
+    (session) => localDateOf(session.startedAt, timezone) === today,
+  );
+  const todaysEntries = sources.entries.filter((entry) => entry.localDate === today);
+
+  return {
+    date: today,
+    momentum: {
+      score: momentum.today.score,
+      weekChange: momentum.weekChange,
+      streak: momentum.streak,
+      trend7d: momentum.trend7d,
+    },
+    todayTasks: newestFirst(sources.tasks.filter((task) => isTodayTask(task, today, timezone))),
+    todayHabits: todayHabits(sources.habits, goals, sources.areas, todaysSessions, todaysEntries),
+    activeSession: toActiveSession(activeSession),
+    capacity: { level: 'UNKNOWN', note: CAPACITY_NOTE },
+  };
+}

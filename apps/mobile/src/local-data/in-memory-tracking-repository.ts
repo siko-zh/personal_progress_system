@@ -89,6 +89,28 @@ export class InMemoryLocalTrackingRepository implements LocalTrackingRepository 
       .map(copy);
   }
 
+  async listSessionsBetween(
+    fromInclusive: string,
+    toExclusive: string,
+  ): Promise<LocalWorkSession[]> {
+    const from = assertValidTimestamp(fromInclusive, 'Range start');
+    const to = assertValidTimestamp(toExclusive, 'Range end');
+    if (from > to) {
+      throw new InvalidLocalTrackingDataError('Range start cannot be after range end.');
+    }
+    return [...this.sessions.values()]
+      .filter((session) => {
+        const started = Date.parse(session.startedAt);
+        return started >= from && started < to;
+      })
+      .sort((left, right) =>
+        left.startedAt === right.startedAt
+          ? left.id.localeCompare(right.id)
+          : left.startedAt.localeCompare(right.startedAt),
+      )
+      .map(copy);
+  }
+
   async getSession(id: string): Promise<LocalWorkSession | null> {
     const session = this.sessions.get(id);
     return session ? copy(session) : null;
@@ -189,9 +211,11 @@ export class InMemoryLocalTrackingRepository implements LocalTrackingRepository 
     const links = await this.resolveLinks(input.taskId ?? null, input.habitId);
     const now = this.clock();
     const nowTimestamp = assertValidTimestamp(now, 'Current time');
-    const startedAt =
-      input.startedAt ?? new Date(nowTimestamp - input.durationMinutes * 60_000).toISOString();
-    const startedTimestamp = assertValidTimestamp(startedAt, 'Session start');
+    const startedTimestamp = assertValidTimestamp(
+      input.startedAt ?? new Date(nowTimestamp - input.durationMinutes * 60_000).toISOString(),
+      'Session start',
+    );
+    const startedAt = new Date(startedTimestamp).toISOString();
     if (startedTimestamp > nowTimestamp) {
       throw new InvalidLocalTrackingDataError('Session cannot start in the future.');
     }
@@ -247,6 +271,18 @@ export class InMemoryLocalTrackingRepository implements LocalTrackingRepository 
           entry.habitId === habitId && entry.localDate >= from && entry.localDate <= to,
       )
       .sort((left, right) => left.localDate.localeCompare(right.localDate))
+      .map(copy);
+  }
+
+  async listAllHabitEntries(range: Required<LocalHabitEntryRange>): Promise<LocalHabitEntry[]> {
+    assertHabitEntryRange(range.from, range.to);
+    return [...this.entries.values()]
+      .filter((entry) => entry.localDate >= range.from && entry.localDate <= range.to)
+      .sort((left, right) =>
+        left.localDate === right.localDate
+          ? left.habitId.localeCompare(right.habitId)
+          : left.localDate.localeCompare(right.localDate),
+      )
       .map(copy);
   }
 

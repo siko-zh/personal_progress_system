@@ -232,6 +232,25 @@ export class SqliteLocalTrackingRepository implements LocalTrackingRepository {
     return rows.map(mapSession);
   }
 
+  async listSessionsBetween(
+    fromInclusive: string,
+    toExclusive: string,
+  ): Promise<LocalWorkSession[]> {
+    const from = assertValidTimestamp(fromInclusive, 'Range start');
+    const to = assertValidTimestamp(toExclusive, 'Range end');
+    if (from > to) {
+      throw new InvalidLocalTrackingDataError('Range start cannot be after range end.');
+    }
+    const workspace = await this.workspace(this.database);
+    const rows = await this.database.all<WorkSessionRow>(
+      `SELECT * FROM local_work_sessions
+       WHERE workspace_id = ? AND started_at >= ? AND started_at < ?
+       ORDER BY started_at ASC, id ASC`,
+      [workspace.id, new Date(from).toISOString(), new Date(to).toISOString()],
+    );
+    return rows.map(mapSession);
+  }
+
   async getSession(id: string): Promise<LocalWorkSession | null> {
     const row = await this.database.first<WorkSessionRow>(
       `SELECT session.* FROM local_work_sessions session
@@ -374,9 +393,12 @@ export class SqliteLocalTrackingRepository implements LocalTrackingRepository {
       );
       const now = this.clock();
       const nowTimestamp = assertValidTimestamp(now, 'Current time');
-      const startedAt =
-        input.startedAt ?? new Date(nowTimestamp - input.durationMinutes * 60_000).toISOString();
-      const startedTimestamp = assertValidTimestamp(startedAt, 'Session start');
+      const startedTimestamp = assertValidTimestamp(
+        input.startedAt ?? new Date(nowTimestamp - input.durationMinutes * 60_000).toISOString(),
+        'Session start',
+      );
+      // Canonical ISO form keeps lexicographic range queries correct.
+      const startedAt = new Date(startedTimestamp).toISOString();
       if (startedTimestamp > nowTimestamp) {
         throw new InvalidLocalTrackingDataError('Session cannot start in the future.');
       }
@@ -433,6 +455,18 @@ export class SqliteLocalTrackingRepository implements LocalTrackingRepository {
        WHERE workspace_id = ? AND habit_id = ? AND local_date BETWEEN ? AND ?
        ORDER BY local_date ASC`,
       [workspace.id, habitId, from, to],
+    );
+    return rows.map(mapEntry);
+  }
+
+  async listAllHabitEntries(range: Required<LocalHabitEntryRange>): Promise<LocalHabitEntry[]> {
+    assertHabitEntryRange(range.from, range.to);
+    const workspace = await this.workspace(this.database);
+    const rows = await this.database.all<HabitEntryRow>(
+      `SELECT * FROM local_habit_entries
+       WHERE workspace_id = ? AND local_date BETWEEN ? AND ?
+       ORDER BY local_date ASC, habit_id ASC`,
+      [workspace.id, range.from, range.to],
     );
     return rows.map(mapEntry);
   }

@@ -1,90 +1,75 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { fireEvent, waitFor } from '@testing-library/react-native';
 
-import { useAuth } from '@/store/auth';
+import {
+  failLocalData,
+  holdLocalData,
+  restoreLocalData,
+  setupTestLocalData,
+} from '@/local-data/testing/native-mock';
+import type { TestLocalData } from '@/local-data/testing/test-local-data';
 import { useLocaleStore } from '@/store/locale';
+import { renderWithClient } from '@/testing/render';
 import { TodayScreen } from './today-screen';
-import type { DashboardTodayDto, TodayHabitDto } from './types';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: jest.fn() }),
 }));
 
-const habitFixture: TodayHabitDto = {
-  id: 'habit-1',
-  goalId: 'goal-1',
-  goalTitle: 'Junior Java Backend Developer',
-  areaId: null,
-  areaTitle: null,
-  title: 'Study Spring Boot',
-  measurementType: 'TIME',
-  normalTarget: 60,
-  minimumTarget: 20,
-  targetUnit: 'MINUTES',
-  todayValue: 0,
-  entryStatus: null,
-  skipReason: null,
-};
+const NOW = '2026-09-22T09:30:00.000Z';
 
-const dashboardFixture: DashboardTodayDto = {
-  date: '2026-09-22',
-  momentum: { score: 62, weekChange: 5, streak: 3, trend7d: 58.1 },
-  todayTasks: [
-    {
-      id: 'task-1',
-      userId: 'user-1',
-      areaId: null,
+type Seed = { habit?: boolean; scheduledTask?: boolean; habitTitle?: string; goalTitle?: string };
+
+async function seedToday(seed: Seed = {}): Promise<TestLocalData> {
+  const data = await setupTestLocalData({ now: NOW });
+  const { planning } = data.repositories;
+  data.useIds('goal-1');
+  await planning.createGoal({ title: seed.goalTitle ?? 'Junior Java Backend Developer' });
+  if (seed.habit !== false) {
+    data.useIds('habit-1');
+    await planning.createHabit({
+      title: seed.habitTitle ?? 'Study Spring Boot',
+      goalId: 'goal-1',
+      measurementType: 'TIME',
+      frequencyType: 'DAILY',
+      normalTarget: 60,
+      minimumTarget: 20,
+      targetUnit: 'MINUTES',
+    });
+  }
+  if (seed.scheduledTask !== false) {
+    data.useIds('task-1');
+    await planning.createTask({
       title: 'Kafka consumer',
-      description: null,
-      taskType: 'DEEP_WORK',
       estimatedMinutes: 90,
       minimumMinutes: 20,
-      scheduledStart: '2026-09-22T10:00:00Z',
-      scheduledEnd: '2026-09-22T11:30:00Z',
-      status: 'TODO',
+      scheduledStart: '2026-09-22T10:00:00.000Z',
+      scheduledEnd: '2026-09-22T11:30:00.000Z',
       priority: 'HIGH',
-      completedAt: null,
-      createdAt: '2026-09-22T09:00:00Z',
-      updatedAt: '2026-09-22T09:00:00Z',
-    },
-  ],
-  todayHabits: [habitFixture],
-  activeSession: null,
-  capacity: { level: 'UNKNOWN', note: 'Connect health data for capacity insights' },
-};
-
-const jsonResponse = (status: number, body: unknown) =>
-  ({
-    ok: status >= 200 && status < 300,
-    status,
-    json: () => Promise.resolve(body),
-  }) as Response;
-
-async function renderToday() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  return render(<TodayScreen />, { wrapper });
+    });
+  }
+  return data;
 }
 
 describe('TodayScreen', () => {
   beforeEach(() => {
     useLocaleStore.setState({ locale: 'en' });
-    useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
     mockPush.mockClear();
   });
 
-  it('renders momentum, current habit action, goal contribution and tasks', async () => {
-    globalThis.fetch = jest.fn(() =>
-      Promise.resolve(jsonResponse(200, dashboardFixture)),
-    ) as jest.Mock;
+  it('renders local momentum, the current action, goal contribution and habits', async () => {
+    const data = await seedToday();
+    await data.repositories.tracking.createManualSession({
+      habitId: 'habit-1',
+      startedAt: '2026-09-21T10:00:00.000Z',
+      durationMinutes: 150,
+    });
 
-    const { findByText, findByTestId } = await renderToday();
+    const { findByText, findByTestId } = await renderWithClient(<TodayScreen />);
 
-    expect(await findByText('62')).toBeOnTheScreen();
+    // Yesterday was active, today not yet: consistency 15 × 1/7 → 2, week change +2.
+    expect(await findByTestId('momentum-score')).toHaveTextContent('2');
+    expect(await findByText('+2 this week')).toBeOnTheScreen();
     expect(await findByText('Study Spring Boot')).toBeOnTheScreen();
     expect(await findByText('Junior Java Backend Developer')).toBeOnTheScreen();
     expect(await findByTestId('current-action')).toBeOnTheScreen();
@@ -94,11 +79,10 @@ describe('TodayScreen', () => {
 
   it('localizes actions and momentum but never user-authored titles', async () => {
     useLocaleStore.setState({ locale: 'ru' });
-    globalThis.fetch = jest.fn(() => Promise.resolve(jsonResponse(200, {
-      ...dashboardFixture,
-      todayHabits: [{ ...habitFixture, title: 'Today', goalTitle: 'Progress' }],
-    }))) as jest.Mock;
-    const { findByText, findByTestId } = await renderToday();
+    await seedToday({ habitTitle: 'Today', goalTitle: 'Progress' });
+
+    const { findByText, findByTestId } = await renderWithClient(<TodayScreen />);
+
     expect(await findByText('Темп')).toBeOnTheScreen();
     expect(await findByText('Сейчас')).toBeOnTheScreen();
     expect(await findByText('Today')).toBeOnTheScreen();
@@ -107,188 +91,126 @@ describe('TodayScreen', () => {
     expect(await findByTestId('open-profile')).toHaveProp('accessibilityLabel', 'Профиль');
   });
 
-  it('shows start-your-system on a fresh account', async () => {
-    globalThis.fetch = jest.fn(() =>
-      Promise.resolve(
-        jsonResponse(200, {
-          ...dashboardFixture,
-          todayTasks: [],
-          todayHabits: [],
-          activeSession: null,
-        }),
-      ),
-    ) as jest.Mock;
+  it('shows start-your-system on a fresh workspace', async () => {
+    await setupTestLocalData({ now: NOW });
 
-    const { findByTestId, findByText } = await renderToday();
+    const { findByTestId, findByText } = await renderWithClient(<TodayScreen />);
 
     expect(await findByTestId('empty-create-goal')).toBeOnTheScreen();
     expect(await findByTestId('empty-add-habit')).toBeOnTheScreen();
     expect(await findByText(/Build what you want to become/)).toBeOnTheScreen();
+    expect(await findByText('Ready to move')).toBeOnTheScreen();
   });
 
-  it('shows an error with retry on failure', async () => {
-    let shouldFail = true;
-    globalThis.fetch = jest.fn(() => {
-      if (shouldFail) {
-        return Promise.resolve(jsonResponse(500, { code: 'internal' }));
-      }
-      return Promise.resolve(jsonResponse(200, dashboardFixture));
-    }) as jest.Mock;
+  it('shows an error with retry when the local database fails', async () => {
+    await seedToday();
+    failLocalData();
 
-    const { findByText } = await renderToday();
+    const { findByText } = await renderWithClient(<TodayScreen />);
 
     expect(await findByText('Something went wrong')).toBeOnTheScreen();
-    shouldFail = false;
+    restoreLocalData();
     fireEvent.press(await findByText('Try again'));
     expect(await findByText('Study Spring Boot')).toBeOnTheScreen();
   });
 
   it('starts a habit session from the current action', async () => {
-    let activeSession: DashboardTodayDto['activeSession'] = null;
-    globalThis.fetch = jest.fn((url: string, init?: RequestInit) => {
-      if (typeof url === 'string' && url.endsWith('/work-sessions') && init?.method === 'POST') {
-        activeSession = {
-          id: 'session-2',
-          taskId: null,
-          taskTitle: null,
-          habitId: 'habit-1',
-          habitTitle: 'Study Spring Boot',
-          goalId: 'goal-1',
-          goalTitle: 'Junior Java Backend Developer',
-          plannedMinutes: 60,
-          startedAt: '2026-09-22T10:05:00Z',
-        };
-        return Promise.resolve(jsonResponse(201, { ...activeSession, status: 'RUNNING' }));
-      }
-      return Promise.resolve(
-        jsonResponse(200, { ...dashboardFixture, todayTasks: [], activeSession }),
-      );
-    }) as jest.Mock;
+    const data = await seedToday({ scheduledTask: false });
 
-    const { findByTestId, findByText } = await renderToday();
+    const { findByTestId, findByText } = await renderWithClient(<TodayScreen />);
 
     fireEvent.press(await findByTestId('current-action'));
     expect(await findByTestId('session-goal-block')).toBeOnTheScreen();
     expect(await findByText('Finish & record result')).toBeOnTheScreen();
+    expect(mockPush).toHaveBeenCalledWith('/session');
+    const active = await data.repositories.tracking.getActiveSession();
+    expect(active).toMatchObject({
+      habitId: 'habit-1',
+      goalId: 'goal-1',
+      plannedMinutes: 60,
+      trackingMethod: 'TIMER',
+    });
   });
 
   it('quick-starts focus for the current scheduled task', async () => {
-    globalThis.fetch = jest.fn((url: string, init?: RequestInit) => {
-      if (url.endsWith('/work-sessions') && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse(201, { id: 'session-task', status: 'RUNNING' }));
-      }
-      return Promise.resolve(jsonResponse(200, dashboardFixture));
-    }) as jest.Mock;
+    const data = await seedToday();
 
-    const { findByTestId } = await renderToday();
+    const { findByTestId } = await renderWithClient(<TodayScreen />);
 
     fireEvent.press(await findByTestId('current-action'));
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/session'));
-    const start = (globalThis.fetch as jest.Mock).mock.calls.find(
-      ([url, init]: [string, RequestInit | undefined]) =>
-        url.endsWith('/work-sessions') && init?.method === 'POST',
-    );
-    expect(JSON.parse((start?.[1]?.body as string) ?? '{}')).toMatchObject({ taskId: 'task-1' });
+    expect(await data.repositories.tracking.getActiveSession()).toMatchObject({
+      taskId: 'task-1',
+      taskTitle: 'Kafka consumer',
+      plannedMinutes: 90,
+    });
   });
 
   it('opens the finish screen with contribution context on stop', async () => {
-    globalThis.fetch = jest.fn(() =>
-      Promise.resolve(
-        jsonResponse(200, {
-          ...dashboardFixture,
-          activeSession: {
-            id: 'session-9',
-            taskId: null,
-            taskTitle: null,
-            habitId: 'habit-1',
-            habitTitle: 'Study Spring Boot',
-            goalId: 'goal-1',
-            goalTitle: 'Junior Java Backend Developer',
-            plannedMinutes: 60,
-            startedAt: '2026-09-22T10:05:00Z',
-          },
-        }),
-      ),
-    ) as jest.Mock;
+    const data = await seedToday();
+    const session = await data.repositories.tracking.startSession({ habitId: 'habit-1' });
 
-    const { findByText } = await renderToday();
+    const { findByText } = await renderWithClient(<TodayScreen />);
 
     fireEvent.press(await findByText('Finish & record result'));
 
     expect(mockPush).toHaveBeenCalledWith(
-      expect.stringContaining('/complete?sessionId=session-9'),
+      expect.stringContaining(`/complete?sessionId=${session.id}`),
     );
-    expect(mockPush).toHaveBeenCalledWith(
-      expect.stringContaining('habitTitle=Study+Spring+Boot'),
-    );
+    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('habitTitle=Study+Spring+Boot'));
   });
 
-  it('marks habit done when target reached', async () => {
-    const reached: DashboardTodayDto = {
-      ...dashboardFixture,
-      todayHabits: [{ ...habitFixture, todayValue: 62 }],
-    };
-    globalThis.fetch = jest.fn((url: string, init?: RequestInit) => {
-      if (
-        typeof url === 'string' &&
-        url.includes('/habits/habit-1/entries/') &&
-        init?.method === 'PUT'
-      ) {
-        return Promise.resolve(
-          jsonResponse(200, {
-            id: 'entry-1',
-            habitId: 'habit-1',
-            localDate: '2026-09-22',
-            status: 'DONE',
-            value: 62,
-          }),
-        );
-      }
-      return Promise.resolve(jsonResponse(200, reached));
-    }) as jest.Mock;
+  it('marks a habit done once recorded minutes reach the target', async () => {
+    const data = await seedToday({ scheduledTask: false });
+    await data.repositories.tracking.createManualSession({
+      habitId: 'habit-1',
+      startedAt: '2026-09-22T08:00:00.000Z',
+      durationMinutes: 62,
+    });
 
-    const { findByTestId, findByText } = await renderToday();
+    const { findByTestId, findByText } = await renderWithClient(<TodayScreen />);
 
     expect(await findByText('62 / 60 min')).toBeOnTheScreen();
     fireEvent.press(await findByTestId('habit-done-habit-1'));
-    expect(await findByTestId('habit-done-habit-1')).toBeOnTheScreen();
+
+    expect(await findByText('Done today')).toBeOnTheScreen();
+    const entries = await data.repositories.tracking.listHabitEntries('habit-1');
+    expect(entries).toEqual([
+      expect.objectContaining({ localDate: '2026-09-22', status: 'DONE', value: 62 }),
+    ]);
   });
 
   it('lists multiple habits with states and keeps anytime tasks quiet', async () => {
-    const multi: DashboardTodayDto = {
-      ...dashboardFixture,
-      todayTasks: [
-        {
-          ...dashboardFixture.todayTasks[0],
-          id: 'task-anytime',
-          title: 'Review PR comments',
-          scheduledStart: null,
-          scheduledEnd: null,
-        },
-      ],
-      todayHabits: [
-        habitFixture,
-        {
-          ...habitFixture,
-          id: 'habit-2',
-          title: 'LeetCode drills',
-          todayValue: 2,
-          entryStatus: 'DONE',
-        },
-        {
-          ...habitFixture,
-          id: 'habit-3',
-          title: 'English listening',
-          entryStatus: 'SKIPPED',
-          skipReason: 'TIRED',
-        },
-      ],
-    };
-    globalThis.fetch = jest.fn(() =>
-      Promise.resolve(jsonResponse(200, multi)),
-    ) as jest.Mock;
+    const data = await seedToday({ scheduledTask: false });
+    const { planning, tracking } = data.repositories;
+    for (const [id, title] of [
+      ['habit-2', 'LeetCode drills'],
+      ['habit-3', 'English listening'],
+    ]) {
+      data.useIds(id);
+      await planning.createHabit({
+        title,
+        measurementType: 'COUNT',
+        frequencyType: 'DAILY',
+        normalTarget: 2,
+        targetUnit: 'TASKS',
+      });
+    }
+    await tracking.upsertHabitEntry({
+      habitId: 'habit-2',
+      localDate: '2026-09-22',
+      status: 'DONE',
+      value: 2,
+    });
+    await tracking.upsertHabitEntry({
+      habitId: 'habit-3',
+      localDate: '2026-09-22',
+      status: 'SKIPPED',
+      skipReason: 'TIRED',
+    });
+    await planning.createTask({ title: 'Review PR comments', estimatedMinutes: 30 });
 
-    const { findByText, findByTestId } = await renderToday();
+    const { findByText, findByTestId } = await renderWithClient(<TodayScreen />);
 
     expect(await findByText('Study Spring Boot')).toBeOnTheScreen();
     expect(await findByText('LeetCode drills')).toBeOnTheScreen();
@@ -301,36 +223,19 @@ describe('TodayScreen', () => {
   });
 
   it('prioritizes Now, then Next, needs-time work and completed tasks', async () => {
-    const hierarchy: DashboardTodayDto = {
-      ...dashboardFixture,
-      todayTasks: [
-        dashboardFixture.todayTasks[0],
-        {
-          ...dashboardFixture.todayTasks[0],
-          id: 'task-next',
-          title: 'Review Spring Security',
-          scheduledStart: '2026-09-22T12:00:00Z',
-          scheduledEnd: '2026-09-22T12:45:00Z',
-        },
-        {
-          ...dashboardFixture.todayTasks[0],
-          id: 'task-unscheduled',
-          title: 'Write project notes',
-          scheduledStart: null,
-          scheduledEnd: null,
-        },
-        {
-          ...dashboardFixture.todayTasks[0],
-          id: 'task-done',
-          title: 'Set up repository',
-          status: 'COMPLETED',
-          completedAt: '2026-09-22T09:30:00Z',
-        },
-      ],
-    };
-    globalThis.fetch = jest.fn(() => Promise.resolve(jsonResponse(200, hierarchy))) as jest.Mock;
+    const data = await seedToday();
+    const { planning } = data.repositories;
+    data.useIds('task-next', 'task-unscheduled', 'task-done');
+    await planning.createTask({
+      title: 'Review Spring Security',
+      scheduledStart: '2026-09-22T12:00:00.000Z',
+      scheduledEnd: '2026-09-22T12:45:00.000Z',
+    });
+    await planning.createTask({ title: 'Write project notes' });
+    await planning.createTask({ title: 'Set up repository' });
+    await planning.updateTask('task-done', { status: 'COMPLETED' });
 
-    const { findByText, findByTestId } = await renderToday();
+    const { findByText, findByTestId } = await renderWithClient(<TodayScreen />);
 
     expect(await findByText('Now')).toBeOnTheScreen();
     expect(await findByTestId('today-next')).toBeOnTheScreen();
@@ -344,15 +249,15 @@ describe('TodayScreen', () => {
     expect(mockPush).toHaveBeenCalledWith(
       expect.objectContaining({
         pathname: '/planner/schedule',
-        params: expect.objectContaining({ taskId: 'task-unscheduled' }),
+        params: expect.objectContaining({ taskId: 'task-unscheduled', date: '2026-09-22' }),
       }),
     );
   });
 
-  it('shows a skeleton while loading', async () => {
-    globalThis.fetch = jest.fn(() => new Promise<Response>(() => {})) as jest.Mock;
+  it('shows a skeleton while the local database opens', async () => {
+    holdLocalData();
 
-    const { findByTestId } = await renderToday();
+    const { findByTestId } = await renderWithClient(<TodayScreen />);
 
     expect(await findByTestId('loading-skeleton')).toBeOnTheScreen();
   });

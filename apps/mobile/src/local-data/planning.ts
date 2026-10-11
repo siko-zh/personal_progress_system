@@ -207,6 +207,59 @@ export type UpdateLocalFixedCommitment = Partial<
   >
 >;
 
+export type LocalHabitRevisionSource =
+  | 'USER_UI'
+  | 'USER_NATURAL_LANGUAGE'
+  | 'AI_PROPOSAL_CONFIRMED'
+  | 'SYSTEM_MIGRATION';
+
+/** Audit record of a habit edit; entries and sessions keep their own values. */
+export type LocalHabitRevision = {
+  id: string;
+  workspaceId: string;
+  habitId: string;
+  version: number;
+  changedFields: string[];
+  previousValues: Record<string, unknown>;
+  newValues: Record<string, unknown>;
+  source: LocalHabitRevisionSource;
+  createdAt: string;
+};
+
+export const REVISED_HABIT_FIELDS = [
+  'goalId',
+  'areaId',
+  'title',
+  'description',
+  'measurementType',
+  'frequencyType',
+  'frequencyConfig',
+  'normalTarget',
+  'minimumTarget',
+  'targetUnit',
+  'preferredTimeWindows',
+  'avoidTimeWindows',
+  'priority',
+  'active',
+] as const satisfies readonly (keyof LocalHabit)[];
+
+/** Field-level diff between two versions of a habit (empty when nothing changed). */
+export function diffHabit(
+  before: LocalHabit,
+  after: LocalHabit,
+): Pick<LocalHabitRevision, 'changedFields' | 'previousValues' | 'newValues'> {
+  const changedFields: string[] = [];
+  const previousValues: Record<string, unknown> = {};
+  const newValues: Record<string, unknown> = {};
+  for (const field of REVISED_HABIT_FIELDS) {
+    if (before[field] === after[field]) continue;
+    changedFields.push(field);
+    previousValues[field] = before[field];
+    newValues[field] = after[field];
+  }
+  return { changedFields, previousValues, newValues };
+}
+
 export type LocalTaskFilter = {
   areaId?: string | null;
   habitId?: string | null;
@@ -238,7 +291,13 @@ export interface LocalPlanningRepository {
   listHabits(filter?: LocalHabitFilter): Promise<LocalHabit[]>;
   getHabit(id: string): Promise<LocalHabit | null>;
   createHabit(input: CreateLocalHabit): Promise<LocalHabit>;
-  updateHabit(id: string, input: UpdateLocalHabit): Promise<LocalHabit>;
+  /** Applies an edit and records a revision when any field actually changed. */
+  updateHabit(
+    id: string,
+    input: UpdateLocalHabit,
+    source?: LocalHabitRevisionSource,
+  ): Promise<LocalHabit>;
+  listHabitRevisions(habitId: string): Promise<LocalHabitRevision[]>;
 
   listAvailabilityRules(active?: boolean): Promise<LocalAvailabilityRule[]>;
   createAvailabilityRule(input: CreateLocalAvailabilityRule): Promise<LocalAvailabilityRule>;
@@ -262,6 +321,8 @@ export type LocalPlanningRepositoryDependencies = {
 };
 
 export class LocalPlanningEntityNotFoundError extends Error {
+  readonly code = 'local_entity_not_found';
+
   constructor(entity: string, id: string) {
     super(`${entity} ${id} was not found in the local workspace.`);
     this.name = 'LocalPlanningEntityNotFoundError';
@@ -269,6 +330,8 @@ export class LocalPlanningEntityNotFoundError extends Error {
 }
 
 export class InvalidLocalPlanningDataError extends Error {
+  readonly code = 'validation_failed';
+
   constructor(message: string) {
     super(message);
     this.name = 'InvalidLocalPlanningDataError';

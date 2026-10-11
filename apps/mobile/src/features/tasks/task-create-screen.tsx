@@ -4,13 +4,13 @@ import { useRouter, type Href } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { apiPost } from '@/api/client';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { SheetScreen } from '@/components/ui/sheet';
 import { TextField } from '@/components/ui/text-field';
 import { hapticSuccess } from '@/lib/haptics';
 import { errorMessage, t, useTranslation } from '@/lib/i18n';
+import { invalidateLocalQueries, localRepositories } from '@/local-data/access';
 
 const taskSchema = z.object({
   title: z.string().trim().min(1, 'Enter a title').max(255),
@@ -31,18 +31,16 @@ export function TaskCreateScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const createTask = useMutation({
-    mutationFn: (values: TaskForm) =>
-      apiPost('/tasks', {
+    mutationFn: async (values: TaskForm) => {
+      const { planning } = await localRepositories();
+      return planning.createTask({
         title: values.title.trim(),
-        estimatedMinutes: values.estimatedMinutes
-          ? Number(values.estimatedMinutes)
-          : null,
-      }),
+        estimatedMinutes: values.estimatedMinutes ? Number(values.estimatedMinutes) : null,
+      });
+    },
     onSuccess: () => {
       void hapticSuccess();
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      void queryClient.invalidateQueries({ queryKey: ['planning'] });
-      void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      void invalidateLocalQueries(queryClient);
       router.dismissTo('/calendar' as Href);
     },
   });

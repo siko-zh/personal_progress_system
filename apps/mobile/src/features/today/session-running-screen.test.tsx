@@ -1,9 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { fireEvent, waitFor } from '@testing-library/react-native';
 
-import { useAuth } from '@/store/auth';
+import { setupTestLocalData } from '@/local-data/testing/native-mock';
+import type { TestLocalData } from '@/local-data/testing/test-local-data';
 import { useLocaleStore } from '@/store/locale';
+import { renderWithClient } from '@/testing/render';
 import { SessionRunningScreen } from './session-running-screen';
 
 const mockPush = jest.fn();
@@ -12,52 +12,39 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: mockBack }),
 }));
 
-const session = {
-  id: 'session-9',
-  taskId: null,
-  taskTitle: null,
-  habitId: 'habit-1',
-  habitTitle: 'Study Spring Boot',
-  title: 'Study Spring Boot',
-  goalId: 'goal-1',
-  goalTitle: 'Junior Java Backend Developer',
-  plannedMinutes: 60,
-  startedAt: new Date(Date.now() - 37 * 60 * 1000 - 24 * 1000).toISOString(),
-};
+const minutesAgo = (minutes: number, seconds = 0) =>
+  new Date(Date.now() - minutes * 60_000 - seconds * 1000).toISOString();
 
-const jsonResponse = (status: number, body: unknown) =>
-  ({
-    ok: status >= 200 && status < 300,
-    status,
-    json: () => Promise.resolve(body),
-  }) as Response;
-
-async function renderRunning(body: unknown) {
-  globalThis.fetch = jest.fn(() => Promise.resolve(jsonResponse(200, body))) as jest.Mock;
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  return render(<SessionRunningScreen />, { wrapper });
+async function seedHabit(now: string): Promise<TestLocalData> {
+  const data = await setupTestLocalData({ now });
+  const { planning } = data.repositories;
+  data.useIds('goal-1');
+  await planning.createGoal({ title: 'Junior Java Backend Developer' });
+  data.useIds('habit-1');
+  await planning.createHabit({
+    title: 'Study Spring Boot',
+    goalId: 'goal-1',
+    measurementType: 'TIME',
+    frequencyType: 'DAILY',
+    normalTarget: 60,
+    minimumTarget: 20,
+    targetUnit: 'MINUTES',
+  });
+  return data;
 }
 
 describe('SessionRunningScreen', () => {
   beforeEach(() => {
-    useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
     useLocaleStore.setState({ locale: 'en' });
     mockPush.mockClear();
     mockBack.mockClear();
   });
 
   it('shows live elapsed time, goal and planned target', async () => {
-    const { findByTestId, findByText } = await renderRunning({
-      date: '2026-09-25',
-      momentum: { score: 40, weekChange: 1, streak: 1, trend7d: 40 },
-      todayTasks: [],
-      todayHabits: [],
-      activeSession: session,
-      capacity: { level: 'UNKNOWN', note: '' },
-    });
+    const data = await seedHabit(minutesAgo(37, 24));
+    await data.repositories.tracking.startSession({ habitId: 'habit-1' });
+
+    const { findByTestId, findByText } = await renderWithClient(<SessionRunningScreen />);
 
     expect(await findByTestId('session-running')).toBeOnTheScreen();
     expect(await findByText('Study Spring Boot')).toBeOnTheScreen();
@@ -68,146 +55,91 @@ describe('SessionRunningScreen', () => {
   });
 
   it('finishes into the completion flow with duration label', async () => {
-    const { findByTestId } = await renderRunning({
-      date: '2026-09-25',
-      momentum: { score: 40, weekChange: 1, streak: 1, trend7d: 40 },
-      todayTasks: [],
-      todayHabits: [],
-      activeSession: session,
-      capacity: { level: 'UNKNOWN', note: '' },
-    });
+    const data = await seedHabit(minutesAgo(37, 24));
+    data.useIds('session-9');
+    await data.repositories.tracking.startSession({ habitId: 'habit-1' });
+
+    const { findByTestId } = await renderWithClient(<SessionRunningScreen />);
 
     fireEvent.press(await findByTestId('session-finish'));
 
-    expect(mockPush).toHaveBeenCalledWith(
-      expect.stringContaining('/complete?sessionId=session-9'),
-    );
-    expect(mockPush).toHaveBeenCalledWith(
-      expect.stringContaining('durationLabel=37+min'),
-    );
-    expect(mockPush).toHaveBeenCalledWith(
-      expect.stringContaining('habitTitle=Study+Spring+Boot'),
-    );
+    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('/complete?sessionId=session-9'));
+    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('durationLabel=37+min'));
+    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('habitTitle=Study+Spring+Boot'));
     expect(mockPush).toHaveBeenCalledWith(
       expect.stringContaining('sessionTitle=Study+Spring+Boot'),
     );
   });
 
-  it('shows Pomodoro phase state and pauses the running timer', async () => {
-    const { findByTestId, findByText } = await renderRunning({
-      date: '2026-09-25',
-      momentum: { score: 40, weekChange: 1, streak: 1, trend7d: 40 },
-      todayTasks: [],
-      todayHabits: [],
-      activeSession: {
-        ...session,
-        title: 'Deep implementation',
-        focusMode: 'POMODORO',
-        currentPhase: 'FOCUS',
-        phaseStartedAt: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
-        phaseElapsedSeconds: 0,
-        focusedSeconds: 0,
-        focusMinutes: 25,
-        shortBreakMinutes: 5,
-        longBreakMinutes: 15,
-        cyclesBeforeLongBreak: 4,
-        completedFocusCycles: 0,
-        pausedAt: null,
-      },
-      capacity: { level: 'UNKNOWN', note: '' },
+  it('shows Pomodoro phase state and pauses the running timer offline', async () => {
+    const data = await seedHabit(minutesAgo(5));
+    const session = await data.repositories.tracking.startSession({
+      habitId: 'habit-1',
+      title: 'Deep implementation',
+      mode: 'POMODORO',
     });
+
+    const { findByTestId, findByText } = await renderWithClient(<SessionRunningScreen />);
 
     expect(await findByText('Pomodoro')).toBeOnTheScreen();
     expect(await findByText('Focus 1 of 4')).toBeOnTheScreen();
     const clock = await findByTestId('session-timer-elapsed');
-    expect(clock.props.children).toMatch(/^20:0[01]$/);
+    expect(clock.props.children).toMatch(/^(19:59|20:0[01])$/);
 
+    data.setNow(new Date().toISOString());
     fireEvent.press(await findByTestId('session-pause'));
-    await waitFor(() =>
-      expect(globalThis.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/work-sessions/session-9/pause'),
-        expect.objectContaining({ method: 'POST' }),
-      ),
-    );
+
+    expect(await findByTestId('session-resume')).toBeOnTheScreen();
+    const paused = await data.repositories.tracking.getSession(session.id);
+    expect(paused?.pausedAt).not.toBeNull();
+    expect(paused?.focusedSeconds).toBeGreaterThanOrEqual(299);
   });
 
   it('resumes a paused Pomodoro break', async () => {
-    const pausedAt = new Date().toISOString();
-    const { findByTestId, findByText } = await renderRunning({
-      date: '2026-09-25',
-      momentum: { score: 40, weekChange: 1, streak: 1, trend7d: 40 },
-      todayTasks: [],
-      todayHabits: [],
-      activeSession: {
-        ...session,
-        focusMode: 'POMODORO',
-        currentPhase: 'SHORT_BREAK',
-        phaseStartedAt: pausedAt,
-        phaseElapsedSeconds: 60,
-        focusedSeconds: 25 * 60,
-        focusMinutes: 25,
-        shortBreakMinutes: 5,
-        longBreakMinutes: 15,
-        cyclesBeforeLongBreak: 4,
-        completedFocusCycles: 1,
-        pausedAt,
-      },
-      capacity: { level: 'UNKNOWN', note: '' },
-    });
+    const data = await seedHabit(minutesAgo(26));
+    const { tracking } = data.repositories;
+    const session = await tracking.startSession({ habitId: 'habit-1', mode: 'POMODORO' });
+    data.setNow(minutesAgo(1));
+    await tracking.advanceSessionPhase(session.id);
+    await tracking.pauseSession(session.id);
+    data.setNow(new Date().toISOString());
+
+    const { findByTestId, findByText } = await renderWithClient(<SessionRunningScreen />);
 
     expect(await findByText(/Short break/)).toBeOnTheScreen();
-    fireEvent.press(await findByTestId('session-resume'));
-    await waitFor(() =>
-      expect(globalThis.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/work-sessions/session-9/resume'),
-        expect.objectContaining({ method: 'POST' }),
-      ),
-    );
-
     expect(await findByTestId('session-next-phase')).toBeDisabled();
+    fireEvent.press(await findByTestId('session-resume'));
+
+    expect(await findByTestId('session-pause')).toBeOnTheScreen();
+    await waitFor(() => expect(tracking.getSession(session.id)).resolves.toMatchObject({
+      pausedAt: null,
+      currentPhase: 'SHORT_BREAK',
+    }));
   });
 
   it('can skip an active Pomodoro break', async () => {
-    const { findByTestId } = await renderRunning({
-      date: '2026-09-25',
-      momentum: { score: 40, weekChange: 1, streak: 1, trend7d: 40 },
-      todayTasks: [],
-      todayHabits: [],
-      activeSession: {
-        ...session,
-        focusMode: 'POMODORO',
-        currentPhase: 'SHORT_BREAK',
-        phaseStartedAt: new Date().toISOString(),
-        phaseElapsedSeconds: 60,
-        focusedSeconds: 25 * 60,
-        focusMinutes: 25,
-        shortBreakMinutes: 5,
-        longBreakMinutes: 15,
-        cyclesBeforeLongBreak: 4,
-        completedFocusCycles: 1,
-        pausedAt: null,
-      },
-      capacity: { level: 'UNKNOWN', note: '' },
-    });
+    const data = await seedHabit(minutesAgo(26));
+    const { tracking } = data.repositories;
+    const session = await tracking.startSession({ habitId: 'habit-1', mode: 'POMODORO' });
+    data.setNow(minutesAgo(1));
+    await tracking.advanceSessionPhase(session.id);
+    data.setNow(new Date().toISOString());
+
+    const { findByTestId, findByText } = await renderWithClient(<SessionRunningScreen />);
 
     fireEvent.press(await findByTestId('session-next-phase'));
-    await waitFor(() =>
-      expect(globalThis.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/work-sessions/session-9/next-phase'),
-        expect.objectContaining({ method: 'POST' }),
-      ),
-    );
+
+    expect(await findByText('Focus 2 of 4')).toBeOnTheScreen();
+    expect(await tracking.getSession(session.id)).toMatchObject({
+      currentPhase: 'FOCUS',
+      completedFocusCycles: 1,
+    });
   });
 
   it('shows empty state when nothing is running', async () => {
-    const { findByText, findByTestId } = await renderRunning({
-      date: '2026-09-25',
-      momentum: { score: 0, weekChange: 0, streak: 0, trend7d: 0 },
-      todayTasks: [],
-      todayHabits: [],
-      activeSession: null,
-      capacity: { level: 'UNKNOWN', note: '' },
-    });
+    await seedHabit(new Date().toISOString());
+
+    const { findByText, findByTestId } = await renderWithClient(<SessionRunningScreen />);
 
     expect(await findByText('No active session')).toBeOnTheScreen();
     fireEvent.press(await findByTestId('session-back-today'));

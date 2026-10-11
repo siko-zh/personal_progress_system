@@ -1,69 +1,57 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { fireEvent, waitFor } from '@testing-library/react-native';
 
-import { useAuth } from '@/store/auth';
+import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import { useLocaleStore } from '@/store/locale';
+import { renderWithClient } from '@/testing/render';
 import { HabitCreateScreen } from './habit-create-screen';
 
+const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+  useRouter: () => ({ push: jest.fn(), back: mockBack }),
   useLocalSearchParams: () => ({ areaId: 'area-1' }),
 }));
 
-const jsonResponse = (status: number, body: unknown) =>
-  ({
-    ok: status >= 200 && status < 300,
-    status,
-    json: () => Promise.resolve(body),
-  }) as Response;
-
-async function renderCreate() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  return render(<HabitCreateScreen />, { wrapper });
+async function seedArea() {
+  const data = await setupTestLocalData();
+  data.useIds('goal-1', 'area-1');
+  await data.repositories.planning.createGoal({ title: 'Java Backend' });
+  await data.repositories.planning.createArea({ goalId: 'goal-1', title: 'Spring' });
+  return data;
 }
 
 describe('HabitCreateScreen', () => {
   beforeEach(() => {
-    useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
     useLocaleStore.setState({ locale: 'en' });
+    mockBack.mockClear();
   });
 
-  it('creates a TIME habit with targets', async () => {
-    globalThis.fetch = jest.fn((url: string, init?: RequestInit) => {
-      if (typeof url === 'string' && url.endsWith('/habits') && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse(201, { id: 'habit-1', title: 'Study Java' }));
-      }
-      return Promise.resolve(jsonResponse(404, null));
-    }) as jest.Mock;
+  it('creates a TIME habit with targets in the chosen area', async () => {
+    const data = await seedArea();
 
-    const { findByText, findByTestId } = await renderCreate();
+    const { findByText, findByTestId } = await renderWithClient(<HabitCreateScreen />);
 
     fireEvent.changeText(await findByTestId('habit-title'), 'Study Java');
     fireEvent.press(await findByText('Create habit'));
 
-    await findByText('Create habit');
-    const posts = (globalThis.fetch as jest.Mock).mock.calls.filter(
-      ([url, init]: [string, RequestInit | undefined]) =>
-        url.endsWith('/habits') && init?.method === 'POST',
-    );
-    expect(posts.length).toBeGreaterThan(0);
-    expect(JSON.parse((posts[0][1]?.body as string) ?? '{}')).toMatchObject({
-      title: 'Study Java',
-      areaId: 'area-1',
-      measurementType: 'TIME',
-      normalTarget: 60,
-      minimumTarget: 20,
-    });
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await data.repositories.planning.listHabits()).toEqual([
+      expect.objectContaining({
+        title: 'Study Java',
+        areaId: 'area-1',
+        measurementType: 'TIME',
+        frequencyType: 'DAILY',
+        normalTarget: 60,
+        minimumTarget: 20,
+        targetUnit: 'MINUTES',
+        active: true,
+      }),
+    ]);
   });
 
-  it('rejects minimum above normal', async () => {
-    globalThis.fetch = jest.fn(() => Promise.resolve(jsonResponse(201, {}))) as jest.Mock;
+  it('rejects minimum above normal before writing', async () => {
+    const data = await seedArea();
 
-    const { findByText, findByTestId } = await renderCreate();
+    const { findByText, findByTestId } = await renderWithClient(<HabitCreateScreen />);
 
     fireEvent.changeText(await findByTestId('habit-title'), 'Study Java');
     fireEvent.changeText(await findByTestId('habit-normal'), '20');
@@ -71,5 +59,6 @@ describe('HabitCreateScreen', () => {
     fireEvent.press(await findByText('Create habit'));
 
     expect(await findByText('Minimum must not exceed normal')).toBeOnTheScreen();
+    expect(await data.repositories.planning.listHabits()).toEqual([]);
   });
 });

@@ -1,39 +1,24 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { fireEvent, waitFor } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import { useAuth } from '@/store/auth';
+import { failLocalData, setupTestLocalData } from '@/local-data/testing/native-mock';
 import { useLocaleStore } from '@/store/locale';
+import { renderWithClient } from '@/testing/render';
 import { GoalCreateScreen } from './goal-create-screen';
 
+const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+  useRouter: () => ({ push: jest.fn(), back: mockBack }),
 }));
-
-const jsonResponse = (status: number, body: unknown) =>
-  ({
-    ok: status >= 200 && status < 300,
-    status,
-    json: () => Promise.resolve(body),
-  }) as Response;
-
-async function renderCreate() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  return render(<GoalCreateScreen />, { wrapper });
-}
 
 describe('GoalCreateScreen', () => {
   beforeEach(() => {
-    useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
     useLocaleStore.setState({ locale: 'en' });
+    mockBack.mockClear();
   });
 
   it('keeps the form scrollable and keyboard actions reachable', async () => {
-    const { getByTestId } = await renderCreate();
+    const { getByTestId } = await renderWithClient(<GoalCreateScreen />);
     const form = getByTestId('goal-create-scroll');
 
     expect(form).toHaveProp('keyboardDismissMode', 'on-drag');
@@ -41,49 +26,40 @@ describe('GoalCreateScreen', () => {
     expect(StyleSheet.flatten(form.props.contentContainerStyle)).toMatchObject({ flexGrow: 1 });
   });
 
-  it('creates a goal and goes back', async () => {
-    const fetchMock = jest.fn((url: string, init?: RequestInit) => {
-      if (typeof url === 'string' && url.endsWith('/goals') && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse(201, { id: 'goal-1', title: 'Java Backend' }));
-      }
-      return Promise.resolve(jsonResponse(404, null));
-    });
-    globalThis.fetch = fetchMock as jest.Mock;
+  it('creates a local goal and goes back', async () => {
+    const data = await setupTestLocalData();
 
-    const { findByText, findByTestId } = await renderCreate();
+    const { findByText, findByTestId } = await renderWithClient(<GoalCreateScreen />);
 
-    fireEvent.changeText(await findByTestId('goal-title'), 'Java Backend');
+    fireEvent.changeText(await findByTestId('goal-title'), '  Java Backend  ');
     fireEvent.press(await findByText('Create goal'));
 
-    await findByText('Create goal');
-    const posts = (globalThis.fetch as jest.Mock).mock.calls.filter(
-      ([url, init]: [string, RequestInit | undefined]) =>
-        url.endsWith('/goals') && init?.method === 'POST',
-    );
-    expect(posts.length).toBeGreaterThan(0);
-    expect(JSON.parse((posts[0][1]?.body as string) ?? '{}').title).toBe('Java Backend');
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await data.repositories.planning.listGoals()).toEqual([
+      expect.objectContaining({ title: 'Java Backend', status: 'ACTIVE' }),
+    ]);
   });
 
   it('shows a validation error for an empty title', async () => {
-    globalThis.fetch = jest.fn(() => Promise.resolve(jsonResponse(201, {}))) as jest.Mock;
+    const data = await setupTestLocalData();
 
-    const { findByText } = await renderCreate();
+    const { findByText } = await renderWithClient(<GoalCreateScreen />);
 
     fireEvent.press(await findByText('Create goal'));
 
     expect(await findByText('Enter a title')).toBeOnTheScreen();
+    expect(await data.repositories.planning.listGoals()).toEqual([]);
   });
 
-  it('shows server errors', async () => {
-    globalThis.fetch = jest.fn(() =>
-      Promise.resolve(jsonResponse(400, { code: 'invalid_request', message: 'Title required' })),
-    ) as jest.Mock;
+  it('shows storage errors without leaving the form', async () => {
+    failLocalData(new Error('Disk is full'));
 
-    const { findByText, findByTestId } = await renderCreate();
+    const { findByText, findByTestId } = await renderWithClient(<GoalCreateScreen />);
 
     fireEvent.changeText(await findByTestId('goal-title'), 'x');
     fireEvent.press(await findByText('Create goal'));
 
-    expect(await findByText('Title required')).toBeOnTheScreen();
+    expect(await findByText('Disk is full')).toBeOnTheScreen();
+    expect(mockBack).not.toHaveBeenCalled();
   });
 });

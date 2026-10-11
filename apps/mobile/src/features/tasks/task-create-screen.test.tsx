@@ -1,8 +1,7 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { fireEvent, waitFor } from '@testing-library/react-native';
 
-import { useAuth } from '@/store/auth';
+import { setupTestLocalData } from '@/local-data/testing/native-mock';
+import { renderWithClient } from '@/testing/render';
 import { TaskCreateScreen } from './task-create-screen';
 
 const mockBack = jest.fn();
@@ -12,53 +11,28 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ back: mockBack, dismissTo: mockDismissTo }),
 }));
 
-const jsonResponse = (status: number, body: unknown) =>
-  ({
-    ok: status >= 200 && status < 300,
-    status,
-    json: () => Promise.resolve(body),
-  }) as Response;
-
-async function renderScreen() {
-  const client = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, gcTime: Infinity },
-      mutations: { retry: false, gcTime: Infinity },
-    },
-  });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  return { ...(await render(<TaskCreateScreen />, { wrapper })), client };
-}
-
 describe('TaskCreateScreen', () => {
   beforeEach(() => {
     mockBack.mockClear();
     mockDismissTo.mockClear();
-    useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
   });
 
-  it('captures a schedulable task and returns to Calendar', async () => {
-    globalThis.fetch = jest.fn(() =>
-      Promise.resolve(jsonResponse(201, { id: 'task-1', title: 'Draft outline' })),
-    ) as jest.Mock;
-    const { getByTestId, unmount, client } = await renderScreen();
+  it('captures a schedulable local task and returns to Calendar', async () => {
+    const data = await setupTestLocalData();
+    const { getByTestId } = await renderWithClient(<TaskCreateScreen />);
 
     await fireEvent.changeText(getByTestId('task-title'), 'Draft outline');
     await fireEvent.changeText(getByTestId('task-estimate'), '45');
     await fireEvent.press(getByTestId('task-save'));
 
     await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/calendar'));
-    expect(globalThis.fetch).toHaveBeenCalledWith(
-      expect.stringContaining('/tasks'),
+    expect(await data.repositories.planning.listTasks()).toEqual([
       expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({ title: 'Draft outline', estimatedMinutes: 45 }),
+        title: 'Draft outline',
+        estimatedMinutes: 45,
+        status: 'TODO',
+        scheduledStart: null,
       }),
-    );
-
-    await unmount();
-    client.clear();
+    ]);
   });
 });

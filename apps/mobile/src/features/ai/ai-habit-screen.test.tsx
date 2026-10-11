@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
+import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import { useAuth } from '@/store/auth';
 import { useLocaleStore } from '@/store/locale';
 import { AiHabitScreen } from './ai-habit-screen';
@@ -50,14 +51,15 @@ describe('AiHabitScreen', () => {
     mockBack.mockClear();
   });
 
-  it('proposes a plan and creates the habit', async () => {
+  it('proposes a plan and creates the habit only after confirmation', async () => {
+    const data = await setupTestLocalData();
+    data.useIds('goal-1', 'area-1');
+    await data.repositories.planning.createGoal({ title: 'Java Backend' });
+    await data.repositories.planning.createArea({ goalId: 'goal-1', title: 'Spring' });
     globalThis.fetch = jest.fn((url: string, init?: RequestInit) => {
       if (typeof url !== 'string') return Promise.resolve(jsonResponse(404, null));
       if (url.endsWith('/ai/habit-proposals') && init?.method === 'POST') {
         return Promise.resolve(jsonResponse(200, proposalFixture));
-      }
-      if (url.endsWith('/habits') && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse(201, { id: 'habit-1' }));
       }
       return Promise.resolve(jsonResponse(404, null));
     }) as jest.Mock;
@@ -68,20 +70,18 @@ describe('AiHabitScreen', () => {
     fireEvent.press(await findByTestId('ai-habit-submit'));
 
     expect(await findByText('Study Spring Boot')).toBeOnTheScreen();
+    expect(await data.repositories.planning.listHabits()).toEqual([]);
     fireEvent.press(await findByTestId('proposal-create'));
 
-    await findByTestId('proposal-create');
-    const posts = (globalThis.fetch as jest.Mock).mock.calls.filter(
-      ([url, init]: [string, RequestInit | undefined]) =>
-        url.endsWith('/habits') && init?.method === 'POST',
-    );
-    expect(posts.length).toBeGreaterThan(0);
-    expect(JSON.parse((posts[0][1]?.body as string) ?? '{}')).toMatchObject({
-      title: 'Study Spring Boot',
-      areaId: 'area-1',
-      normalTarget: 60,
-    });
-    expect(mockBack).toHaveBeenCalled();
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await data.repositories.planning.listHabits()).toEqual([
+      expect.objectContaining({
+        title: 'Study Spring Boot',
+        areaId: 'area-1',
+        normalTarget: 60,
+        minimumTarget: 20,
+      }),
+    ]);
   });
 
   it('shows an honest message on unparseable input', async () => {

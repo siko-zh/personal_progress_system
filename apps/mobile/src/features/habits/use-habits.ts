@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { apiGet, apiPatch, apiPost, apiPut } from '@/api/client';
+import { invalidateLocalQueries, localRepositories, withLocalData } from '@/local-data/access';
+import { LocalPlanningEntityNotFoundError } from '@/local-data/planning';
+import { newestFirst } from '@/local-data/ordering';
+import { localToday } from '@/local-data/progress/evidence';
+import type { DashboardTodayDto } from '@/features/today/types';
 import type {
   CreateHabitPayload,
   HabitDto,
@@ -12,7 +16,10 @@ import type {
 export function useAreaHabits(areaId: string | null) {
   return useQuery({
     queryKey: ['habits', 'byArea', areaId],
-    queryFn: () => apiGet<HabitDto[]>(`/habits?areaId=${areaId}&active=true`),
+    queryFn: async (): Promise<HabitDto[]> => {
+      const { planning } = await localRepositories();
+      return newestFirst(await planning.listHabits({ areaId, active: true }));
+    },
     enabled: areaId !== null,
   });
 }
@@ -20,7 +27,10 @@ export function useAreaHabits(areaId: string | null) {
 export function useGoalHabits(goalId: string | null) {
   return useQuery({
     queryKey: ['habits', 'byGoal', goalId],
-    queryFn: () => apiGet<HabitDto[]>(`/habits?goalId=${goalId}&active=true`),
+    queryFn: async (): Promise<HabitDto[]> => {
+      const { planning } = await localRepositories();
+      return newestFirst(await planning.listHabits({ goalId, active: true }));
+    },
     enabled: goalId !== null,
   });
 }
@@ -28,7 +38,12 @@ export function useGoalHabits(goalId: string | null) {
 export function useHabit(habitId: string | null) {
   return useQuery({
     queryKey: ['habits', habitId],
-    queryFn: () => apiGet<HabitDto>(`/habits/${habitId}`),
+    queryFn: async (): Promise<HabitDto> => {
+      const { planning } = await localRepositories();
+      const habit = await planning.getHabit(habitId!);
+      if (!habit) throw new LocalPlanningEntityNotFoundError('Habit', habitId!);
+      return habit;
+    },
     enabled: habitId !== null,
   });
 }
@@ -36,7 +51,10 @@ export function useHabit(habitId: string | null) {
 export function useHabitEntries(habitId: string | null) {
   return useQuery({
     queryKey: ['habits', habitId, 'entries'],
-    queryFn: () => apiGet<HabitEntryDto[]>(`/habits/${habitId}/entries`),
+    queryFn: async (): Promise<HabitEntryDto[]> => {
+      const { tracking } = await localRepositories();
+      return tracking.listHabitEntries(habitId!);
+    },
     enabled: habitId !== null,
   });
 }
@@ -44,39 +62,46 @@ export function useHabitEntries(habitId: string | null) {
 export function useCreateHabit() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: CreateHabitPayload) => apiPost<HabitDto>('/habits', payload),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['habits'] });
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    mutationFn: async (payload: CreateHabitPayload): Promise<HabitDto> => {
+      const { planning } = await localRepositories();
+      return planning.createHabit(payload);
     },
+    onSuccess: () => invalidateLocalQueries(queryClient),
   });
 }
 
 export function useUpdateHabit() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ habitId, payload }: { habitId: string; payload: UpdateHabitPayload }) =>
-      apiPatch<HabitDto>(`/habits/${habitId}`, payload),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['habits'] });
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    mutationFn: async ({
+      habitId,
+      payload,
+    }: {
+      habitId: string;
+      payload: UpdateHabitPayload;
+    }): Promise<HabitDto> => {
+      const { planning } = await localRepositories();
+      return planning.updateHabit(habitId, payload);
     },
+    onSuccess: () => invalidateLocalQueries(queryClient),
   });
 }
 
 export function useLogHabitEntry() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: LogHabitEntryPayload) => {
-      const { habitId, localDate, ...body } = payload;
-      return apiPut<HabitEntryDto>(`/habits/${habitId}/entries/${localDate}`, body);
-    },
+    mutationFn: (payload: LogHabitEntryPayload): Promise<HabitEntryDto> =>
+      withLocalData(async (context) => context.repositories.tracking.upsertHabitEntry({
+        habitId: payload.habitId,
+        localDate: payload.localDate ?? (await localToday(context)),
+        status: payload.status,
+        value: payload.value ?? null,
+        note: payload.note?.trim() || null,
+        skipReason: payload.skipReason ?? null,
+      })),
     onMutate: async (payload) => {
       await queryClient.cancelQueries({ queryKey: ['dashboard'] });
-      const previous = queryClient.getQueryData<import('@/features/today/types').DashboardTodayDto>([
-        'dashboard',
-        'today',
-      ]);
+      const previous = queryClient.getQueryData<DashboardTodayDto>(['dashboard', 'today']);
       if (previous?.todayHabits) {
         queryClient.setQueryData(['dashboard', 'today'], {
           ...previous,
@@ -102,11 +127,6 @@ export function useLogHabitEntry() {
         queryClient.setQueryData(['dashboard', 'today'], context.previous);
       }
     },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ['habits'] });
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      void queryClient.invalidateQueries({ queryKey: ['progress'] });
-      void queryClient.invalidateQueries({ queryKey: ['recovery'] });
-    },
+    onSettled: () => invalidateLocalQueries(queryClient),
   });
 }

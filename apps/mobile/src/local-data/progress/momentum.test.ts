@@ -1,0 +1,114 @@
+import { emptyActivity, type DailyActivity } from './activity';
+import {
+  calculateDailyMomentum,
+  MOMENTUM_ALGORITHM,
+  momentumForDate,
+  streakEndingOn,
+  trendAverage,
+  type DailyMomentumInput,
+} from './momentum';
+
+const base: DailyMomentumInput = {
+  workMinutes: 0,
+  goalsTouched: 0,
+  activeGoals: 0,
+  activeDaysLast7: 0,
+  inactiveStreakBefore: 0,
+  habitDone: false,
+  activeToday: false,
+};
+
+function activityOf(entries: Record<string, Partial<DailyActivity>>): Map<string, DailyActivity> {
+  return new Map(
+    Object.entries(entries).map(([date, partial]) => [date, { ...emptyActivity(), ...partial }]),
+  );
+}
+
+describe('Momentum v1.0 (docs/analytics/momentum-spec.md)', () => {
+  it('reproduces the specification example: 150 min, 1 of 3 goals, 5/7 days → 60', () => {
+    const momentum = calculateDailyMomentum({
+      ...base,
+      workMinutes: 150,
+      goalsTouched: 1,
+      activeGoals: 3,
+      activeDaysLast7: 5,
+      inactiveStreakBefore: 0,
+      activeToday: true,
+    });
+
+    expect(momentum.workScore).toBeCloseTo(31.25, 2);
+    expect(momentum.goalScore).toBeCloseTo(8.33, 2);
+    expect(momentum.consistencyScore).toBeCloseTo(10.71, 2);
+    expect(momentum.recoveryScore).toBe(10);
+    expect(momentum.score).toBe(60);
+    expect(momentum.minimumDayMaintained).toBe(true);
+    expect(momentum.algorithmVersion).toBe('1.0');
+  });
+
+  it('caps work at 240 minutes and goal coverage at all active goals', () => {
+    const momentum = calculateDailyMomentum({
+      ...base,
+      workMinutes: 600,
+      goalsTouched: 5,
+      activeGoals: 2,
+      activeDaysLast7: 9,
+      activeToday: true,
+    });
+
+    expect(momentum.workScore).toBe(MOMENTUM_ALGORITHM.workWeight);
+    expect(momentum.goalScore).toBe(MOMENTUM_ALGORITHM.goalWeight);
+    expect(momentum.consistencyScore).toBe(MOMENTUM_ALGORITHM.consistencyWeight);
+    expect(momentum.score).toBe(100);
+  });
+
+  it('gives an empty day zero without dividing by missing goals', () => {
+    expect(calculateDailyMomentum(base)).toMatchObject({
+      score: 0,
+      goalScore: 0,
+      recoveryScore: 0,
+      minimumDayMaintained: false,
+    });
+  });
+
+  it('applies the recovery ladder only on an active day', () => {
+    const afterOneMiss = calculateDailyMomentum({ ...base, activeToday: true, inactiveStreakBefore: 1 });
+    const afterFiveMisses = calculateDailyMomentum({ ...base, activeToday: true, inactiveStreakBefore: 5 });
+    const inactive = calculateDailyMomentum({ ...base, inactiveStreakBefore: 1 });
+
+    expect(afterOneMiss.recoveryScore).toBe(8);
+    expect(afterFiveMisses.recoveryScore).toBe(0);
+    expect(inactive.recoveryScore).toBe(0);
+  });
+
+  it('keeps a minimum day through a habit or 60 minutes without inflating the score', () => {
+    expect(calculateDailyMomentum({ ...base, habitDone: true, activeToday: true }).minimumDayMaintained).toBe(true);
+    expect(calculateDailyMomentum({ ...base, workMinutes: 59, activeToday: true }).minimumDayMaintained).toBe(false);
+    expect(calculateDailyMomentum({ ...base, workMinutes: 60, activeToday: true }).minimumDayMaintained).toBe(true);
+  });
+
+  it('averages trends over the available history only', () => {
+    expect(trendAverage([], 7)).toBe(0);
+    expect(trendAverage([40], 7)).toBe(40);
+    expect(trendAverage([80, 80, 80, 80, 80, 80, 0], 7)).toBeCloseTo(68.57, 2);
+    expect(trendAverage([10, 20, 30, 40, 50, 60, 70, 80], 7)).toBe(50);
+  });
+
+  it('derives consistency, recovery and streak from daily activity', () => {
+    const activity = activityOf({
+      '2026-09-15': { workMinutes: 30 },
+      '2026-09-16': { completedHabits: 1 },
+      '2026-09-17': { completedTasks: 1 },
+      '2026-09-19': { workMinutes: 120, goals: new Set(['goal-1']) },
+    });
+
+    const momentum = momentumForDate(activity, '2026-09-19', 2);
+
+    // 4 active days of 7, one missed day before → recovery 8, half the goals touched.
+    expect(momentum.consistencyScore).toBeCloseTo((15 * 4) / 7, 5);
+    expect(momentum.recoveryScore).toBe(8);
+    expect(momentum.goalScore).toBe(12.5);
+    expect(streakEndingOn(activity, '2026-09-19')).toBe(1);
+    expect(streakEndingOn(activity, '2026-09-17')).toBe(3);
+    expect(streakEndingOn(activity, '2026-09-18')).toBe(0);
+  });
+});

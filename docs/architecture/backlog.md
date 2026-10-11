@@ -2000,13 +2000,28 @@ AC:
 - [x] full mobile lint/typecheck, SDK dependency check и 45 suites / 172 tests
       зелёные
 
-## [~] LF004 — Local tracking and history
+## [x] LF004 — Local tracking and history
 
 AC: work sessions, habit entries, result notes and skip reasons persist locally;
 timer/manual/complete/abandon/history flows work offline; historical records
 remain immutable when plans or habits are edited.
 
-## [ ] LF005 — Local Momentum, recovery, progress and analytics
+- [x] Today, focus setup, running/Pomodoro timer, finish/discard, manual log,
+      habit done/minimum/skip, task skip/reopen/toggle, goal/habit/task
+      creation and habit edit read and write the device SQLite through
+      repository ports; no tracking flow calls the network
+- [x] local read models replace `/dashboard/today` and `/progress/history`
+      (timezone-aware day boundaries, area/goal allocation, baseline); Today
+      Momentum comes from the deterministic local engine (momentum-spec v1.0)
+- [x] schema v4 adds `local_habit_revisions`: every real habit edit writes a
+      versioned diff with source; entries and session title snapshots are
+      never rewritten; task status keeps `completedAt`/`skipReason` consistent
+      and skip reasons are validated against the fixed vocabulary
+- [x] screen tests run on real in-memory SQLite (`node:sqlite`) with the
+      network disabled by default; upgrade from schema v3 keeps history
+- [x] mobile lint, typecheck and 49 suites / 195 tests green
+
+## [~] LF005 — Local Momentum, recovery, progress and analytics
 
 AC: approved Momentum formula, streak, recovery, progress hierarchy, weekly
 aggregation and small-sample suppression run deterministically over local data;
@@ -2138,6 +2153,7 @@ K001–K004 по spec §35. **Только при явно обоснованн�
 
 | Дата       | Решение | Контекст |
 | ---------- | ------- | -------- |
+| 2026-10-11 | Local Momentum v1.0 считается детерминированно из сырых локальных данных (сессии, entries, задачи) без таблицы snapshots: история хранится целиком, удаление — только полное. Активный день для RecoveryScore — по D4 (работа, привычка или завершённая задача); тренды усредняют дни с начала истории | LF004–LF005, momentum-spec §2, §4 |
 | 2026-10-11 | PPS работает без аккаунта, email, пароля и cloud sync. Device-local database — source of truth; первый запуск — вопросы персонализации; backup/transfer — явный versioned export/import. Backend мигрируется поэтапно; возможный AI relay stateless и не хранит product data | spec v3.1 §0.5, ADR-010, LF001–LF010 |
 | 2026-09-17 | Пароль: минимум 8 символов без требований к составу | A003 |
 | 2026-09-17 | Access 15 мин / refresh 30 дней | A004–A006 |

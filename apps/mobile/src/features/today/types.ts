@@ -1,22 +1,7 @@
-export type TaskDto = {
-  id: string;
-  userId: string;
-  areaId: string | null;
-  habitId?: string | null;
-  title: string;
-  description: string | null;
-  taskType: 'DEEP_WORK' | 'LIGHT_WORK' | 'ROUTINE';
-  estimatedMinutes: number | null;
-  minimumMinutes: number | null;
-  scheduledStart: string | null;
-  scheduledEnd: string | null;
-  scheduleSource?: 'MANUAL' | 'AI_PROPOSAL' | null;
-  status: string;
-  priority: string;
-  completedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
+import type { LocalTask } from '@/local-data/planning';
+import type { LocalWorkSession } from '@/local-data/tracking';
+
+export type TaskDto = LocalTask;
 
 export type MomentumBlockDto = {
   score: number;
@@ -74,29 +59,4 @@ export type DashboardTodayDto = {
   capacity: { level: 'UNKNOWN' | 'HIGH' | 'MEDIUM' | 'LOW'; note: string };
 };
 
-export type WorkSessionDto = {
-  id: string;
-  userId: string;
-  taskId: string | null;
-  habitId: string | null;
-  title: string | null;
-  startedAt: string;
-  endedAt: string | null;
-  durationMinutes: number | null;
-  focusMode: 'SIMPLE' | 'POMODORO';
-  plannedMinutes: number | null;
-  focusMinutes: number;
-  shortBreakMinutes: number;
-  longBreakMinutes: number;
-  cyclesBeforeLongBreak: number;
-  currentPhase: 'FOCUS' | 'SHORT_BREAK' | 'LONG_BREAK';
-  phaseStartedAt: string;
-  phaseElapsedSeconds: number;
-  focusedSeconds: number;
-  completedFocusCycles: number;
-  pausedAt: string | null;
-  trackingMethod: string;
-  resultNote: string | null;
-  status: string;
-  createdAt: string;
-};
+export type WorkSessionDto = LocalWorkSession;

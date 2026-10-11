@@ -1,9 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { fireEvent, waitFor } from '@testing-library/react-native';
 
-import { useAuth } from '@/store/auth';
+import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import { useLocaleStore } from '@/store/locale';
+import { renderWithClient } from '@/testing/render';
 import { SkipTaskScreen } from './skip-task-screen';
 
 const mockBack = jest.fn();
@@ -12,88 +11,57 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ taskId: 'task-1' }),
 }));
 
-const taskFixture = {
-  id: 'task-1',
-  areaId: 'area-1',
-  title: 'Kafka consumer',
-  status: 'TODO',
-  estimatedMinutes: 90,
-  skipReason: null,
-};
-
-const reasonsFixture = [
-  { code: 'NO_TIME', label: 'No time' },
-  { code: 'TIRED', label: 'Tired' },
-];
-
-const jsonResponse = (status: number, body: unknown) =>
-  ({
-    ok: status >= 200 && status < 300,
-    status,
-    json: () => Promise.resolve(body),
-  }) as Response;
-
-function mockTaskApi(task: unknown) {
-  globalThis.fetch = jest.fn((url: string) => {
-    if (typeof url !== 'string') return Promise.resolve(jsonResponse(404, null));
-    if (url.includes('/skip-reasons')) return Promise.resolve(jsonResponse(200, reasonsFixture));
-    if (url.includes('/tasks/task-1')) return Promise.resolve(jsonResponse(200, task));
-    return Promise.resolve(jsonResponse(404, null));
-  }) as jest.Mock;
-}
-
-async function renderSkip() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  return render(<SkipTaskScreen />, { wrapper });
+async function seedTask() {
+  const data = await setupTestLocalData();
+  data.useIds('task-1');
+  await data.repositories.planning.createTask({ title: 'Kafka consumer', estimatedMinutes: 90 });
+  return data;
 }
 
 describe('SkipTaskScreen', () => {
-  beforeEach(() => useLocaleStore.setState({ locale: 'en' }));
-
   beforeEach(() => {
-    useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
+    useLocaleStore.setState({ locale: 'en' });
     mockBack.mockClear();
   });
 
-  it('skips with a chosen reason', async () => {
-    mockTaskApi(taskFixture);
+  it('skips with a chosen reason from the fixed vocabulary', async () => {
+    const data = await seedTask();
 
-    const { findByText, findByTestId } = await renderSkip();
+    const { findByText, findByTestId } = await renderWithClient(<SkipTaskScreen />);
 
+    expect(await findByText('Did not know what to do')).toBeOnTheScreen();
     fireEvent.press(await findByTestId('skip-reason-NO_TIME'));
     fireEvent.press(await findByText('Confirm skip'));
 
-    await findByText('Confirm skip');
-    const patches = (globalThis.fetch as jest.Mock).mock.calls.filter(
-      ([url, init]: [string, RequestInit | undefined]) =>
-        url.endsWith('/tasks/task-1') && init?.method === 'PATCH',
-    );
-    expect(patches.length).toBeGreaterThan(0);
-    expect(JSON.parse((patches[0][1]?.body as string) ?? '{}')).toMatchObject({
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await data.repositories.planning.getTask('task-1')).toMatchObject({
+      status: 'SKIPPED',
+      skipReason: 'NO_TIME',
+      completedAt: null,
+    });
+  });
+
+  it('reopens an already skipped task and clears the reason', async () => {
+    const data = await seedTask();
+    await data.repositories.planning.updateTask('task-1', {
       status: 'SKIPPED',
       skipReason: 'NO_TIME',
     });
-    expect(mockBack).toHaveBeenCalled();
-  });
 
-  it('reopens an already skipped task', async () => {
-    mockTaskApi({ ...taskFixture, status: 'SKIPPED', skipReason: 'NO_TIME' });
+    const { findByText } = await renderWithClient(<SkipTaskScreen />);
 
-    const { findByText } = await renderSkip();
-
-    expect(await findByText('Skipped today. Your previous progress is still intact. Momentum may dip slightly, but you can restore the pace tomorrow.')).toBeOnTheScreen();
+    expect(
+      await findByText(
+        'Skipped today. Your previous progress is still intact. Momentum may dip slightly, but you can restore the pace tomorrow.',
+      ),
+    ).toBeOnTheScreen();
+    expect(await findByText('Reason: No time')).toBeOnTheScreen();
     fireEvent.press(await findByText('Reopen task'));
 
-    await findByText('Reopen task');
-    const patches = (globalThis.fetch as jest.Mock).mock.calls.filter(
-      ([url, init]: [string, RequestInit | undefined]) =>
-        url.endsWith('/tasks/task-1') && init?.method === 'PATCH',
-    );
-    expect(patches.length).toBeGreaterThan(0);
-    expect(JSON.parse((patches[0][1]?.body as string) ?? '{}')).toMatchObject({ status: 'TODO' });
-    expect(mockBack).toHaveBeenCalled();
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await data.repositories.planning.getTask('task-1')).toMatchObject({
+      status: 'TODO',
+      skipReason: null,
+    });
   });
 });

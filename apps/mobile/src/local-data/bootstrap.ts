@@ -3,7 +3,7 @@ import { migrateLocalDatabase, type LocalMigration } from './migrations';
 import { SqliteLocalPlanningRepository } from './sqlite/sqlite-planning-repository';
 import { SqliteLocalTrackingRepository } from './sqlite/sqlite-tracking-repository';
 import { SqliteLocalWorkspaceRepository } from './sqlite/sqlite-workspace-repository';
-import type { LocalClock, LocalIdFactory } from './id';
+import { utcNow, type LocalClock, type LocalIdFactory } from './id';
 import type { LocalTodayProvider } from './tracking';
 import type { LocalDataRepositories } from './workspace';
 
@@ -11,6 +11,8 @@ export type LocalDataContext = {
   database: LocalDatabase;
   repositories: LocalDataRepositories;
   schemaVersion: number;
+  /** Current instant used by read models; injectable for deterministic tests. */
+  clock: LocalClock;
 };
 
 export type LocalDatabaseOpener = () => Promise<LocalDatabase>;
@@ -54,5 +56,6 @@ export async function bootstrapLocalData(
       }),
     },
     schemaVersion,
+    clock: options.repositoryClock ?? utcNow,
   };
 }

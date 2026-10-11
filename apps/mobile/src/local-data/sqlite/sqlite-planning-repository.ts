@@ -1,8 +1,11 @@
-import type { LocalDatabase, LocalSqlValue } from '../database';
+import type { LocalDatabase, LocalSqlExecutor, LocalSqlValue } from '../database';
 import { createLocalId, type LocalClock, type LocalIdFactory, utcNow } from '../id';
 import {
+  diffHabit,
   InvalidLocalPlanningDataError,
   LocalPlanningEntityNotFoundError,
+  type LocalHabitRevision,
+  type LocalHabitRevisionSource,
   type CreateLocalArea,
   type CreateLocalAvailabilityRule,
   type CreateLocalFixedCommitment,
@@ -38,6 +41,7 @@ import {
   type UpdateLocalTask,
 } from '../planning';
 import {
+  applyTaskStatusSemantics,
   assertAvailabilityRule,
   assertDateOrder,
   assertFixedCommitment,
@@ -207,6 +211,30 @@ const mapHabit = (row: HabitRow): LocalHabit => ({
   active: row.active === 1,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+});
+
+type HabitRevisionRow = {
+  id: string;
+  workspace_id: string;
+  habit_id: string;
+  version: number;
+  changed_fields: string;
+  previous_values: string;
+  new_values: string;
+  source: LocalHabitRevisionSource;
+  created_at: string;
+};
+
+const mapHabitRevision = (row: HabitRevisionRow): LocalHabitRevision => ({
+  id: row.id,
+  workspaceId: row.workspace_id,
+  habitId: row.habit_id,
+  version: row.version,
+  changedFields: JSON.parse(row.changed_fields) as string[],
+  previousValues: JSON.parse(row.previous_values) as Record<string, unknown>,
+  newValues: JSON.parse(row.new_values) as Record<string, unknown>,
+  source: row.source,
+  createdAt: row.created_at,
 });
 
 const mapAvailabilityRule = (row: AvailabilityRuleRow): LocalAvailabilityRule => ({
@@ -461,13 +489,7 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
     const updated = mergeDefined<LocalTask>(current, input);
     const now = this.clock();
     if (input.title !== undefined) updated.title = requireTitle(input.title);
-    if (input.status === 'COMPLETED' && input.completedAt === undefined) {
-      updated.completedAt = now;
-    }
-    if (input.status === 'TODO') {
-      updated.completedAt = null;
-      updated.skipReason = null;
-    }
+    applyTaskStatusSemantics(current, updated, input, now);
     if (updated.scheduledStart === null && updated.scheduledEnd === null) {
       updated.scheduleSource = null;
     }
@@ -539,15 +561,54 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
     return this.requireHabit(habit.id);
   }
 
-  async updateHabit(id: string, input: UpdateLocalHabit): Promise<LocalHabit> {
+  async updateHabit(
+    id: string,
+    input: UpdateLocalHabit,
+    source: LocalHabitRevisionSource = 'USER_UI',
+  ): Promise<LocalHabit> {
     const current = await this.requireHabit(id);
     const updated = mergeDefined<LocalHabit>(current, input);
     if (input.title !== undefined) updated.title = requireTitle(input.title);
     updated.updatedAt = this.clock();
     await this.validateHabitLinks(updated.goalId, updated.areaId);
     assertHabitTargets(updated);
-    await this.updateHabitRow(updated);
+    const diff = diffHabit(current, updated);
+    if (diff.changedFields.length === 0) return current;
+
+    await this.database.transaction(async (transaction) => {
+      await this.updateHabitRow(transaction, updated);
+      const latest = await transaction.first<{ version: number | null }>(
+        'SELECT MAX(version) AS version FROM local_habit_revisions WHERE habit_id = ?',
+        [id],
+      );
+      await transaction.run(
+        `INSERT INTO local_habit_revisions (
+          id, workspace_id, habit_id, version, changed_fields, previous_values,
+          new_values, source, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          this.idFactory(),
+          updated.workspaceId,
+          id,
+          (latest?.version ?? 0) + 1,
+          JSON.stringify(diff.changedFields),
+          JSON.stringify(diff.previousValues),
+          JSON.stringify(diff.newValues),
+          source,
+          updated.updatedAt,
+        ],
+      );
+    });
     return this.requireHabit(id);
+  }
+
+  async listHabitRevisions(habitId: string): Promise<LocalHabitRevision[]> {
+    await this.requireHabit(habitId);
+    const rows = await this.database.all<HabitRevisionRow>(
+      'SELECT * FROM local_habit_revisions WHERE habit_id = ? ORDER BY version',
+      [habitId],
+    );
+    return rows.map(mapHabitRevision);
   }
 
   async listAvailabilityRules(active?: boolean): Promise<LocalAvailabilityRule[]> {
@@ -846,8 +907,8 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
     );
   }
 
-  private async updateHabitRow(habit: LocalHabit): Promise<void> {
-    await this.database.run(
+  private async updateHabitRow(executor: LocalSqlExecutor, habit: LocalHabit): Promise<void> {
+    await executor.run(
       `UPDATE local_habits SET goal_id = ?, area_id = ?, title = ?, description = ?,
        measurement_type = ?, frequency_type = ?, frequency_config = ?, normal_target = ?,
        minimum_target = ?, target_unit = ?, preferred_time_windows = ?,

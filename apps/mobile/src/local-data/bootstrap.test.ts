@@ -1,4 +1,5 @@
 import { bootstrapLocalData } from './bootstrap';
+import { LOCAL_SCHEMA_VERSION } from './migrations';
 import { RecordingLocalDatabase } from './test-database';
 
 describe('local data bootstrap', () => {
@@ -17,7 +18,8 @@ describe('local data bootstrap', () => {
       'PRAGMA journal_mode = WAL',
       'PRAGMA foreign_keys = ON',
     ]);
-    expect(context.schemaVersion).toBe(3);
+    expect(context.schemaVersion).toBe(LOCAL_SCHEMA_VERSION);
+    expect(context.clock()).toBe('2026-10-11T10:00:00.000Z');
     expect(context.repositories.workspace).toEqual(
       expect.objectContaining({ create: expect.any(Function), get: expect.any(Function) }),
     );

@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
+import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import { useAuth } from '@/store/auth';
 import { useLocaleStore } from '@/store/locale';
 import { RecoveryCard } from './recovery-card';
@@ -34,7 +35,17 @@ describe('RecoveryCard', () => {
   });
 
   it('renders steps with habit-linked starts when active', async () => {
-    globalThis.fetch = jest.fn((url: string, init?: RequestInit) => {
+    const data = await setupTestLocalData();
+    data.useIds('habit-1');
+    await data.repositories.planning.createHabit({
+      title: 'Study Java',
+      measurementType: 'TIME',
+      frequencyType: 'DAILY',
+      normalTarget: 60,
+      minimumTarget: 20,
+      targetUnit: 'MINUTES',
+    });
+    globalThis.fetch = jest.fn((url: string) => {
       if (typeof url !== 'string') return Promise.resolve(jsonResponse(404, null));
       if (url.includes('/recovery/status')) {
         return Promise.resolve(jsonResponse(200, { active: true, reasons: ['LOW_MOMENTUM'] }));
@@ -47,9 +58,6 @@ describe('RecoveryCard', () => {
           }),
         );
       }
-      if (url.endsWith('/work-sessions') && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse(201, { id: 'session-1', status: 'RUNNING' }));
-      }
       return Promise.resolve(jsonResponse(404, null));
     }) as jest.Mock;
 
@@ -59,16 +67,10 @@ describe('RecoveryCard', () => {
     expect(await findByText('Study Java')).toBeOnTheScreen();
     fireEvent.press(await findByTestId('start-recovery-habit-1'));
 
-    await findByTestId('start-recovery-habit-1');
-    const posts = (globalThis.fetch as jest.Mock).mock.calls.filter(
-      ([url, init]: [string, RequestInit | undefined]) =>
-        url.endsWith('/work-sessions') && init?.method === 'POST',
-    );
-    expect(posts.length).toBeGreaterThan(0);
-    expect(JSON.parse((posts[0][1]?.body as string) ?? '{}')).toMatchObject({
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/session'));
+    expect(await data.repositories.tracking.getActiveSession()).toMatchObject({
       habitId: 'habit-1',
     });
-    expect(mockPush).toHaveBeenCalledWith('/session');
   });
 
   it('renders nothing when inactive', async () => {

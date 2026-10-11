@@ -1,21 +1,7 @@
-export type HabitDto = {
-  id: string;
-  userId: string;
-  goalId: string | null;
-  areaId: string | null;
-  title: string;
-  description: string | null;
-  measurementType: 'TIME' | 'COUNT' | 'BOOLEAN' | 'OPTIONAL_RESULT';
-  frequencyType: 'DAILY' | 'WEEKLY' | 'TIMES_PER_WEEK' | 'TIMES_PER_MONTH';
-  frequencyConfig: string | null;
-  normalTarget: number | null;
-  minimumTarget: number | null;
-  targetUnit: 'MINUTES' | 'HOURS' | 'TASKS' | 'TIMES' | null;
-  priority: string | null;
-  active: boolean;
-  createdAt: string;
-  updatedAt: string;
-};
+import type { LocalHabit } from '@/local-data/planning';
+import type { LocalHabitEntry, LocalHabitEntryStatus, LocalSkipReason } from '@/local-data/tracking';
+
+export type HabitDto = LocalHabit;
 
 export type CreateHabitPayload = {
   title: string;
@@ -37,25 +23,16 @@ export type UpdateHabitPayload = {
   active?: boolean;
 };
 
-export type HabitEntryStatus = 'DONE' | 'MINIMUM' | 'SKIPPED';
+export type HabitEntryStatus = LocalHabitEntryStatus;
 
-export type HabitEntryDto = {
-  id: string;
-  habitId: string;
-  userId: string;
-  localDate: string;
-  status: HabitEntryStatus;
-  value: number | null;
-  note: string | null;
-  skipReason: string | null;
-  createdAt: string;
-};
+export type HabitEntryDto = LocalHabitEntry;
 
 export type LogHabitEntryPayload = {
   habitId: string;
-  localDate: string;
+  /** Defaults to today in the workspace timezone. */
+  localDate?: string;
   status: HabitEntryStatus;
   value?: number;
   note?: string;
-  skipReason?: string;
+  skipReason?: LocalSkipReason;
 };

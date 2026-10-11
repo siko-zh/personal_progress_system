@@ -1,76 +1,7 @@
 import { bootstrapLocalData } from '../bootstrap';
-import type {
-  LocalDatabase,
-  LocalSqlExecutor,
-  LocalSqlRunResult,
-  LocalSqlValue,
-} from '../database';
 import { LocalPlanningEntityNotFoundError } from '../planning';
+import { NodeSqliteLocalDatabase } from '../testing/node-sqlite-database';
 import { LocalSessionAlreadyActiveError } from '../tracking';
-
-type NodeSqliteStatement = {
-  run(...parameters: LocalSqlValue[]): { changes: number | bigint; lastInsertRowid: number | bigint };
-  get(...parameters: LocalSqlValue[]): unknown;
-  all(...parameters: LocalSqlValue[]): unknown[];
-};
-
-type NodeSqliteDatabase = {
-  exec(sql: string): void;
-  prepare(sql: string): NodeSqliteStatement;
-  close(): void;
-};
-
-declare const require: (moduleName: string) => unknown;
-
-const { DatabaseSync } = require('node:sqlite') as {
-  DatabaseSync: new (filename: string) => NodeSqliteDatabase;
-};
-
-function nodeValues(parameters: readonly LocalSqlValue[]): LocalSqlValue[] {
-  return [...parameters];
-}
-
-class NodeSqliteLocalDatabase implements LocalDatabase {
-  private readonly database = new DatabaseSync(':memory:');
-
-  async exec(sql: string): Promise<void> {
-    this.database.exec(sql);
-  }
-
-  async run(
-    sql: string,
-    parameters: readonly LocalSqlValue[] = [],
-  ): Promise<LocalSqlRunResult> {
-    const result = this.database.prepare(sql).run(...nodeValues(parameters));
-    return {
-      changes: Number(result.changes),
-      lastInsertRowId: Number(result.lastInsertRowid),
-    };
-  }
-
-  async first<T>(sql: string, parameters: readonly LocalSqlValue[] = []): Promise<T | null> {
-    return (this.database.prepare(sql).get(...nodeValues(parameters)) as T | undefined) ?? null;
-  }
-
-  async all<T>(sql: string, parameters: readonly LocalSqlValue[] = []): Promise<T[]> {
-    return this.database.prepare(sql).all(...nodeValues(parameters)) as T[];
-  }
-
-  async transaction(task: (transaction: LocalSqlExecutor) => Promise<void>): Promise<void> {
-    this.database.exec('BEGIN IMMEDIATE');
-    try {
-      await task(this);
-      this.database.exec('COMMIT');
-    } catch (error) {
-      this.database.exec('ROLLBACK');
-      throw error;
-    }
-  }
-
-  close(): void {
-    this.database.close();
-  }
-}
 
 describe('SqliteLocalPlanningRepository integration', () => {
   it('round-trips the planning hierarchy through the real SQLite schema', async () => {

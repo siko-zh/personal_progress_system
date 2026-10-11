@@ -12,6 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticCommit } from '@/lib/haptics';
 import { spacing } from '@/theme/spacing';
+import type { LocalSkipReason } from '@/local-data/tracking';
 import { useReopenTask, useSkipReasons, useSkipTask, useTask } from './use-goals';
 
 export function SkipTaskScreen() {
@@ -24,7 +25,7 @@ export function SkipTaskScreen() {
   const skipTask = useSkipTask();
   const reopenTask = useReopenTask();
   const theme = useTheme();
-  const [reason, setReason] = useState<string | null>(null);
+  const [reason, setReason] = useState<LocalSkipReason | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
 
   if (task.isPending || reasons.isPending) {

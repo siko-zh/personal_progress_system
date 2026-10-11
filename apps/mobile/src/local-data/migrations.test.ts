@@ -1,5 +1,11 @@
-import { LOCAL_SCHEMA_VERSION, migrateLocalDatabase, type LocalMigration } from './migrations';
+import {
+  LOCAL_MIGRATIONS,
+  LOCAL_SCHEMA_VERSION,
+  migrateLocalDatabase,
+  type LocalMigration,
+} from './migrations';
 import { RecordingLocalDatabase } from './test-database';
+import { NodeSqliteLocalDatabase } from './testing/node-sqlite-database';
 
 describe('local database migrations', () => {
   it('creates the workspace schema and records the current version', async () => {
@@ -16,9 +22,13 @@ describe('local database migrations', () => {
       { version: 1, name: 'create_local_workspace_and_profile' },
       { version: 2, name: 'create_local_planning_entities' },
       { version: 3, name: 'create_local_tracking_and_history' },
+      { version: 4, name: 'create_local_habit_revisions' },
     ]);
     expect(database.statements.join('\n')).toContain(
       'CREATE TABLE IF NOT EXISTS local_workspace',
+    );
+    expect(database.statements.join('\n')).toContain(
+      'CREATE TABLE IF NOT EXISTS local_habit_revisions',
     );
     expect(database.statements.join('\n')).toContain(
       'CREATE TABLE IF NOT EXISTS local_profile',
@@ -35,7 +45,7 @@ describe('local database migrations', () => {
     expect(database.statements.join('\n')).toContain(
       'WHERE completion_status = \'RUNNING\'',
     );
-    expect(database.statements).toContain('PRAGMA user_version = 3');
+    expect(database.statements).toContain(`PRAGMA user_version = ${LOCAL_SCHEMA_VERSION}`);
   });
 
   it('applies ordered migrations once and resumes idempotently', async () => {
@@ -88,12 +98,44 @@ describe('local database migrations', () => {
       'expected 2, got 3',
     );
 
-    database.seedMigration(1, 'create_local_workspace_and_profile');
-    database.seedMigration(2, 'create_local_planning_entities');
-    database.seedMigration(3, 'create_local_tracking_and_history');
-    database.seedMigration(4, 'future');
+    LOCAL_MIGRATIONS.forEach((migration) =>
+      database.seedMigration(migration.version, migration.name),
+    );
+    database.seedMigration(LOCAL_SCHEMA_VERSION + 1, 'future');
     await expect(migrateLocalDatabase(database)).rejects.toThrow(
       'newer than this app',
     );
+  });
+
+  it('upgrades an existing real SQLite database without touching recorded history', async () => {
+    const database = new NodeSqliteLocalDatabase();
+    const clock = () => '2026-10-01T08:00:00.000Z';
+    await migrateLocalDatabase(database, LOCAL_MIGRATIONS.slice(0, 3), clock);
+    await database.run(
+      `INSERT INTO local_workspace (singleton_key, id, timezone, locale, created_at, updated_at)
+       VALUES (1, 'workspace-1', 'Europe/Prague', 'ru', ?, ?)`,
+      [clock(), clock()],
+    );
+    await database.run(
+      `INSERT INTO local_work_sessions (
+        id, workspace_id, started_at, ended_at, duration_minutes, focus_mode, focus_minutes,
+        short_break_minutes, long_break_minutes, cycles_before_long_break, current_phase,
+        phase_started_at, tracking_method, result_note, completion_status, created_at, updated_at
+      ) VALUES ('session-1', 'workspace-1', ?, ?, 45, 'SIMPLE', 25, 5, 15, 4, 'FOCUS', ?,
+        'MANUAL', 'Shipped', 'COMPLETED', ?, ?)`,
+      ['2026-09-30T08:00:00.000Z', '2026-09-30T08:45:00.000Z', '2026-09-30T08:00:00.000Z', clock(), clock()],
+    );
+
+    const version = await migrateLocalDatabase(database, LOCAL_MIGRATIONS, clock);
+
+    expect(version).toBe(LOCAL_SCHEMA_VERSION);
+    expect(await database.first('PRAGMA user_version')).toEqual({
+      user_version: LOCAL_SCHEMA_VERSION,
+    });
+    expect(
+      await database.first('SELECT duration_minutes, result_note FROM local_work_sessions'),
+    ).toEqual({ duration_minutes: 45, result_note: 'Shipped' });
+    expect(await database.all('SELECT * FROM local_habit_revisions')).toEqual([]);
+    database.close();
   });
 });

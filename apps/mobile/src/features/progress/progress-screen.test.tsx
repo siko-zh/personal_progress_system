@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
+import { failLocalData, setupTestLocalData } from '@/local-data/testing/native-mock';
 import { useAuth } from '@/store/auth';
 import { useLocaleStore } from '@/store/locale';
 import { ProgressScreen } from './progress-screen';
@@ -11,20 +12,37 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, replace: jest.fn() }),
 }));
 
-const goalsFixture = [
-  {
-    id: 'goal-1',
-    userId: 'user-1',
-    title: 'Java Backend',
-    description: 'Become job-ready',
-    status: 'ACTIVE',
-    priority: 'HIGH',
-    startDate: null,
-    targetDate: null,
-    createdAt: '2026-09-01T00:00:00Z',
-    updatedAt: '2026-09-01T00:00:00Z',
-  },
-];
+const NOW = '2026-09-22T12:00:00.000Z';
+
+/** 300 focused minutes in five sessions: 200 in the Spring area, one result. */
+async function seedProgress({ withSessions = true } = {}) {
+  const data = await setupTestLocalData({ now: NOW });
+  const { planning, tracking } = data.repositories;
+  data.useIds('goal-1', 'area-1', 'task-1');
+  await planning.createGoal({ title: 'Java Backend', description: 'Become job-ready' });
+  await planning.createArea({ goalId: 'goal-1', title: 'Spring' });
+  await planning.createTask({ title: 'Security module', areaId: 'area-1' });
+  if (!withSessions) return data;
+  await tracking.createManualSession({
+    taskId: 'task-1',
+    startedAt: '2026-09-20T10:00:00.000Z',
+    durationMinutes: 45,
+    resultNote: 'JWT flow implemented',
+  });
+  await tracking.createManualSession({
+    taskId: 'task-1',
+    startedAt: '2026-09-18T10:00:00.000Z',
+    durationMinutes: 75,
+  });
+  await tracking.createManualSession({
+    taskId: 'task-1',
+    startedAt: '2026-08-10T10:00:00.000Z',
+    durationMinutes: 80,
+  });
+  await tracking.createManualSession({ startedAt: '2026-08-01T10:00:00.000Z', durationMinutes: 50 });
+  await tracking.createManualSession({ startedAt: '2026-07-01T10:00:00.000Z', durationMinutes: 50 });
+  return data;
+}
 
 const momentumFixture = {
   date: '2026-09-22',
@@ -37,29 +55,6 @@ const momentumFixture = {
   breakdown: { workScore: 25, goalScore: 12.5, consistencyScore: 14.6, recoveryScore: 10 },
   minimumDayMaintained: true,
   algorithmVersion: '1.0',
-};
-
-const historyFixture = {
-  range: 'THREE_MONTHS',
-  from: '2026-06-22',
-  to: '2026-09-22',
-  workMinutes: 300,
-  sessions: 5,
-  tasksCompleted: 4,
-  habitsLogged: 3,
-  resultsRecorded: 2,
-  byArea: [
-    {
-      areaId: 'area-1',
-      areaTitle: 'Spring',
-      goalId: 'goal-1',
-      goalTitle: 'Java Backend',
-      workMinutes: 200,
-      sessions: 3,
-      tasksCompleted: 3,
-    },
-  ],
-  baseline: { thenAvgMinutes: 60, nowAvgMinutes: 90 },
 };
 
 const heatmapFixture = {
@@ -101,26 +96,6 @@ const weeklyFixture = {
   recommendations: [],
 };
 
-const sessionsFixture = [
-  {
-    id: 'session-1',
-    taskId: 'task-1',
-    taskTitle: 'Security module',
-    habitId: null,
-    habitTitle: null,
-    title: 'Security module',
-    goalId: 'goal-1',
-    goalTitle: 'Java Backend',
-    startedAt: '2026-09-20T10:00:00Z',
-    endedAt: '2026-09-20T10:45:00Z',
-    durationMinutes: 45,
-    trackingMethod: 'TIMER',
-    resultNote: 'JWT flow implemented',
-    status: 'COMPLETED',
-    createdAt: '2026-09-20T10:00:00Z',
-  },
-];
-
 const jsonResponse = (status: number, body: unknown) =>
   ({
     ok: status >= 200 && status < 300,
@@ -130,17 +105,8 @@ const jsonResponse = (status: number, body: unknown) =>
 
 function mockApi() {
   globalThis.fetch = jest.fn((url: string) => {
-    if (typeof url === 'string' && url.endsWith('/goals')) {
-      return Promise.resolve(jsonResponse(200, goalsFixture));
-    }
     if (typeof url === 'string' && url.includes('/analytics/weekly')) {
       return Promise.resolve(jsonResponse(200, weeklyFixture));
-    }
-    if (typeof url === 'string' && url.includes('/work-sessions')) {
-      return Promise.resolve(jsonResponse(200, sessionsFixture));
-    }
-    if (typeof url === 'string' && url.includes('/progress/history')) {
-      return Promise.resolve(jsonResponse(200, historyFixture));
     }
     if (typeof url === 'string' && url.includes('/progress/heatmap')) {
       return Promise.resolve(jsonResponse(200, heatmapFixture));
@@ -166,6 +132,7 @@ describe('ProgressScreen', () => {
   });
 
   it('renders totals, goal hierarchy, milestones and heatmap', async () => {
+    await seedProgress();
     const { findByText, findByTestId } = await renderProgress();
 
     expect(await findByText('What you have built')).toBeOnTheScreen();
@@ -177,6 +144,7 @@ describe('ProgressScreen', () => {
   });
 
   it('opens a goal hierarchy and profile settings', async () => {
+    await seedProgress();
     const { findByTestId } = await renderProgress();
 
     fireEvent.press(await findByTestId('progress-goal-goal-1'));
@@ -189,6 +157,7 @@ describe('ProgressScreen', () => {
   });
 
   it('shows day details on tap', async () => {
+    await seedProgress();
     const { findByText, findByTestId } = await renderProgress();
 
     const heatmapDay = await findByTestId('heatmap-day-2026-09-16');
@@ -201,19 +170,9 @@ describe('ProgressScreen', () => {
   });
 
   it('shows a growth state for an empty history', async () => {
+    await seedProgress({ withSessions: false });
     globalThis.fetch = jest.fn((url: string) => {
       if (typeof url !== 'string') return Promise.resolve(jsonResponse(404, null));
-      if (url.includes('/progress/history')) {
-        return Promise.resolve(jsonResponse(200, {
-          ...historyFixture,
-          workMinutes: 0,
-          sessions: 0,
-          tasksCompleted: 0,
-          habitsLogged: 0,
-          resultsRecorded: 0,
-          byArea: [],
-        }));
-      }
       if (typeof url === 'string' && url.includes('/progress/heatmap')) {
         return Promise.resolve(
           jsonResponse(200, {
@@ -229,11 +188,9 @@ describe('ProgressScreen', () => {
           }),
         );
       }
-      if (url.endsWith('/goals')) return Promise.resolve(jsonResponse(200, goalsFixture));
       if (url.includes('/analytics/weekly')) {
         return Promise.resolve(jsonResponse(200, { ...weeklyFixture, byArea: [] }));
       }
-      if (url.includes('/work-sessions')) return Promise.resolve(jsonResponse(200, []));
       return Promise.resolve(jsonResponse(200, momentumFixture));
     }) as jest.Mock;
 
@@ -243,24 +200,24 @@ describe('ProgressScreen', () => {
     expect(await findByText('Goals in progress')).toBeOnTheScreen();
   });
 
-  it('switches history range', async () => {
-    const fetchMock = globalThis.fetch as jest.Mock;
+  it('switches history range over local evidence', async () => {
+    const data = await seedProgress();
+    await data.repositories.tracking.createManualSession({
+      startedAt: '2026-05-01T10:00:00.000Z',
+      durationMinutes: 60,
+    });
     const { findByText, findByTestId } = await renderProgress();
 
-    await findByTestId('progress-goal-goal-1');
+    expect(await findByTestId('total-effort')).toHaveTextContent('5h');
     fireEvent.press(await findByText('6M'));
 
-    await findByTestId('progress-goal-goal-1');
-    const historyCalls = fetchMock.mock.calls.filter(([url]: [string]) =>
-      url.includes('/progress/history'),
+    await waitFor(async () =>
+      expect(await findByTestId('total-effort')).toHaveTextContent('6h'),
     );
-    expect(historyCalls.some(([url]: [string]) => url.includes('SIX_MONTHS'))).toBe(true);
   });
 
   it('shows an error with retry on failure', async () => {
-    globalThis.fetch = jest.fn(() =>
-      Promise.resolve(jsonResponse(500, { code: 'internal' })),
-    ) as jest.Mock;
+    failLocalData();
 
     const { findByText } = await renderProgress();
 

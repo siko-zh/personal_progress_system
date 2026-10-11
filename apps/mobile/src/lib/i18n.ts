@@ -99,9 +99,19 @@ const errorLabels: Record<string, string> = {
   invalid_request: 'Не удалось обработать запрос. Проверьте введённые данные.',
 };
 
+/** Local-data error codes whose technical message would leak record ids. */
+const englishErrorLabels: Record<string, string> = {
+  session_already_active: 'Another session is already running.',
+  session_not_active: 'This session has already finished.',
+  local_entity_not_found: 'This record no longer exists. Refresh the screen.',
+};
+
 export function errorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : 'Request failed';
-  if (useLocaleStore.getState().locale !== 'ru') return message;
+  if (useLocaleStore.getState().locale !== 'ru') {
+    const code = (error as { code?: string } | null)?.code;
+    return (code && englishErrorLabels[code]) || message;
+  }
   const translated = systemMessage(message);
   if (translated !== message || /[А-Яа-яЁё]/.test(message)) return translated;
   const details = error as { code?: string; status?: number } | null;

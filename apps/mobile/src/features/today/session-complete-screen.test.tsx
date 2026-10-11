@@ -1,9 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { fireEvent, waitFor } from '@testing-library/react-native';
 
-import { useAuth } from '@/store/auth';
+import { setupTestLocalData } from '@/local-data/testing/native-mock';
+import type { TestLocalData } from '@/local-data/testing/test-local-data';
 import { useLocaleStore } from '@/store/locale';
+import { renderWithClient } from '@/testing/render';
 import { SessionCompleteScreen } from './session-complete-screen';
 
 const mockBack = jest.fn();
@@ -18,42 +18,37 @@ jest.mock('expo-router', () => ({
   }),
 }));
 
-const jsonResponse = (status: number, body: unknown) =>
-  ({
-    ok: status >= 200 && status < 300,
-    status,
-    json: () => Promise.resolve(body),
-  }) as Response;
+const STARTED = '2026-09-22T09:00:00.000Z';
+const FINISHED = '2026-09-22T09:52:00.000Z';
 
-async function renderComplete() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  return render(<SessionCompleteScreen />, { wrapper });
+async function seedRunningSession(): Promise<TestLocalData> {
+  const data = await setupTestLocalData({ now: STARTED });
+  const { planning, tracking } = data.repositories;
+  data.useIds('goal-1', 'habit-1', 'task-1', 'session-1');
+  await planning.createGoal({ title: 'Junior Java Backend Developer' });
+  await planning.createHabit({
+    title: 'Study Spring Boot',
+    goalId: 'goal-1',
+    measurementType: 'TIME',
+    frequencyType: 'DAILY',
+    normalTarget: 60,
+  });
+  await planning.createTask({ title: 'JWT filter', habitId: 'habit-1' });
+  await tracking.startSession({ taskId: 'task-1' });
+  data.setNow(FINISHED);
+  return data;
 }
 
 describe('SessionCompleteScreen', () => {
   beforeEach(() => {
-    useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
     useLocaleStore.setState({ locale: 'en' });
     mockBack.mockClear();
   });
 
-  it('completes with result and shows contribution moment', async () => {
-    globalThis.fetch = jest.fn(() =>
-      Promise.resolve(
-        jsonResponse(200, {
-          id: 'session-1',
-          status: 'COMPLETED',
-          durationMinutes: 52,
-          resultNote: 'JWT implemented',
-          habitId: 'habit-1',
-        }),
-      ),
-    ) as jest.Mock;
+  it('completes with a result, closes the task and shows the contribution moment', async () => {
+    const data = await seedRunningSession();
 
-    const { findByText, findByTestId } = await renderComplete();
+    const { findByText, findByTestId } = await renderWithClient(<SessionCompleteScreen />);
 
     fireEvent.changeText(await findByTestId('session-result'), 'JWT implemented');
     fireEvent.press(await findByTestId('session-complete-task'));
@@ -64,35 +59,47 @@ describe('SessionCompleteScreen', () => {
     expect(await findByText('Study Spring Boot')).toBeOnTheScreen();
     expect(await findByText('Junior Java Backend Developer')).toBeOnTheScreen();
     expect(await findByText('+52 min contributed')).toBeOnTheScreen();
-
-    const completes = (globalThis.fetch as jest.Mock).mock.calls.filter(
-      ([url, init]: [string, RequestInit | undefined]) =>
-        url.endsWith('/work-sessions/session-1/complete') && init?.method === 'POST',
-    );
-    expect(completes.length).toBeGreaterThan(0);
-    expect(JSON.parse((completes[0][1]?.body as string) ?? '{}')).toMatchObject({
-      resultNote: 'JWT implemented',
-      completeTask: true,
-    });
     expect(mockBack).not.toHaveBeenCalled();
+
+    const { tracking, planning } = data.repositories;
+    expect(await tracking.getSession('session-1')).toMatchObject({
+      status: 'COMPLETED',
+      durationMinutes: 52,
+      resultNote: 'JWT implemented',
+      endedAt: FINISHED,
+    });
+    expect(await planning.getTask('task-1')).toMatchObject({
+      status: 'COMPLETED',
+      completedAt: FINISHED,
+    });
 
     fireEvent.press(await findByTestId('session-saved-done'));
     expect(mockBack).toHaveBeenCalled();
   });
 
-  it('discards the session', async () => {
-    globalThis.fetch = jest.fn(() => Promise.resolve(jsonResponse(204, null))) as jest.Mock;
+  it('discards the session without recording effort', async () => {
+    const data = await seedRunningSession();
 
-    const { findByText } = await renderComplete();
+    const { findByText } = await renderWithClient(<SessionCompleteScreen />);
 
     fireEvent.press(await findByText('Discard session'));
 
-    await findByText('Discard session');
-    const abandons = (globalThis.fetch as jest.Mock).mock.calls.filter(
-      ([url, init]: [string, RequestInit | undefined]) =>
-        url.endsWith('/work-sessions/session-1/abandon') && init?.method === 'POST',
-    );
-    expect(abandons.length).toBeGreaterThan(0);
-    expect(mockBack).toHaveBeenCalled();
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await data.repositories.tracking.getSession('session-1')).toMatchObject({
+      status: 'ABANDONED',
+      durationMinutes: null,
+    });
+    expect(await data.repositories.planning.getTask('task-1')).toMatchObject({ status: 'TODO' });
+  });
+
+  it('shows a local validation error instead of losing the result', async () => {
+    const data = await seedRunningSession();
+    await data.repositories.tracking.abandonSession('session-1');
+
+    const { findByText } = await renderWithClient(<SessionCompleteScreen />);
+
+    fireEvent.press(await findByText('Save contribution'));
+
+    expect(await findByText('This session has already finished.')).toBeOnTheScreen();
   });
 });

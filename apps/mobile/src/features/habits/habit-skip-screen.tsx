@@ -13,8 +13,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { hapticCommit } from '@/lib/haptics';
 import { spacing } from '@/theme/spacing';
 import { useSkipReasons } from '@/features/goals/use-goals';
+import type { LocalSkipReason } from '@/local-data/tracking';
 import { useHabit, useLogHabitEntry } from './use-habits';
-import { localDateToday } from '@/lib/date';
 
 export function HabitSkipScreen() {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
@@ -25,7 +25,7 @@ export function HabitSkipScreen() {
   const reasons = useSkipReasons();
   const logEntry = useLogHabitEntry();
   const theme = useTheme();
-  const [reason, setReason] = useState<string | null>(null);
+  const [reason, setReason] = useState<LocalSkipReason | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
 
   if (habit.isPending || reasons.isPending) {
@@ -57,9 +57,8 @@ export function HabitSkipScreen() {
     logEntry.mutate(
       {
         habitId: id,
-        localDate: localDateToday(),
         status: 'SKIPPED',
-        skipReason: reason as never,
+        skipReason: reason,
       },
       {
         onSuccess: () => {

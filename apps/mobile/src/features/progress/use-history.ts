@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { apiGet } from '@/api/client';
+import { withLocalData } from '@/local-data/access';
+import { loadHistory } from './history-read-model';
 
 export type HistoryRangeParam = 'THREE_MONTHS' | 'SIX_MONTHS' | 'TWELVE_MONTHS' | 'ALL';
 
@@ -47,7 +49,7 @@ export type HeatmapDto = {
 export function useHistory(range: HistoryRangeParam) {
   return useQuery({
     queryKey: ['progress', 'history', range],
-    queryFn: () => apiGet<HistoryDto>(`/progress/history?range=${range}`),
+    queryFn: () => withLocalData((context) => loadHistory(context, range)),
   });
 }
 

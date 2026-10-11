@@ -98,6 +98,8 @@ export type LocalHabitEntryRange = {
 
 export interface LocalTrackingRepository {
   listSessions(limit?: number): Promise<LocalWorkSession[]>;
+  /** Sessions whose `startedAt` lies in [fromInclusive, toExclusive), oldest first. */
+  listSessionsBetween(fromInclusive: string, toExclusive: string): Promise<LocalWorkSession[]>;
   getSession(id: string): Promise<LocalWorkSession | null>;
   getActiveSession(): Promise<LocalWorkSession | null>;
   startSession(input: StartLocalSession): Promise<LocalWorkSession>;
@@ -112,6 +114,8 @@ export interface LocalTrackingRepository {
     habitId: string,
     range?: LocalHabitEntryRange,
   ): Promise<LocalHabitEntry[]>;
+  /** Entries of every habit with `localDate` in [from, to], oldest first. */
+  listAllHabitEntries(range: Required<LocalHabitEntryRange>): Promise<LocalHabitEntry[]>;
   upsertHabitEntry(input: UpsertLocalHabitEntry): Promise<LocalHabitEntry>;
 }
 
@@ -125,6 +129,8 @@ export type LocalTrackingRepositoryDependencies = {
 };
 
 export class LocalTrackingEntityNotFoundError extends Error {
+  readonly code = 'local_entity_not_found';
+
   constructor(entity: string, id: string) {
     super(`${entity} ${id} was not found in the local workspace.`);
     this.name = 'LocalTrackingEntityNotFoundError';
@@ -132,6 +138,8 @@ export class LocalTrackingEntityNotFoundError extends Error {
 }
 
 export class LocalSessionAlreadyActiveError extends Error {
+  readonly code = 'session_already_active';
+
   constructor() {
     super('A work session is already active in the local workspace.');
     this.name = 'LocalSessionAlreadyActiveError';
@@ -139,6 +147,8 @@ export class LocalSessionAlreadyActiveError extends Error {
 }
 
 export class LocalSessionNotActiveError extends Error {
+  readonly code = 'session_not_active';
+
   constructor(id: string) {
     super(`Work session ${id} is not active.`);
     this.name = 'LocalSessionNotActiveError';
@@ -146,6 +156,8 @@ export class LocalSessionNotActiveError extends Error {
 }
 
 export class InvalidLocalTrackingDataError extends Error {
+  readonly code = 'invalid_session';
+
   constructor(message: string) {
     super(message);
     this.name = 'InvalidLocalTrackingDataError';
