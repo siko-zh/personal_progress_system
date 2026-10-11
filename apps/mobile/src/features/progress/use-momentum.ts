@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { apiGet } from '@/api/client';
+import { withLocalData } from '@/local-data/access';
+import { loadMomentumDetail } from './progress-read-model';
 
 export type MomentumDetailDto = {
   date: string;
@@ -23,7 +24,7 @@ export type MomentumDetailDto = {
 export function useMomentum() {
   return useQuery({
     queryKey: ['progress', 'momentum'],
-    queryFn: () => apiGet<MomentumDetailDto>('/progress/momentum'),
+    queryFn: () => withLocalData(loadMomentumDetail),
   });
 }
 

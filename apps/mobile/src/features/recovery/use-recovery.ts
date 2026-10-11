@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { apiGet } from '@/api/client';
+import { withLocalData } from '@/local-data/access';
+import { loadRecoveryPlan, loadRecoveryStatus } from './recovery-read-model';
 
 export type RecoveryStatusDto = {
   active: boolean;
@@ -21,14 +22,14 @@ export type RecoveryPlanDto = {
 export function useRecoveryStatus() {
   return useQuery({
     queryKey: ['recovery', 'status'],
-    queryFn: () => apiGet<RecoveryStatusDto>('/recovery/status'),
+    queryFn: (): Promise<RecoveryStatusDto> => withLocalData(loadRecoveryStatus),
   });
 }
 
 export function useRecoveryPlan() {
   return useQuery({
     queryKey: ['recovery', 'plan'],
-    queryFn: () => apiGet<RecoveryPlanDto>('/recovery/plan'),
+    queryFn: (): Promise<RecoveryPlanDto> => withLocalData(loadRecoveryPlan),
   });
 }
 

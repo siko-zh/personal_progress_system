@@ -1,0 +1,212 @@
+import type { LocalDataContext } from '@/local-data/bootstrap';
+import type { LocalTask } from '@/local-data/planning';
+import { countsAsCompletedSession, countsAsHabitProgress, isActiveDay } from '@/local-data/progress/activity';
+import { allocateTime } from '@/local-data/progress/allocation';
+import {
+  ANALYTICS_RULES,
+  bestDay,
+  bestTime,
+  detectPatterns,
+  personalBaseline,
+} from '@/local-data/progress/analytics';
+import { loadEvidence, localToday, type LocalEvidence } from '@/local-data/progress/evidence';
+import { validSkipReasons } from '@/local-data/tracking-state';
+import {
+  addDays,
+  isoWeek,
+  localDateOf,
+  mondayOf,
+  startOfLocalDay,
+} from '@/local-data/time';
+import type { LocalSkipReason } from '@/local-data/tracking';
+import type { PatternDto, SkipReasonDto, WeeklyReportDto, WeeklyRhythmDto } from './types';
+
+type Totals = WeeklyReportDto['totals'];
+
+const SKIP_REASON_LABELS: Record<LocalSkipReason, string> = {
+  NO_TIME: 'No time',
+  TIRED: 'Tired',
+  TOO_HARD: 'Too hard',
+  DID_NOT_KNOW_WHAT_TO_DO: "Didn't know what to do",
+  FORGOT: 'Forgot',
+  LOW_MOTIVATION: 'Low motivation',
+  OTHER: 'Other',
+};
+
+function dateInRange(instant: string | null, timezone: string, from: string, to: string): boolean {
+  if (!instant) return false;
+  const date = localDateOf(instant, timezone);
+  return date >= from && date <= to;
+}
+
+function totals(evidence: LocalEvidence, from: string, to: string): Totals {
+  const { sources, timezone } = evidence;
+  const sessions = sources.sessions.filter(
+    (session) =>
+      countsAsCompletedSession(session) && dateInRange(session.startedAt, timezone, from, to),
+  );
+  return {
+    workMinutes: sessions.reduce((sum, session) => sum + (session.durationMinutes ?? 0), 0),
+    sessions: sessions.length,
+    tasksCompleted: sources.tasks.filter(
+      (task) => task.status === 'COMPLETED' && dateInRange(task.completedAt, timezone, from, to),
+    ).length,
+    habitsLogged: sources.entries.filter(
+      (entry) => countsAsHabitProgress(entry) && entry.localDate >= from && entry.localDate <= to,
+    ).length,
+  };
+}
+
+function scheduledEnd(task: LocalTask): number {
+  if (task.scheduledEnd) return Date.parse(task.scheduledEnd);
+  return Date.parse(task.scheduledStart!) + (task.estimatedMinutes ?? 60) * 60_000;
+}
+
+function weeklyRhythm(evidence: LocalEvidence, from: string, to: string, now: number): WeeklyRhythmDto {
+  let activeDays = 0;
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    if (isActiveDay(evidence.activity.get(date))) activeDays += 1;
+  }
+  const scheduled = evidence.sources.tasks.filter(
+    (task) =>
+      task.status !== 'CANCELLED' &&
+      task.status !== 'ARCHIVED' &&
+      dateInRange(task.scheduledStart, evidence.timezone, from, to),
+  );
+  const open = (task: LocalTask) => task.status === 'TODO' || task.status === 'IN_PROGRESS';
+  return {
+    activeDays,
+    periodDays: 7,
+    scheduledBlocks: scheduled.length,
+    completedBlocks: scheduled.filter((task) => task.status === 'COMPLETED').length,
+    missedBlocks: scheduled.filter(
+      (task) => task.status === 'SKIPPED' || (open(task) && scheduledEnd(task) < now),
+    ).length,
+  };
+}
+
+function realResults(evidence: LocalEvidence, from: string, to: string): string[] {
+  const results = new Set<string>();
+  for (const session of evidence.sources.sessions) {
+    if (results.size >= ANALYTICS_RULES.maxResults) break;
+    if (session.status !== 'COMPLETED' || !session.resultNote?.trim()) continue;
+    if (!dateInRange(session.startedAt, evidence.timezone, from, to)) continue;
+    results.add(session.resultNote.trim());
+  }
+  return [...results];
+}
+
+const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/** Deterministic, English system copy; the screen localizes it via systemMessage. */
+function recommendations(
+  current: Totals,
+  changePercent: number | null,
+  strongestDay: WeeklyReportDto['bestDay'],
+  strongestTime: WeeklyReportDto['bestTime'],
+): string[] {
+  if (current.sessions === 0) {
+    return ['No sessions logged — start with a 20-minute minimum day.'];
+  }
+  const tips: string[] = [];
+  if (changePercent !== null && changePercent < -20) {
+    tips.push(
+      `Down ${Math.round(-changePercent)}% vs last week — a short minimum day can rebuild rhythm.`,
+    );
+  }
+  if (strongestDay) {
+    const weekday = new Date(`${strongestDay.date}T00:00:00.000Z`).getUTCDay();
+    tips.push(
+      `Schedule demanding work on ${WEEKDAY_NAMES[(weekday + 6) % 7]}: historically your best day.`,
+    );
+  }
+  if (strongestTime && tips.length < ANALYTICS_RULES.maxRecommendations) {
+    tips.push(
+      `Your strongest hours are ${strongestTime.startTime}–${strongestTime.endTime}: protect them for deep work.`,
+    );
+  }
+  return tips.slice(0, ANALYTICS_RULES.maxRecommendations);
+}
+
+/** Local equivalent of the former `GET /analytics/weekly` (Monday-based week). */
+export async function loadWeeklyReport(
+  context: LocalDataContext,
+  weekOffset = 0,
+): Promise<WeeklyReportDto> {
+  const today = await localToday(context);
+  const weekStart = addDays(mondayOf(today), weekOffset * 7);
+  const weekEnd = addDays(weekStart, 6);
+  const previousStart = addDays(weekStart, -7);
+  const patternStart = addDays(today, -(ANALYTICS_RULES.patternPeriodDays - 1));
+  const baselineStart = addDays(today, -(ANALYTICS_RULES.baselinePeriodDays - 1));
+  const windowStart = [previousStart, patternStart, baselineStart].sort()[0];
+  const windowEnd = weekEnd > today ? weekEnd : today;
+  const evidence = await loadEvidence(context, { from: windowStart, to: windowEnd });
+  const { timezone } = evidence;
+
+  const current = totals(evidence, weekStart, weekEnd);
+  const previous = totals(evidence, previousStart, addDays(weekStart, -1));
+  const workChangePercent =
+    previous.workMinutes > 0
+      ? ((current.workMinutes - previous.workMinutes) * 100) / previous.workMinutes
+      : null;
+  const strongestDay = bestDay(evidence.activity, weekStart, weekEnd);
+  const strongestTime = bestTime(
+    evidence.sources.sessions,
+    timezone,
+    Date.parse(startOfLocalDay(weekStart, timezone)),
+    Date.parse(startOfLocalDay(addDays(weekEnd, 1), timezone)),
+  );
+  const patternSessions = evidence.sources.sessions.filter((session) =>
+    dateInRange(session.startedAt, timezone, patternStart, today),
+  );
+  const { week, year } = isoWeek(weekStart);
+
+  return {
+    weekNumber: week,
+    year,
+    from: weekStart,
+    to: weekEnd,
+    totals: current,
+    previousTotals: previous,
+    workChangePercent,
+    byArea: allocateTime(evidence.sources, evidence.goals, timezone, weekStart, weekEnd),
+    bestDay: strongestDay,
+    bestTime: strongestTime,
+    rhythm: weeklyRhythm(evidence, weekStart, weekEnd, Date.parse(context.clock())),
+    realResults: realResults(evidence, weekStart, weekEnd),
+    patterns: detectPatterns(patternSessions, evidence.sources.tasks, timezone).filter(
+      (pattern) => pattern.observations >= ANALYTICS_RULES.weeklyPatternObservations,
+    ),
+    baseline: personalBaseline(evidence.activity, today),
+    recommendations: recommendations(current, workChangePercent, strongestDay, strongestTime),
+  };
+}
+
+/** Local equivalent of the former `GET /analytics/patterns`. */
+export async function loadPatterns(context: LocalDataContext): Promise<PatternDto[]> {
+  const today = await localToday(context);
+  const from = addDays(today, -(ANALYTICS_RULES.patternPeriodDays - 1));
+  const evidence = await loadEvidence(context, { from, to: today });
+  return detectPatterns(evidence.sources.sessions, evidence.sources.tasks, evidence.timezone);
+}
+
+/** Skip reasons of tasks and habit entries in the last 90 days, most frequent first. */
+export async function loadSkipReasonStats(context: LocalDataContext): Promise<SkipReasonDto[]> {
+  const today = await localToday(context);
+  const from = addDays(today, -(ANALYTICS_RULES.skipReasonPeriodDays - 1));
+  const evidence = await loadEvidence(context, { from, to: today });
+  const counts = new Map<LocalSkipReason, number>();
+  const known = new Set<string>(validSkipReasons());
+  const count = (reason: string | null) => {
+    if (!reason || !known.has(reason)) return;
+    counts.set(reason as LocalSkipReason, (counts.get(reason as LocalSkipReason) ?? 0) + 1);
+  };
+  for (const task of evidence.sources.tasks) {
+    if (dateInRange(task.updatedAt, evidence.timezone, from, today)) count(task.skipReason);
+  }
+  for (const entry of evidence.sources.entries) count(entry.skipReason);
+  return [...counts]
+    .map(([reason, total]) => ({ reason, label: SKIP_REASON_LABELS[reason], count: total }))
+    .sort((left, right) => right.count - left.count || left.reason.localeCompare(right.reason));
+}

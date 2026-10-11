@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { apiGet } from '@/api/client';
 import { withLocalData } from '@/local-data/access';
 import { loadHistory } from './history-read-model';
+import { loadHeatmap } from './progress-read-model';
 
 export type HistoryRangeParam = 'THREE_MONTHS' | 'SIX_MONTHS' | 'TWELVE_MONTHS' | 'ALL';
 
@@ -56,6 +56,6 @@ export function useHistory(range: HistoryRangeParam) {
 export function useHeatmap() {
   return useQuery({
     queryKey: ['progress', 'heatmap'],
-    queryFn: () => apiGet<HeatmapDto>('/progress/heatmap?metric=MOMENTUM'),
+    queryFn: () => withLocalData((context) => loadHeatmap(context, { metric: 'MOMENTUM' })),
   });
 }

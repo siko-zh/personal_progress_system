@@ -2021,13 +2021,29 @@ remain immutable when plans or habits are edited.
       network disabled by default; upgrade from schema v3 keeps history
 - [x] mobile lint, typecheck and 49 suites / 195 tests green
 
-## [~] LF005 — Local Momentum, recovery, progress and analytics
+## [x] LF005 — Local Momentum, recovery, progress and analytics
 
 AC: approved Momentum formula, streak, recovery, progress hierarchy, weekly
 aggregation and small-sample suppression run deterministically over local data;
 timezone boundaries and existing evidence contracts remain green.
 
-## [ ] LF006 — Local planning engine and AI proposal boundary
+- [x] Momentum v1.0 detail (breakdown, week change, 7/14/30-day trends), streak
+      and contribution heatmap (MOMENTUM/WORK_MINUTES, 180-day default,
+      366-day cap) computed on-device; reproduces the momentum-spec example
+- [x] weekly report (totals, change, area allocation, rhythm with missed
+      blocks, real results, best day/time, recommendations), personal
+      baseline, patterns and 90-day skip reasons run over local SQLite
+- [x] small-sample suppression kept: patterns need ≥10 observations and ≥15%
+      effect (weekly report repeats only ≥20), insights wait for ≥10 active
+      days; wording stays “observed association”
+- [x] Recovery status/plan (low momentum with history, below baseline,
+      skipped tasks; minimum-target habit plan) is local and quiet once the
+      minimum day is kept
+- [x] workspace-timezone day boundaries and DST covered by tests; Progress,
+      Statistics and Recovery screens make no network calls
+- [x] mobile lint, typecheck and 51 suites / 205 tests green
+
+## [~] LF006 — Local planning engine and AI proposal boundary
 
 AC: availability, recurrence, candidate slots and conflicts are validated
 on-device; AI remains optional and returns structured proposals only; explicit
