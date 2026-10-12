@@ -5,17 +5,22 @@ Expo / React Native приложение. Source of truth: `../../docs/product/p
 ## Стек
 
 Expo SDK 57, React Native 0.86, TypeScript, Expo Router, TanStack Query, Zustand,
-React Hook Form, Zod, Expo SecureStore.
+React Hook Form, Zod, Expo SQLite. SecureStore holds appearance/language
+preferences only; the retired account credentials are deleted on launch.
+
+Spec v3.1 §0.5 / ADR-010: no account, email, password, remote product API or
+PostgreSQL required. Native product data stays in `pps.db` on the device.
 
 ## Структура
 
 ```text
 src/
-├── app/          # маршруты Expo Router (таб-шелл: Today, Progress, Analytics, Goals, Profile)
+├── app/          # accountless onboarding, tabs and modals
 ├── components/   # переиспользуемые примитивы
 ├── features/     # экраны и логика по фичам (today, progress, analytics, goals, profile, tracking)
 ├── constants/    # тема и константы (дизайн-токены — UI001)
 ├── hooks/
+├── local-data/   # ports, SQLite migrations/adapters and deterministic read models
 └── global.css
 ```
 
@@ -29,17 +34,40 @@ npm run web        # web
 npm run lint       # ESLint
 npm run typecheck  # tsc --noEmit
 npm test           # Jest (jest-expo + React Native Testing Library)
-npm run export     # сборка бандла
+npx expo export --platform web --output-dir dist-web
+npx expo export --platform android --platform ios --output-dir dist-native
 ```
 
-## Подключение к backend
+## Запуск без сервера
 
 ```bash
-EXPO_PUBLIC_API_URL=http://<lan-ip>:8080/api/v1 npm start
+cd apps/mobile  # from repository root
+npm ci
+npm start
 ```
 
-По умолчанию `http://localhost:8080/api/v1`. Для запуска на реальном
-устройстве укажите LAN-адрес машины с backend.
+Для обычного использования не нужны `.env`, Docker, JVM или сеть. Первый запуск
+предлагает необязательные вопросы; пропуск открывает пустую личную систему.
+Перенос данных: Профиль → Резервная копия и данные. Восстановление заменяет весь
+локальный план только после проверки файла и подтверждения. Это не cloud sync.
+
+Опциональный AI relay: `apps/mobile/.env.example` и `../../docs/api/ai-relay.md`.
+`EXPO_PUBLIC_API_URL` больше не используется. Provider keys не входят в приложение.
+
+## Web QA
+
+Web не заменяет проверку нативного SQLite на устройстве. При ошибке dev worker
+`Worker chunk not found` используйте production export с isolation headers:
+
+```bash
+npx expo export --platform web --output-dir dist-web
+npx expo serve dist-web --port 4177
+```
+
+Один origin должен владеть SQLite-базой только в одной вкладке одновременно.
+Не очищайте browser storage для исправления worker: это удаляет локальные данные.
+Hermes JS export не является сборкой APK/IPA; системные picker/share, перезапуск,
+offline и accessibility на Android/iOS остаются release QA (LF010).
 
 ## Примечания
 

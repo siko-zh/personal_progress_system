@@ -3,7 +3,6 @@ import { fireEvent } from '@testing-library/react-native';
 import { RootNavigator } from '@/app/_layout';
 import { setupTestLocalData, failLocalData, restoreLocalData } from '@/local-data/testing/native-mock';
 import { renderWithClient } from '@/testing/render';
-import { useAuth } from '@/store/auth';
 import { useLocaleStore } from '@/store/locale';
 
 jest.mock('expo-router', () => {
@@ -16,7 +15,7 @@ jest.mock('expo-router', () => {
 });
 
 describe('local launch gate', () => {
-  beforeEach(() => { useLocaleStore.setState({ locale: 'en' }); useAuth.setState({ status: 'signedOut', accessToken: null, refreshToken: null }); });
+  beforeEach(() => { useLocaleStore.setState({ locale: 'en' }); });
 
   it('opens only optional onboarding for a clean install without auth', async () => {
     await setupTestLocalData({ onboarded: false });
@@ -27,7 +26,7 @@ describe('local launch gate', () => {
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
-  it('opens Today/tabs on returning launch even with no tokens and restores local language', async () => {
+  it('opens Today/tabs on returning launch without an account and restores local language', async () => {
     await setupTestLocalData({ locale: 'ru' });
     const screen = await renderWithClient(<RootNavigator />);
     expect(await screen.findByText('(tabs)')).toBeOnTheScreen();

@@ -2111,17 +2111,35 @@ export/import/delete local data.
       and 390×844 RU confirmation/cancel verified. Evidence:
       `docs/qa/local-first-lf008.md`; device/share-sheet release QA stays LF010.
 
-## [ ] LF009 — Retire account/server persistence surfaces
+## [x] LF009 — Retire account/server persistence surfaces
 
 AC: unused auth UI, token storage, API adapters and account copy removed only
 after feature repositories are local; backend/PostgreSQL/Railway removed from
 required runtime and CI gates; any retained AI relay has no product database.
+
+- [x] Removed login/register routes, auth store/validation/token read-write storage,
+      remote product fetch/config adapters, unused remote profile DTO and auth copy.
+      Delete-only credential cleanup retries at launch, preserving local product data.
+- [x] Automatic CI is mobile-only; retained backend/image checks are manual-only.
+      Compose services explicitly use `legacy`; README / environment templates /
+      Railway guidance reflect v3.1 without deleting existing infrastructure/data.
+- [x] Only optional product network adapter is the stateless structured AI port.
+      Architecture regression tests enforce this boundary and CI separation.
+- [x] 58 suites / 297 tests, full ESLint / TypeScript, web + Android/iOS JS exports
+      pass; existing 4177 workspace survives browser update. Evidence:
+      `docs/qa/local-first-lf009.md`. Authenticated remote CI remains release QA.
 
 ## [ ] LF010 — Local-first release QA
 
 AC: clean-install onboarding, restart/offline persistence, migrations,
 export/restore/delete, RU/EN, accessibility, native iOS/Android and failure
 recovery verified; mobile build/tests/CI green; release evidence updated.
+
+- [ ] Native device/system picker/share-sheet checks; JS exports are not APK/IPA.
+- [ ] Remediate dependency audit advisories, prioritizing critical transitive
+      `shell-quote` GHSA-pqg4-j6r4-53mv; rerun audit without incompatible SDK downgrades.
+- [ ] Verify authenticated GitHub Actions and any external branch-protection
+      required checks after the legacy jobs were moved to manual maintenance.
 
 # Phase 9 — Production
 

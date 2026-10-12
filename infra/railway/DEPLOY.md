@@ -1,4 +1,10 @@
-# Deploy to Railway
+# Legacy backend deployment to Railway (optional)
+
+> PPS v3.1 is accountless and local-first (ADR-010). Railway, PostgreSQL and
+> this retained Spring backend are not required for mobile use or release CI.
+> This document is historical maintenance guidance, not a mobile deployment
+> requirement. The backend is **not** the optional stateless AI relay and must
+> not be represented as such. No existing deployments or databases are removed.
 
 Backend собирается из `services/backend/Dockerfile` (контекст — `services/backend`).
 

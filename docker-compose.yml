@@ -1,7 +1,10 @@
+# Transitional legacy only. Not required by the local-first mobile application.
+# See services/backend/.env.example before explicitly running these services.
 name: personal-progress-system
 
 services:
   postgres:
+    profiles: [legacy]
     image: postgres:18-alpine
     container_name: pps-postgres
     restart: unless-stopped
@@ -22,6 +25,7 @@ services:
       retries: 10
 
   redis:
+    profiles: [legacy]
     image: redis:8-alpine
     container_name: pps-redis
     restart: unless-stopped

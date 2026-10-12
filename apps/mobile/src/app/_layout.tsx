@@ -48,9 +48,6 @@ export function RootNavigator() {
       <Stack.Protected guard={!ready}>
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
       </Stack.Protected>
-      <Stack.Protected guard={false}>
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-      </Stack.Protected>
     </Stack>
   );
 }

@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
-import { useAuth } from '@/store/auth';
 import { QuickAddScreen } from './quick-add-screen';
 
 const mockPush = jest.fn();
@@ -35,7 +34,6 @@ describe('QuickAddScreen', () => {
     mockPush.mockClear();
     mockReplace.mockClear();
     mockDismissTo.mockClear();
-    useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
   });
 
   it('routes planning and creation actions to working flows', async () => {

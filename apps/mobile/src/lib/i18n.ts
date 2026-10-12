@@ -63,7 +63,7 @@ export function changeValue(field: string, value: unknown): string {
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
-/** Only call for server-generated system copy, never for user-authored data. */
+/** Only call for application-generated system copy, never for user-authored data. */
 export function systemMessage(message: string): string {
   if (useLocaleStore.getState().locale !== 'ru') return message;
   if (ru[message]) return t(message);
@@ -85,8 +85,7 @@ export function systemMessage(message: string): string {
 }
 
 const errorLabels: Record<string, string> = {
-  invalid_credentials: 'Неверная почта или пароль', email_already_used: 'Эта почта уже зарегистрирована',
-  invalid_refresh_token: 'Сессия истекла. Войдите снова.', ai_unavailable: 'Сервис ИИ временно недоступен. Попробуйте позже.',
+  ai_unavailable: 'Сервис ИИ временно недоступен. Попробуйте позже.',
   rate_limited: 'Слишком много запросов. Попробуйте немного позже.', conflict: 'Изменения конфликтуют с существующими данными.',
   session_already_active: 'Уже идёт другая сессия.', session_not_active: 'Эта сессия уже завершена.',
   proposal_expired: 'Срок предложения истёк. Создайте новое.', proposal_not_pending: 'Это предложение уже обработано.',
@@ -117,7 +116,6 @@ export function errorMessage(error: unknown): string {
   const details = error as { code?: string; status?: number } | null;
   if (details?.code && errorLabels[details.code]) return errorLabels[details.code];
   if (details?.code?.endsWith('_not_found') || details?.status === 404) return 'Запись не найдена. Обновите экран.';
-  if (details?.status === 401) return 'Войдите в аккаунт снова.';
   if (details?.status === 403) return 'Нет доступа к этой записи.';
   if (details?.status === 429) return errorLabels.rate_limited;
   if (/network|fetch/i.test(message)) return 'Нет связи с сервером. Проверьте подключение и повторите.';
