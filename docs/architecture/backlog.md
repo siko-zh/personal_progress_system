@@ -2129,17 +2129,33 @@ required runtime and CI gates; any retained AI relay has no product database.
       pass; existing 4177 workspace survives browser update. Evidence:
       `docs/qa/local-first-lf009.md`. Authenticated remote CI remains release QA.
 
-## [ ] LF010 — Local-first release QA
+## [~] LF010 — Local-first release QA
 
 AC: clean-install onboarding, restart/offline persistence, migrations,
 export/restore/delete, RU/EN, accessibility, native iOS/Android and failure
 recovery verified; mobile build/tests/CI green; release evidence updated.
 
 - [ ] Native device/system picker/share-sheet checks; JS exports are not APK/IPA.
-- [ ] Remediate dependency audit advisories, prioritizing critical transitive
-      `shell-quote` GHSA-pqg4-j6r4-53mv; rerun audit without incompatible SDK downgrades.
-- [ ] Verify authenticated GitHub Actions and any external branch-protection
-      required checks after the legacy jobs were moved to manual maintenance.
+- [x] Critical `shell-quote` GHSA-pqg4-j6r4-53mv fixed by compatible 1.12.0
+      lockfile update; recommended Expo 57 patch versions aligned; CI checks
+      critical advisories without suppressing the rest of the audit report.
+- [x] Host file-backed SQLite QA: close/reopen onboarding, plan, running/paused
+      timer and progress; restore/reset persistence; rollback/retry migrations
+      and mid-restore writes. No network/product metric changes.
+- [x] Automated RU/EN destructive-confirmation accessibility and cancel semantics.
+- [x] Android Expo Go first-launch personalization confirmed by the owner
+      (2026-10-13); full native lifecycle/picker/accessibility remains open.
+- [x] Authenticated GitHub CI for LF009 (`5bc5004`, run 38265990539) is green,
+      mobile-only. Branch metadata reports protection disabled / no required
+      contexts. Detailed protection/ruleset endpoints are not accessible to the
+      integration; repository settings were not modified.
+- [ ] Final LF010 checkpoint commit CI must pass after push.
+- [ ] Review remaining high/moderate dependency advisories before release;
+      several upstream leaf packages have no published fixed release. No
+      incompatible SDK downgrade, forced override or silent risk acceptance.
+
+Checkpoint evidence and exact device checks: `docs/qa/local-first-lf010.md`.
+LF010 is not marked complete until the outstanding native/release criteria pass.
 
 # Phase 9 — Production
 

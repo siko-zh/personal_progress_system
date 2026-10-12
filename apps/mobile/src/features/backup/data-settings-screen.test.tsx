@@ -109,4 +109,22 @@ describe('backup settings', () => {
     expect(mockSave).not.toHaveBeenCalled();
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
+
+  it.each(['en', 'ru'] as const)('exposes localized destructive-action semantics and keeps cancel safe in %s', async (locale) => {
+    useLocaleStore.setState({ locale });
+    const screen = await renderWithClient(<DataSettingsScreen />);
+    await fireEvent.press(screen.getByTestId('backup-delete'));
+    const checkbox = screen.getByRole('checkbox');
+    expect(checkbox.props.accessibilityState).toMatchObject({ checked: false, disabled: false });
+    expect(checkbox.props.accessibilityLabel).toBe(locale === 'ru'
+      ? 'Я понимаю, что текущие локальные данные будут заменены или удалены.'
+      : 'I understand that my current local data will be replaced or deleted.');
+    expect(screen.getByTestId('backup-confirm')).toBeDisabled();
+    await fireEvent.press(checkbox);
+    expect(screen.getByRole('checkbox').props.accessibilityState.checked).toBe(true);
+    expect(screen.getByTestId('backup-confirm')).toBeEnabled();
+    await fireEvent.press(screen.getByTestId('backup-cancel'));
+    expect((await withLocalData(({ repositories }) => repositories.planning.listGoals()))[0].title).toBe('Keep me');
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
 });

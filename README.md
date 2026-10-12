@@ -27,7 +27,7 @@ npm ci
 npm start
 ```
 
-Нужен Node.js 22.5+ (тесты используют `node:sqlite`). Подробнее о native и web QA:
+Нужен Node.js 22.13+ (минимум Expo 57; тесты используют `node:sqlite`). Подробнее о native и web QA:
 [`apps/mobile/README.md`](apps/mobile/README.md). Backup:
 [`docs/architecture/local-backup-format.md`](docs/architecture/local-backup-format.md).
 

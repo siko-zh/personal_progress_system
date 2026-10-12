@@ -19,11 +19,11 @@ type NodeSqliteDatabase = {
 
 declare const require: (moduleName: string) => unknown;
 
-function openNodeSqlite(): NodeSqliteDatabase {
+function openNodeSqlite(filename: string): NodeSqliteDatabase {
   const { DatabaseSync } = require('node:sqlite') as {
     DatabaseSync: new (filename: string) => NodeSqliteDatabase;
   };
-  return new DatabaseSync(':memory:');
+  return new DatabaseSync(filename);
 }
 
 function rowCopy<T>(row: unknown): T {
@@ -33,12 +33,16 @@ function rowCopy<T>(row: unknown): T {
 
 /**
  * Real SQLite (Node 22.5+ `node:sqlite`) behind the LocalDatabase port. Used
- * only by Jest so repository SQL, constraints and migrations run for real.
+ * only by Jest so repository SQL, constraints, migrations and file reopen run for real.
  */
 export class NodeSqliteLocalDatabase implements LocalDatabase {
-  private readonly database = openNodeSqlite();
+  private readonly database: NodeSqliteDatabase;
   private queue: Promise<void> = Promise.resolve();
   failNextTransaction: Error | null = null;
+
+  constructor(filename = ':memory:') {
+    this.database = openNodeSqlite(filename);
+  }
 
   async exec(sql: string): Promise<void> {
     this.database.exec(sql);
