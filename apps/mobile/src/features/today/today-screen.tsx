@@ -581,7 +581,8 @@ export function TodayScreen() {
         ) : null}
 
         <View testID="today-later">
-          <PlanningView compact timelineTitle={t("Later")} onStart={onStart} />
+          <PlanningView compact timelineTitle={t("Later")} onStart={onStart}
+            excludeTaskIds={[session ? session.taskId : focusTask?.id, nextTask?.id].filter((id): id is string => Boolean(id))} />
         </View>
 
         {listedOpenHabits.length > 0 || settledHabits.length > 0 ? (

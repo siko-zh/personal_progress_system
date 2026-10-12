@@ -21,6 +21,7 @@ import {
   type ChangeProposalDto,
 } from '@/features/ai/use-ai';
 import { useGoals } from '@/features/goals/use-goals';
+import { ProposalFields } from '@/features/ai/proposal-fields';
 import { useHabit, useHabitEntries, useUpdateHabit } from './use-habits';
 import { habitSchema, type HabitForm } from './validation';
 import type { HabitDto, HabitEntryDto } from './types';
@@ -364,6 +365,8 @@ function NaturalLanguageChange({ habitId }: { habitId: string }) {
   const confirm = useConfirmChange();
   const reject = useRejectChange();
   const [proposal, setProposal] = useState<ChangeProposalDto | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [changes, setChanges] = useState<Record<string, unknown> | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const { control, handleSubmit } = useForm<ChangeForm>({
     resolver: zodResolver(changeSchema),
@@ -373,6 +376,8 @@ function NaturalLanguageChange({ habitId }: { habitId: string }) {
   const onPropose = (values: ChangeForm) => {
     setFailure(null);
     setProposal(null);
+    setEditing(false);
+    setChanges(null);
     propose.mutate(
       { entityId: habitId, text: values.text },
       {
@@ -386,7 +391,7 @@ function NaturalLanguageChange({ habitId }: { habitId: string }) {
   const onConfirm = () => {
     if (!proposal) return;
     setFailure(null);
-    confirm.mutate(proposal.id, {
+    confirm.mutate(changes ? { ...proposal, requestedChanges: changes } : proposal, {
       onSuccess: () => router.back(),
       onError: (error) => setFailure(error instanceof Error ? errorMessage(error) : t("Confirm failed")),
     });
@@ -395,7 +400,7 @@ function NaturalLanguageChange({ habitId }: { habitId: string }) {
   const onReject = () => {
     if (!proposal) return;
     setFailure(null);
-    reject.mutate(proposal.id, {
+    reject.mutate(proposal, {
       onSuccess: () => setProposal(null),
       onError: (error) => setFailure(error instanceof Error ? errorMessage(error) : t("Reject failed")),
     });
@@ -409,6 +414,9 @@ function NaturalLanguageChange({ habitId }: { habitId: string }) {
   return (
     <Card tone="raised">
       <SectionHeading>{t("Describe change")}</SectionHeading>
+      <ThemedText variant="small" color="textSecondary">
+        {t('When you submit, your request and the current habit title, targets and recurrence are sent to the configured AI service. History is not sent.')}
+      </ThemedText>
       <Controller
         control={control}
         name="text"
@@ -450,7 +458,9 @@ function NaturalLanguageChange({ habitId }: { habitId: string }) {
                 </ThemedText>
               ))
             : null}
-          {valid ? (
+          {editing ? <ProposalFields values={changes ?? proposal.requestedChanges} onChange={setChanges} prefix="change-field" /> : null}
+          <Button title={t('Edit')} variant="secondary" onPress={() => setEditing(true)} testID="change-edit" />
+          {valid || editing ? (
             <Button
               title={t("Confirm change")}
               onPress={onConfirm}

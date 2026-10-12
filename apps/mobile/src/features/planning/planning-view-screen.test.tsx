@@ -3,7 +3,8 @@ import { act, fireEvent, render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { localDateToday } from '@/lib/date';
-import { useAuth } from '@/store/auth';
+import { setupTestLocalData } from '@/local-data/testing/native-mock';
+import { isoDayOfWeek, zonedDateTimeToUtc } from '@/local-data/time';
 import { useLocaleStore } from '@/store/locale';
 import { PlanningView } from './planning-view';
 
@@ -12,14 +13,6 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
-function addDays(date: string, count: number) {
-  const value = new Date(`${date}T12:00:00`);
-  value.setDate(value.getDate() + count);
-  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
-}
-
-const jsonResponse = (body: unknown) => ({ ok: true, status: 200, json: () => Promise.resolve(body) }) as Response;
-
 async function renderPlanningView() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
@@ -27,44 +20,29 @@ async function renderPlanningView() {
 }
 
 describe('PlanningView calendar modes', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     const today = localDateToday();
-    useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
     useLocaleStore.setState({ locale: 'en' });
     mockPush.mockClear();
-    globalThis.fetch = jest.fn(() => Promise.resolve(jsonResponse({
-      from: today,
-      to: addDays(today, 6),
+    const data = await setupTestLocalData({
+      now: zonedDateTimeToUtc(today, '09:00', 'Asia/Almaty'),
       timezone: 'Asia/Almaty',
-      days: Array.from({ length: 7 }, (_, index) => ({
-        date: addDays(today, index),
-        fixedCommitments: [],
-        scheduledActions: index === 0 ? [{
-          id: 'task-1',
-          userId: 'user-1',
-          areaId: null,
-          habitId: null,
-          title: 'Short focus block',
-          description: null,
-          taskType: 'DEEP_WORK',
-          estimatedMinutes: 30,
-          minimumMinutes: 15,
-          scheduledStart: `${today}T10:00:00`,
-          scheduledEnd: `${today}T10:30:00`,
-          scheduleSource: 'MANUAL',
-          status: 'TODO',
-          priority: 'MEDIUM',
-          completedAt: null,
-          createdAt: `${today}T09:00:00`,
-          updatedAt: `${today}T09:00:00`,
-        }] : [],
-        freeWindows: [],
-        availableMinutes: 0,
-        overloaded: false,
-      })),
-      unscheduledTasks: [],
-      unscheduledHabits: [],
-    }))) as jest.Mock;
+    });
+    await data.repositories.planning.createAvailabilityRule({
+      dayOfWeek: isoDayOfWeek(today),
+      startTime: '08:00',
+      endTime: '21:00',
+      kind: 'AVAILABLE',
+    });
+    data.useIds('task-1');
+    await data.repositories.planning.createTask({
+      title: 'Short focus block',
+      estimatedMinutes: 30,
+      minimumMinutes: 15,
+      scheduledStart: zonedDateTimeToUtc(today, '10:00', 'Asia/Almaty'),
+      scheduledEnd: zonedDateTimeToUtc(today, '10:30', 'Asia/Almaty'),
+      scheduleSource: 'MANUAL',
+    });
   });
 
   it('prioritizes a day axis and exposes a mobile week overview', async () => {

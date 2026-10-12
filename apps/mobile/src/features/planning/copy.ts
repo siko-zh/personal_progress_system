@@ -41,6 +41,12 @@ export const planningCopy = {
     requestFailed: 'Request failed', saveFailed: 'Save failed', availableWindows: 'Available',
     preferredWindows: 'Preferred', avoidWindows: 'Avoid', fixedWindows: 'Fixed',
     saveAvailability: 'Save availability', describeAvailability: 'Describe when you are usually free',
+    manualAvailability: 'Set availability manually',
+    manualAvailabilityHint: 'Works offline. Add one recurring window at a time.',
+    windowKind: 'Window type', saveWindow: 'Save window', windowSaved: 'Window saved',
+    aiOptional: 'Optional AI assistant',
+    aiNetworkNotice: 'When you submit, this text is sent to the configured AI service. Your local database stays on this device.',
+    aiPlanNetworkNotice: 'When you submit, your request and the names, targets and recurrence of active habits needing time in this period are sent to the configured AI service. History and your full database are not sent.',
   },
   ru: {
     fixedRecurring: 'Занято · повторяется', fixed: 'Занято', progressAction: 'Действие для прогресса',
@@ -83,6 +89,12 @@ export const planningCopy = {
     availableWindows: 'Доступно', preferredWindows: 'Предпочтительно', avoidWindows: 'Не планировать',
     fixedWindows: 'Занято', saveAvailability: 'Сохранить доступность',
     describeAvailability: 'Опишите, когда вы обычно свободны',
+    manualAvailability: 'Настроить доступность вручную',
+    manualAvailabilityHint: 'Работает без сети. Добавляйте по одному повторяющемуся окну.',
+    windowKind: 'Тип окна', saveWindow: 'Сохранить окно', windowSaved: 'Окно сохранено',
+    aiOptional: 'Необязательный ИИ-помощник',
+    aiNetworkNotice: 'После отправки этот текст передаётся настроенному ИИ-сервису. Локальная база остаётся на устройстве.',
+    aiPlanNetworkNotice: 'После отправки ИИ-сервис получит ваш запрос, названия, цели и частоту активных привычек, которым нужно время в этом периоде. История и полная база не передаются.',
   },
 } as const;
 

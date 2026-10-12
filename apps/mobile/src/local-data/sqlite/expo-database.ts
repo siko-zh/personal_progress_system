@@ -1,4 +1,5 @@
 import { openDatabaseAsync, type SQLiteDatabase, type SQLiteBindValue } from 'expo-sqlite';
+import { Platform } from 'react-native';
 
 import type {
   LocalDatabase,
@@ -31,10 +32,11 @@ export function adaptExpoDatabase(database: SQLiteDatabase): LocalDatabase {
   const executor = createExecutor(database);
   return {
     ...executor,
-    transaction: (task) =>
-      database.withExclusiveTransactionAsync(async (transaction) => {
-        await task(createExecutor(transaction));
-      }),
+    transaction: (task) => Platform.OS === 'web'
+      ? database.withTransactionAsync(async () => { await task(executor); })
+      : database.withExclusiveTransactionAsync(async (transaction) => {
+          await task(createExecutor(transaction));
+        }),
   };
 }
 

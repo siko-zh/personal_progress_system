@@ -1,4 +1,5 @@
 import type { ApplyPlanProposalInput, PlanCandidateDto, PlanProposalDto } from './types';
+import { assertDateOrder } from '@/local-data/planning-validation';
 
 export type ProposalSlotDraft = {
   selected: boolean;
@@ -25,6 +26,11 @@ function minutes(value: string): number | null {
 
 export function isProposalSlotDraftValid(candidate: PlanCandidateDto, draft: ProposalSlotDraft): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) return false;
+  try {
+    assertDateOrder(draft.date, null);
+  } catch {
+    return false;
+  }
   const start = minutes(draft.startTime);
   const end = minutes(draft.endTime);
   return start !== null && end !== null && end - start === candidate.durationMinutes;

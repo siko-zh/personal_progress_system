@@ -1,9 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { fireEvent, waitFor } from '@testing-library/react-native';
 
-import { useAuth } from '@/store/auth';
+import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import { useLocaleStore } from '@/store/locale';
+import { mockAiRelay } from '@/testing/ai-relay';
+import { renderWithClient } from '@/testing/render';
 import { AiPlanScreen } from './ai-plan-screen';
 
 const mockBack = jest.fn();
@@ -12,105 +12,83 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ date: '2026-10-01', horizonDays: '1' }),
 }));
 
-const proposal = {
-  id: 'proposal-1',
-  habitId: 'habit-1',
-  habitTitle: 'Study Java',
-  status: 'PENDING',
-  candidates: [{
-    id: 'slot-1',
-    date: '2026-10-01',
-    startTime: '15:00:00',
-    endTime: '16:00:00',
-    durationMinutes: 60,
-    preferenceFit: 1,
-    spacingQuality: 1,
-    reasons: [],
-  }],
-  explanation: 'A deterministic slot',
-  warnings: [],
-};
-
-const jsonResponse = (status: number, body: unknown) => ({
-  ok: status >= 200 && status < 300,
-  status,
-  json: () => Promise.resolve(body),
-}) as Response;
-
-async function renderScreen() {
-  const client = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, gcTime: Infinity },
-      mutations: { retry: false, gcTime: Infinity },
-    },
+async function seedPlanning() {
+  const data = await setupTestLocalData({ now: '2026-10-01T06:00:00.000Z' });
+  const { planning } = data.repositories;
+  await planning.createAvailabilityRule({ dayOfWeek: 4, startTime: '15:00', endTime: '17:00', kind: 'AVAILABLE' });
+  data.useIds('habit-1', 'habit-2');
+  await planning.createHabit({
+    title: 'Study Java',
+    measurementType: 'TIME',
+    frequencyType: 'DAILY',
+    normalTarget: 60,
+    targetUnit: 'MINUTES',
   });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  return { ...(await render(<AiPlanScreen />, { wrapper })), client };
+  await planning.createHabit({ title: 'Read', measurementType: 'BOOLEAN', frequencyType: 'DAILY' });
+  return data;
 }
 
 describe('AiPlanScreen', () => {
   beforeEach(() => {
     mockBack.mockClear();
-    useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
     useLocaleStore.setState({ locale: 'en' });
-    globalThis.fetch = jest.fn((url: string, init?: RequestInit) => {
-      if (url.endsWith('/ai/plan-proposals') && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse(200, {
-          interpretation: 'Make time for Java today',
-          proposals: [proposal],
-          warnings: [],
-        }));
-      }
-      if (url.endsWith('/planning/proposals/proposal-1/accept') && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse(200, { ...proposal, status: 'ACCEPTED' }));
-      }
-      return Promise.resolve(jsonResponse(404, null));
-    }) as jest.Mock;
   });
 
   it('lets controls handle the first tap and dismisses the keyboard on drag', async () => {
-    const { getByTestId, client, unmount } = await renderScreen();
+    const { getByTestId } = await renderWithClient(<AiPlanScreen />);
     const form = getByTestId('ai-plan-scroll');
 
     expect(form).toHaveProp('keyboardDismissMode', 'on-drag');
     expect(form).toHaveProp('keyboardShouldPersistTaps', 'handled');
-
-    unmount();
-    client.clear();
   });
 
-  it('creates a natural-language proposal without applying it automatically', async () => {
-    const { findByTestId, getByText, client, unmount } = await renderScreen();
+  it('lets AI pick habits while the device computes slots, and applies nothing automatically', async () => {
+    const data = await seedPlanning();
+    const relay = mockAiRelay(() => ({ habitIds: ['habit-1'], interpretation: 'Make time for Java today' }));
+
+    const { findByTestId, findByText } = await renderWithClient(<AiPlanScreen />);
 
     fireEvent.changeText(await findByTestId('ai-plan-input'), 'Make time for Java today');
     fireEvent.press(await findByTestId('ai-plan-submit'));
 
     expect(await findByTestId('ai-plan-interpretation')).toBeOnTheScreen();
-    expect(getByText('Study Java')).toBeOnTheScreen();
-    const proposalCall = (globalThis.fetch as jest.Mock).mock.calls.find(
-      ([url]: [string]) => url.endsWith('/ai/plan-proposals'),
-    );
-    expect(JSON.parse(proposalCall[1].body as string)).toEqual({
-      text: 'Make time for Java today',
-      date: '2026-10-01',
-      horizonDays: 1,
+    expect(await findByText('Study Java')).toBeOnTheScreen();
+    const sent = JSON.parse(JSON.parse(relay.mock.calls[0][1].body).input);
+    expect(sent).toMatchObject({
+      request: 'Make time for Java today',
+      planningHorizon: { startDate: '2026-10-01', days: 1 },
     });
-    expect((globalThis.fetch as jest.Mock).mock.calls.some(
-      ([url]: [string]) => url.includes('/accept'),
-    )).toBe(false);
+    expect(sent.availableHabits.map((habit: { id: string }) => habit.id)).toEqual(['habit-2', 'habit-1']);
+    expect(await data.repositories.planning.listTasks()).toEqual([]);
 
-    fireEvent.press(await findByTestId('proposal-apply-selected-proposal-1'));
-    await waitFor(() => expect((globalThis.fetch as jest.Mock).mock.calls.some(
-      ([url]: [string]) => url.endsWith('/planning/proposals/proposal-1/accept'),
-    )).toBe(true));
-    const acceptCall = (globalThis.fetch as jest.Mock).mock.calls.find(
-      ([url]: [string]) => url.endsWith('/planning/proposals/proposal-1/accept'),
+    const apply = await findByText('Apply selected');
+    fireEvent.press(apply);
+
+    await waitFor(async () =>
+      expect(await data.repositories.planning.listTasks()).toEqual([
+        expect.objectContaining({
+          title: 'Study Java',
+          habitId: 'habit-1',
+          scheduledStart: '2026-10-01T15:00:00.000Z',
+          scheduledEnd: '2026-10-01T16:00:00.000Z',
+          scheduleSource: 'AI_PROPOSAL',
+        }),
+      ]),
     );
-    expect(JSON.parse(acceptCall[1].body as string)).toMatchObject({ slotIds: ['slot-1'] });
+  });
 
-    unmount();
-    client.clear();
+  it('rejects a model answer that selects a habit outside the context', async () => {
+    const data = await seedPlanning();
+    mockAiRelay(() => ({ habitIds: ['invented-habit'], interpretation: 'Java' }));
+
+    const { findByTestId, findByText } = await renderWithClient(<AiPlanScreen />);
+
+    fireEvent.changeText(await findByTestId('ai-plan-input'), 'Plan Java');
+    fireEvent.press(await findByTestId('ai-plan-submit'));
+
+    expect(
+      await findByText('No existing habit clearly matches this request. Try naming the habit more directly.'),
+    ).toBeOnTheScreen();
+    expect(await data.repositories.planning.listTasks()).toEqual([]);
   });
 });

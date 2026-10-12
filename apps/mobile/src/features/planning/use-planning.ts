@@ -1,67 +1,100 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { apiGet, apiPost } from '@/api/client';
+import { invalidateLocalQueries, withLocalData } from '@/local-data/access';
+import type { CreateLocalAvailabilityRule, LocalAvailabilityRule } from '@/local-data/planning';
 import type { TaskDto } from '@/features/today/types';
-import type { ApplyPlanProposalInput, PlanProposalDto, PlanningCalendarDto, ScheduleActionInput } from './types';
+import {
+  applyPlanProposal,
+  createPlanProposals,
+  loadPlanningCalendar,
+  loadPlanningToday,
+  rejectPlanProposal,
+  scheduleAction,
+  unscheduleAction,
+} from './planning-read-model';
+import type {
+  ApplyPlanProposalInput,
+  PlanProposalDto,
+  PlanningCalendarDto,
+  ScheduleActionInput,
+} from './types';
 
 export function usePlanningCalendar(from: string, to: string) {
   return useQuery({
     queryKey: ['planning', 'calendar', from, to],
-    queryFn: () => apiGet<PlanningCalendarDto>(`/planning/calendar?from=${from}&to=${to}`),
+    queryFn: (): Promise<PlanningCalendarDto> =>
+      withLocalData((context) => loadPlanningCalendar(context, from, to)),
+  });
+}
+
+export function usePlanningToday() {
+  return useQuery({
+    queryKey: ['planning', 'today'],
+    queryFn: (): Promise<string> => withLocalData(loadPlanningToday),
+  });
+}
+
+export function useSaveManualAvailability() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (
+      input: Omit<CreateLocalAvailabilityRule, 'source'>,
+    ): Promise<LocalAvailabilityRule> =>
+      withLocalData((context) =>
+        context.repositories.planning.createAvailabilityRule({ ...input, source: 'MANUAL' }),
+      ),
+    onSuccess: () => invalidateLocalQueries(queryClient),
   });
 }
 
 export function useScheduleAction() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: ScheduleActionInput) =>
-      apiPost<TaskDto>('/planning/schedule', input),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['planning'] });
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-    },
+    mutationFn: (input: ScheduleActionInput): Promise<TaskDto> =>
+      withLocalData((context) => scheduleAction(context, input)),
+    onSuccess: () => invalidateLocalQueries(queryClient),
   });
 }
 
 export function useUnscheduleAction() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (taskId: string) =>
-      apiPost<TaskDto>(`/planning/tasks/${taskId}/unschedule`, {}),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['planning'] });
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-    },
+    mutationFn: (taskId: string): Promise<TaskDto> =>
+      withLocalData((context) => unscheduleAction(context, taskId)),
+    onSuccess: () => invalidateLocalQueries(queryClient),
   });
 }
 
+/** Builds deterministic, unsaved proposals; nothing changes until Apply. */
 export function useBuildPlan() {
   return useMutation({
-    mutationFn: ({ habitIds, date, horizonDays }: { habitIds: string[]; date: string; horizonDays: number }) =>
-      Promise.all(habitIds.map((habitId) => apiPost<PlanProposalDto>('/planning/proposals', {
-        habitId,
-        weekStart: date,
-        horizonDays,
-      }))),
+    mutationFn: ({
+      habitIds,
+      date,
+      horizonDays,
+    }: {
+      habitIds: string[];
+      date: string;
+      horizonDays: number;
+    }): Promise<PlanProposalDto[]> =>
+      withLocalData(async (context) => {
+        return createPlanProposals(context, { habitIds, date, horizonDays });
+      }),
   });
 }
 
 export function useApplyPlanProposal() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: ApplyPlanProposalInput) => apiPost<PlanProposalDto>(
-      `/planning/proposals/${input.proposalId}/accept`,
-      { slotIds: input.slotIds, slotOverrides: input.slotOverrides },
-    ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['planning'] });
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-    },
+    mutationFn: ({ proposal, input }: { proposal: PlanProposalDto; input: ApplyPlanProposalInput }) =>
+      withLocalData((context) => applyPlanProposal(context, proposal, input)),
+    onSuccess: () => invalidateLocalQueries(queryClient),
   });
 }
 
+/** Rejecting discards the unsaved proposal; it never touches stored data. */
 export function useRejectPlanProposal() {
   return useMutation({
-    mutationFn: (proposalId: string) => apiPost<PlanProposalDto>(`/planning/proposals/${proposalId}/reject`, {}),
+    mutationFn: async (proposal: PlanProposalDto) => rejectPlanProposal(proposal),
   });
 }

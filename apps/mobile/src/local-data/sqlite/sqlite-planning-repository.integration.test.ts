@@ -76,6 +76,83 @@ describe('SqliteLocalPlanningRepository integration', () => {
     }
   });
 
+  it('rolls back atomic task and availability batches when their transaction fails', async () => {
+    const database = new NodeSqliteLocalDatabase();
+    let nextId = 0;
+
+    try {
+      const context = await bootstrapLocalData(async () => database, {
+        idFactory: () => `batch-${nextId++}`,
+        migrationClock: () => '2026-10-11T09:00:00.000Z',
+        repositoryClock: () => '2026-10-11T10:00:00.000Z',
+      });
+      await context.repositories.workspace.create({ locale: 'ru', timezone: 'Asia/Almaty' });
+      const planning = context.repositories.planning;
+
+      const tasks = await planning.createTasks([
+        { title: 'First task', estimatedMinutes: 30 },
+        { title: 'Second task', estimatedMinutes: 45 },
+      ]);
+      expect(await planning.listTasks()).toEqual(tasks);
+
+      database.failNextTransaction = new Error('task batch rollback');
+      await expect(
+        planning.createTasks([
+          { title: 'Rolled back task one', estimatedMinutes: 30 },
+          { title: 'Rolled back task two', estimatedMinutes: 30 },
+        ]),
+      ).rejects.toThrow('task batch rollback');
+      expect(await planning.listTasks()).toEqual(tasks);
+
+      const availability = await planning.createAvailabilityBatch({
+        availabilityRules: [
+          {
+            dayOfWeek: 1,
+            startTime: '09:00',
+            endTime: '12:00',
+            kind: 'AVAILABLE',
+          },
+        ],
+        fixedCommitments: [
+          {
+            title: 'Training',
+            dayOfWeek: 1,
+            startTime: '18:00',
+            endTime: '20:00',
+          },
+        ],
+      });
+      expect(await planning.listAvailabilityRules()).toEqual(availability.availabilityRules);
+      expect(await planning.listFixedCommitments()).toEqual(availability.fixedCommitments);
+
+      database.failNextTransaction = new Error('availability batch rollback');
+      await expect(
+        planning.createAvailabilityBatch({
+          availabilityRules: [
+            {
+              dayOfWeek: 2,
+              startTime: '13:00',
+              endTime: '16:00',
+              kind: 'PREFERRED',
+            },
+          ],
+          fixedCommitments: [
+            {
+              title: 'Lecture',
+              date: '2026-10-20',
+              startTime: '10:00',
+              endTime: '12:00',
+            },
+          ],
+        }),
+      ).rejects.toThrow('availability batch rollback');
+      expect(await planning.listAvailabilityRules()).toEqual(availability.availabilityRules);
+      expect(await planning.listFixedCommitments()).toEqual(availability.fixedCommitments);
+    } finally {
+      database.close();
+    }
+  });
+
   it('persists offline tracking, habit history and immutable session labels in SQLite', async () => {
     const database = new NodeSqliteLocalDatabase();
     const ids = [

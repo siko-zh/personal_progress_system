@@ -2,6 +2,7 @@ import { fireEvent, waitFor } from '@testing-library/react-native';
 
 import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import { useLocaleStore } from '@/store/locale';
+import { mockAiRelay } from '@/testing/ai-relay';
 import { renderWithClient } from '@/testing/render';
 import { HabitEditScreen } from './habit-edit-screen';
 
@@ -10,13 +11,6 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), back: mockBack }),
   useLocalSearchParams: () => ({ id: 'habit-1' }),
 }));
-
-const jsonResponse = (status: number, body: unknown) =>
-  ({
-    ok: status >= 200 && status < 300,
-    status,
-    json: () => Promise.resolve(body),
-  }) as Response;
 
 async function seedHabit() {
   const data = await setupTestLocalData({ now: '2026-09-22T18:00:00.000Z' });
@@ -103,28 +97,8 @@ describe('HabitEditScreen', () => {
   });
 
   it('proposes and confirms a natural-language change', async () => {
-    await seedHabit();
-    const proposal = {
-      id: 'proposal-1',
-      targetEntity: 'HABIT',
-      entityId: 'habit-1',
-      requestedChanges: { normalTarget: 90 },
-      validationResult: { valid: true, errors: [] },
-      beforeSnapshot: { normalTarget: 60 },
-      afterSnapshot: { normalTarget: 90 },
-      status: 'PENDING',
-      createdAt: '2026-09-23T00:00:00Z',
-    };
-    globalThis.fetch = jest.fn((url: string, init?: RequestInit) => {
-      if (typeof url !== 'string') return Promise.resolve(jsonResponse(404, null));
-      if (url.endsWith('/ai/change-proposals') && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse(200, proposal));
-      }
-      if (url.endsWith('/ai/change-proposals/proposal-1/confirm') && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse(200, { ...proposal, status: 'CONFIRMED' }));
-      }
-      return Promise.resolve(jsonResponse(404, null));
-    }) as jest.Mock;
+    const data = await seedHabit();
+    mockAiRelay(() => ({ changes: { normalTarget: 90 } }));
 
     const { findByTestId } = await renderWithClient(<HabitEditScreen />);
 
@@ -132,8 +106,31 @@ describe('HabitEditScreen', () => {
     fireEvent.press(await findByTestId('habit-change-submit'));
 
     expect(await findByTestId('change-diff-normalTarget')).toBeOnTheScreen();
+    fireEvent.press(await findByTestId('change-edit'));
+    fireEvent.changeText(await findByTestId('change-field-normalTarget'), '95');
     fireEvent.press(await findByTestId('change-confirm'));
 
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await data.repositories.planning.getHabit('habit-1')).toMatchObject({ normalTarget: 95 });
+    expect((await data.repositories.tracking.listHabitEntries('habit-1')).map((entry) => entry.value)).toEqual([60, 25]);
+  });
+
+  it('rejects a stale natural-language change instead of overwriting a newer edit', async () => {
+    const data = await seedHabit();
+    mockAiRelay(() => ({ changes: { normalTarget: 90 } }));
+    const { findByText, findByTestId } = await renderWithClient(<HabitEditScreen />);
+
+    fireEvent.changeText(await findByTestId('habit-change-input'), 'Make it 90 minutes');
+    fireEvent.press(await findByTestId('habit-change-submit'));
+    expect(await findByTestId('change-diff-normalTarget')).toBeOnTheScreen();
+
+    await data.repositories.planning.updateHabit('habit-1', { normalTarget: 75 });
+    fireEvent.press(await findByTestId('change-confirm'));
+
+    expect(
+      await findByText('The habit changed after this proposal was created. Request a new proposal.'),
+    ).toBeOnTheScreen();
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(await data.repositories.planning.getHabit('habit-1')).toMatchObject({ normalTarget: 75 });
   });
 });

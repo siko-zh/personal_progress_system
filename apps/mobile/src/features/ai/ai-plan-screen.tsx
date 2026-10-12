@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { ApiError } from '@/api/auth';
+import { InvalidAiProposalError } from '@/local-data/ai/model';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
@@ -12,7 +12,7 @@ import { TextField } from '@/components/ui/text-field';
 import { ProposalCard } from '@/features/planning/proposal-card';
 import { getPlanningCopy } from '@/features/planning/copy';
 import type { PlanProposalDto } from '@/features/planning/types';
-import { useApplyPlanProposal, useRejectPlanProposal } from '@/features/planning/use-planning';
+import { useApplyPlanProposal, usePlanningToday, useRejectPlanProposal } from '@/features/planning/use-planning';
 import { localDateToday } from '@/lib/date';
 import { errorMessage, useTranslation } from '@/lib/i18n';
 import { useLocaleStore } from '@/store/locale';
@@ -32,7 +32,9 @@ export function AiPlanScreen() {
   const params = useLocalSearchParams<{ date?: string | string[]; horizonDays?: string | string[] }>();
   const locale = useLocaleStore((state) => state.locale);
   const copy = getPlanningCopy(locale);
-  const date = firstParam(params.date) ?? localDateToday();
+  const requestedDate = firstParam(params.date);
+  const planningToday = usePlanningToday();
+  const date = requestedDate ?? planningToday.data ?? localDateToday();
   const initialHorizon = firstParam(params.horizonDays) === '7' ? 7 : 1;
   const [mode, setMode] = useState<PlanMode>(initialHorizon === 7 ? 'WEEK' : 'DAY');
   const [text, setText] = useState('');
@@ -42,6 +44,18 @@ export function AiPlanScreen() {
   const propose = useNaturalLanguagePlan();
   const applyProposal = useApplyPlanProposal();
   const rejectProposal = useRejectPlanProposal();
+
+  if (!requestedDate && planningToday.isPending) {
+    return <LoadingView text={copy.buildingProposal} />;
+  }
+  if (!requestedDate && planningToday.isError) {
+    return (
+      <ErrorView
+        message={planningToday.error instanceof Error ? errorMessage(planningToday.error) : copy.planningFailed}
+        onRetry={() => void planningToday.refetch()}
+      />
+    );
+  }
 
   const submit = () => {
     const trimmed = text.trim();
@@ -58,7 +72,7 @@ export function AiPlanScreen() {
         },
         onError: (error) => {
           setRequestError(
-            error instanceof ApiError && error.status === 422
+            error instanceof InvalidAiProposalError
               ? copy.aiPlanNoMatch
               : errorMessage(error),
           );
@@ -82,6 +96,7 @@ export function AiPlanScreen() {
           <ThemedText variant="caption" color="accentPrimary">{copy.aiPlanning}</ThemedText>
           <ThemedText variant="title">{copy.whatShouldPpsPlan}</ThemedText>
           <ThemedText variant="small" color="textSecondary">{copy.aiPlanSafety}</ThemedText>
+          <ThemedText variant="small" color="textSecondary">{copy.aiPlanNetworkNotice}</ThemedText>
         </View>
 
         <SegmentedControl
@@ -127,10 +142,10 @@ export function AiPlanScreen() {
             applying={applyProposal.isPending}
             rejecting={rejectProposal.isPending}
             error={applyProposal.isError && applyProposal.error instanceof Error ? applyProposal.error : null}
-            onApply={(input) => applyProposal.mutate(input, {
+            onApply={(input) => applyProposal.mutate({ proposal, input }, {
               onSuccess: () => removeProposal(proposal.id),
             })}
-            onReject={() => rejectProposal.mutate(proposal.id, {
+            onReject={() => rejectProposal.mutate(proposal, {
               onSuccess: () => removeProposal(proposal.id),
             })}
           />

@@ -15,4 +15,9 @@ describe('formatPlanningTime', () => {
   it('positions local times on a day axis', () => {
     expect(planningMinutes('09:30:00')).toBe(570);
   });
+
+  it('uses the workspace timezone instead of the device timezone for scheduled instants', () => {
+    expect(formatPlanningTime('2026-09-21T07:30:00.000Z', 'en-GB', 'Europe/Prague')).toBe('09:30');
+    expect(planningMinutes('2026-09-21T07:30:00.000Z', 'Europe/Prague')).toBe(570);
+  });
 });

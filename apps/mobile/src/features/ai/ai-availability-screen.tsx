@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 
 import { Button } from '@/components/ui/button';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Screen } from '@/components/ui/screen';
 import { ErrorView, LoadingView } from '@/components/ui/states';
 import { SectionLabel } from '@/components/section-label';
@@ -16,6 +17,10 @@ import { spacing } from '@/theme/spacing';
 import { isoWeekdayName } from '@/lib/date';
 import { useLocaleStore } from '@/store/locale';
 import { getPlanningCopy } from '@/features/planning/copy';
+import { useSaveManualAvailability } from '@/features/planning/use-planning';
+import type { LocalAvailabilityKind } from '@/local-data/planning';
+import { validateAvailabilityProposal } from '@/local-data/ai/proposals';
+import { ProposalFields } from './proposal-fields';
 import {
   useAvailabilityParse,
   useSaveAvailability,
@@ -29,12 +34,23 @@ const createInputSchema = (message: string) => z.object({
 
 type InputForm = z.infer<ReturnType<typeof createInputSchema>>;
 
-function WindowList({ title, windows, locale }: { title: string; windows: ProposedWindowDto[]; locale: 'en' | 'ru' }) {
+const createManualSchema = (copy: ReturnType<typeof getPlanningCopy>) => z.object({
+  startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, copy.timeFormat),
+  endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, copy.timeFormat),
+}).refine((value) => value.endTime > value.startTime, {
+  path: ['endTime'],
+  message: copy.endAfterStart,
+});
+
+type ManualForm = z.infer<ReturnType<typeof createManualSchema>>;
+
+function WindowList({ title, windows, locale, edit }: { title: string; windows: ProposedWindowDto[]; locale: 'en' | 'ru'; edit?: (index: number, value: ProposedWindowDto) => void }) {
   if (windows.length === 0) return null;
   return (
     <View style={styles.group}>
       <SectionLabel>{title}</SectionLabel>
       {windows.map((window, index) => (
+        <View key={index}>
         <ThemedText
           key={`${window.dayOfWeek}-${window.startTime}-${index}`}
           variant="body"
@@ -43,6 +59,8 @@ function WindowList({ title, windows, locale }: { title: string; windows: Propos
           {window.endTime.slice(0, 5)}
           {window.title ? ` · ${window.title}` : ''}
         </ThemedText>
+        {edit ? <ProposalFields values={{ dayOfWeek: window.dayOfWeek, startTime: window.startTime, endTime: window.endTime, ...(window.title ? { title: window.title } : {}) }} prefix={`availability-${title}-${index}`} onChange={(value) => edit(index, value as ProposedWindowDto)} /> : null}
+        </View>
       ))}
     </View>
   );
@@ -53,9 +71,15 @@ export function AiAvailabilityScreen() {
   const router = useRouter();
   const parse = useAvailabilityParse();
   const save = useSaveAvailability();
+  const saveManual = useSaveManualAvailability();
   const locale = useLocaleStore((state) => state.locale);
   const copy = getPlanningCopy(locale);
   const inputSchema = createInputSchema(copy.describeAvailability);
+  const manualSchema = createManualSchema(copy);
+  const [dayOfWeek, setDayOfWeek] = useState(1);
+  const [kind, setKind] = useState<LocalAvailabilityKind>('AVAILABLE');
+  const [manualSaved, setManualSaved] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [proposal, setProposal] = useState<AvailabilityProposalDto | null>(null);
   const [proposalError, setProposalError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -63,6 +87,22 @@ export function AiAvailabilityScreen() {
     resolver: zodResolver(inputSchema),
     defaultValues: { text: '' },
   });
+  const {
+    control: manualControl,
+    handleSubmit: handleManualSubmit,
+    formState: { errors: manualErrors },
+  } = useForm<ManualForm>({
+    resolver: zodResolver(manualSchema),
+    defaultValues: { startTime: '09:00', endTime: '17:00' },
+  });
+
+  const onSaveManual = (values: ManualForm) => {
+    setManualSaved(false);
+    saveManual.mutate(
+      { dayOfWeek, kind, ...values },
+      { onSuccess: () => setManualSaved(true) },
+    );
+  };
 
   const onSubmit = (values: InputForm) => {
     setProposalError(null);
@@ -77,7 +117,17 @@ export function AiAvailabilityScreen() {
   const onSave = () => {
     if (!proposal) return;
     setServerError(null);
-    save.mutate(proposal, {
+    let validated: AvailabilityProposalDto;
+    try {
+      // An unnamed fixed commitment may be represented by an empty label.
+      validated = validateAvailabilityProposal(JSON.stringify({ ...proposal,
+        fixed: proposal.fixed.map((window) => ({ ...window, title: window.title || undefined })),
+      }));
+    } catch (error) {
+      setServerError(error instanceof Error ? errorMessage(error) : copy.saveFailed);
+      return;
+    }
+    save.mutate(validated, {
       onSuccess: () => router.back(),
       onError: (error) => setServerError(error instanceof Error ? errorMessage(error) : copy.saveFailed),
     });
@@ -88,6 +138,10 @@ export function AiAvailabilityScreen() {
     setProposalError(null);
     parse.reset();
   };
+  const editWindow = (field: 'available' | 'preferred' | 'avoid' | 'fixed') =>
+    editing ? (index: number, value: ProposedWindowDto) => setProposal((current) => current ? {
+      ...current, [field]: current[field].map((window, position) => position === index ? value : window),
+    } : null) : undefined;
 
   return (
     <Screen>
@@ -95,8 +149,86 @@ export function AiAvailabilityScreen() {
         contentContainerStyle={styles.list}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled">
-        <SectionLabel>{copy.availabilityWithAi}</SectionLabel>
+        <SectionLabel>{copy.manualAvailability}</SectionLabel>
         <ThemedText variant="title">{copy.freeTimeQuestion}</ThemedText>
+        <ThemedText variant="small" color="textSecondary">
+          {copy.manualAvailabilityHint}
+        </ThemedText>
+        <View style={styles.dayGrid}>
+          {[1, 2, 3, 4, 5, 6, 7].map((day) => (
+            <Button
+              key={day}
+              title={isoWeekdayName(day, locale)}
+              variant={dayOfWeek === day ? 'primary' : 'secondary'}
+              size="sm"
+              onPress={() => setDayOfWeek(day)}
+              style={styles.dayButton}
+              testID={`manual-availability-day-${day}`}
+            />
+          ))}
+        </View>
+        <ThemedText variant="small" color="textSecondary">{copy.windowKind}</ThemedText>
+        <SegmentedControl
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: 'AVAILABLE', label: copy.availableWindows },
+            { value: 'PREFERRED', label: copy.preferredWindows },
+            { value: 'AVOID', label: copy.avoidWindows },
+          ]}
+          testID="manual-availability-kind"
+        />
+        <View style={styles.row}>
+          <View style={styles.flex}>
+            <Controller
+              control={manualControl}
+              name="startTime"
+              render={({ field }) => (
+                <TextField
+                  label={copy.startTime}
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  error={manualErrors.startTime?.message}
+                  testID="manual-availability-start"
+                />
+              )}
+            />
+          </View>
+          <View style={styles.flex}>
+            <Controller
+              control={manualControl}
+              name="endTime"
+              render={({ field }) => (
+                <TextField
+                  label={copy.endTime}
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  error={manualErrors.endTime?.message}
+                  testID="manual-availability-end"
+                />
+              )}
+            />
+          </View>
+        </View>
+        {saveManual.isError ? (
+          <ThemedText variant="small" color="statusError">
+            {saveManual.error instanceof Error ? errorMessage(saveManual.error) : copy.saveFailed}
+          </ThemedText>
+        ) : null}
+        {manualSaved ? (
+          <ThemedText variant="small" color="statusSuccess">{copy.windowSaved}</ThemedText>
+        ) : null}
+        <Button
+          title={copy.saveWindow}
+          onPress={handleManualSubmit(onSaveManual)}
+          loading={saveManual.isPending}
+          testID="manual-availability-save"
+        />
+
+        <View style={styles.aiSection}>
+          <SectionLabel>{copy.aiOptional}</SectionLabel>
+          <ThemedText variant="small" color="textSecondary">{copy.aiNetworkNotice}</ThemedText>
+        </View>
 
         <Controller
           control={control}
@@ -126,10 +258,10 @@ export function AiAvailabilityScreen() {
 
         {proposal && !parse.isPending ? (
           <View style={styles.group}>
-            <WindowList title={copy.availableWindows} windows={proposal.available} locale={locale} />
-            <WindowList title={copy.preferredWindows} windows={proposal.preferred} locale={locale} />
-            <WindowList title={copy.avoidWindows} windows={proposal.avoid} locale={locale} />
-            <WindowList title={copy.fixedWindows} windows={proposal.fixed} locale={locale} />
+            <WindowList title={copy.availableWindows} windows={proposal.available} locale={locale} edit={editWindow('available')} />
+            <WindowList title={copy.preferredWindows} windows={proposal.preferred} locale={locale} edit={editWindow('preferred')} />
+            <WindowList title={copy.avoidWindows} windows={proposal.avoid} locale={locale} edit={editWindow('avoid')} />
+            <WindowList title={copy.fixedWindows} windows={proposal.fixed} locale={locale} edit={editWindow('fixed')} />
             {proposal.constraints.map((constraint) => (
               <ThemedText key={systemMessage(constraint)} variant="small" color="textSecondary">
                 {systemMessage(constraint)}
@@ -146,6 +278,8 @@ export function AiAvailabilityScreen() {
               loading={save.isPending}
               testID="availability-save"
             />
+            <Button title={copy.edit} variant="secondary" onPress={() => setEditing(true)} testID="availability-edit" />
+            <Button title={copy.reject} variant="ghost" onPress={() => setProposal(null)} disabled={save.isPending} testID="availability-reject" />
           </View>
         ) : null}
       </ScrollView>
@@ -160,5 +294,25 @@ const styles = StyleSheet.create({
   },
   group: {
     gap: spacing.sm,
+  },
+  aiSection: {
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+  },
+  dayGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  dayButton: {
+    flexBasis: '30%',
+    flexGrow: 1,
+  },
+  row: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  flex: {
+    flex: 1,
   },
 });

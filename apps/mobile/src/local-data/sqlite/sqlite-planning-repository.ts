@@ -7,11 +7,13 @@ import {
   type LocalHabitRevision,
   type LocalHabitRevisionSource,
   type CreateLocalArea,
+  type CreateLocalAvailabilityBatch,
   type CreateLocalAvailabilityRule,
   type CreateLocalFixedCommitment,
   type CreateLocalGoal,
   type CreateLocalHabit,
   type CreateLocalTask,
+  type CreatedLocalAvailabilityBatch,
   type LocalArea,
   type LocalAreaStatus,
   type LocalAvailabilityKind,
@@ -456,32 +458,45 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
   }
 
   async createTask(input: CreateLocalTask): Promise<LocalTask> {
+    return (await this.createTasks([input]))[0]!;
+  }
+
+  async createTasks(inputs: readonly CreateLocalTask[]): Promise<LocalTask[]> {
+    for (const input of inputs) {
+      requireTitle(input.title);
+      assertTaskDurations(input);
+      assertScheduleOrder(input.scheduledStart ?? null, input.scheduledEnd ?? null);
+      await this.validateTaskLinks(input.areaId ?? null, input.habitId ?? null);
+    }
+
     const workspaceId = await this.workspaceId();
-    await this.validateTaskLinks(input.areaId ?? null, input.habitId ?? null);
-    const now = this.clock();
-    const task: LocalTask = {
-      id: this.idFactory(),
-      workspaceId,
-      areaId: input.areaId ?? null,
-      habitId: input.habitId ?? null,
-      title: requireTitle(input.title),
-      description: input.description ?? null,
-      taskType: input.taskType ?? 'DEEP_WORK',
-      estimatedMinutes: input.estimatedMinutes ?? null,
-      minimumMinutes: input.minimumMinutes ?? null,
-      scheduledStart: input.scheduledStart ?? null,
-      scheduledEnd: input.scheduledEnd ?? null,
-      scheduleSource: input.scheduleSource ?? null,
-      status: 'TODO',
-      priority: input.priority ?? 'MEDIUM',
-      skipReason: null,
-      completedAt: null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.validateTask(task);
-    await this.insertTask(task);
-    return this.requireTask(task.id);
+    const tasks = inputs.map((input): LocalTask => {
+      const now = this.clock();
+      return {
+        id: this.idFactory(),
+        workspaceId,
+        areaId: input.areaId ?? null,
+        habitId: input.habitId ?? null,
+        title: requireTitle(input.title),
+        description: input.description ?? null,
+        taskType: input.taskType ?? 'DEEP_WORK',
+        estimatedMinutes: input.estimatedMinutes ?? null,
+        minimumMinutes: input.minimumMinutes ?? null,
+        scheduledStart: input.scheduledStart ?? null,
+        scheduledEnd: input.scheduledEnd ?? null,
+        scheduleSource: input.scheduleSource ?? null,
+        status: 'TODO',
+        priority: input.priority ?? 'MEDIUM',
+        skipReason: null,
+        completedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+    });
+    await this.database.transaction(async (transaction) => {
+      for (const task of tasks) await this.insertTask(transaction, task);
+    });
+    return tasks.map((task) => ({ ...task }));
   }
 
   async updateTask(id: string, input: UpdateLocalTask): Promise<LocalTask> {
@@ -629,28 +644,73 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
   async createAvailabilityRule(
     input: CreateLocalAvailabilityRule,
   ): Promise<LocalAvailabilityRule> {
-    assertAvailabilityRule(input);
+    return (
+      await this.createAvailabilityBatch({ availabilityRules: [input], fixedCommitments: [] })
+    ).availabilityRules[0]!;
+  }
+
+  async createAvailabilityBatch(
+    input: CreateLocalAvailabilityBatch,
+  ): Promise<CreatedLocalAvailabilityBatch> {
+    input.availabilityRules.forEach(assertAvailabilityRule);
+    input.fixedCommitments.forEach((commitment) => {
+      assertFixedCommitment({
+        ...commitment,
+        date: commitment.date ?? null,
+        dayOfWeek: commitment.dayOfWeek ?? null,
+      });
+      requireTitle(commitment.title);
+    });
+
     const workspaceId = await this.workspaceId();
-    const id = this.idFactory();
-    const now = this.clock();
-    await this.database.run(
-      `INSERT INTO local_availability_rules (
-        id, workspace_id, day_of_week, start_time, end_time, kind, source,
-        active, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-      [
-        id,
+    const availabilityRules = input.availabilityRules.map((ruleInput): LocalAvailabilityRule => {
+      const now = this.clock();
+      return {
+        id: this.idFactory(),
         workspaceId,
-        input.dayOfWeek,
-        input.startTime,
-        input.endTime,
-        input.kind,
-        input.source ?? 'MANUAL',
-        now,
-        now,
-      ],
+        dayOfWeek: ruleInput.dayOfWeek,
+        startTime: ruleInput.startTime,
+        endTime: ruleInput.endTime,
+        kind: ruleInput.kind,
+        source: ruleInput.source ?? 'MANUAL',
+        active: true,
+        createdAt: now,
+        updatedAt: now,
+      };
+    });
+    const fixedCommitments = input.fixedCommitments.map(
+      (commitmentInput): LocalFixedCommitment => {
+        const now = this.clock();
+        const date = commitmentInput.date ?? null;
+        const dayOfWeek = commitmentInput.dayOfWeek ?? null;
+        return {
+          id: this.idFactory(),
+          workspaceId,
+          title: requireTitle(commitmentInput.title),
+          date,
+          dayOfWeek,
+          startTime: commitmentInput.startTime,
+          endTime: commitmentInput.endTime,
+          source: commitmentInput.source ?? 'MANUAL',
+          recurring: dayOfWeek !== null,
+          createdAt: now,
+          updatedAt: now,
+        };
+      },
     );
-    return this.requireAvailabilityRule(id);
+
+    await this.database.transaction(async (transaction) => {
+      for (const rule of availabilityRules) {
+        await this.insertAvailabilityRule(transaction, rule);
+      }
+      for (const commitment of fixedCommitments) {
+        await this.insertFixedCommitment(transaction, commitment);
+      }
+    });
+    return {
+      availabilityRules: availabilityRules.map((rule) => ({ ...rule })),
+      fixedCommitments: fixedCommitments.map((commitment) => ({ ...commitment })),
+    };
   }
 
   async updateAvailabilityRule(
@@ -692,34 +752,9 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
   async createFixedCommitment(
     input: CreateLocalFixedCommitment,
   ): Promise<LocalFixedCommitment> {
-    const normalized = {
-      ...input,
-      date: input.date ?? null,
-      dayOfWeek: input.dayOfWeek ?? null,
-    };
-    assertFixedCommitment(normalized);
-    const workspaceId = await this.workspaceId();
-    const id = this.idFactory();
-    const now = this.clock();
-    await this.database.run(
-      `INSERT INTO local_fixed_commitments (
-        id, workspace_id, title, commitment_date, day_of_week, start_time,
-        end_time, source, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id,
-        workspaceId,
-        requireTitle(input.title),
-        normalized.date,
-        normalized.dayOfWeek,
-        input.startTime,
-        input.endTime,
-        input.source ?? 'MANUAL',
-        now,
-        now,
-      ],
-    );
-    return this.requireFixedCommitment(id);
+    return (
+      await this.createAvailabilityBatch({ availabilityRules: [], fixedCommitments: [input] })
+    ).fixedCommitments[0]!;
   }
 
   async updateFixedCommitment(
@@ -834,14 +869,62 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
     assertScheduleOrder(task.scheduledStart, task.scheduledEnd);
   }
 
-  private async insertTask(task: LocalTask): Promise<void> {
-    await this.database.run(
+  private async insertTask(executor: LocalSqlExecutor, task: LocalTask): Promise<void> {
+    await executor.run(
       `INSERT INTO local_tasks (
         id, workspace_id, area_id, habit_id, title, description, task_type,
         estimated_minutes, minimum_minutes, scheduled_start, scheduled_end,
         schedule_source, status, priority, skip_reason, completed_at, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       this.taskParameters(task),
+    );
+  }
+
+  private async insertAvailabilityRule(
+    executor: LocalSqlExecutor,
+    rule: LocalAvailabilityRule,
+  ): Promise<void> {
+    await executor.run(
+      `INSERT INTO local_availability_rules (
+        id, workspace_id, day_of_week, start_time, end_time, kind, source,
+        active, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        rule.id,
+        rule.workspaceId,
+        rule.dayOfWeek,
+        rule.startTime,
+        rule.endTime,
+        rule.kind,
+        rule.source,
+        rule.active ? 1 : 0,
+        rule.createdAt,
+        rule.updatedAt,
+      ],
+    );
+  }
+
+  private async insertFixedCommitment(
+    executor: LocalSqlExecutor,
+    commitment: LocalFixedCommitment,
+  ): Promise<void> {
+    await executor.run(
+      `INSERT INTO local_fixed_commitments (
+        id, workspace_id, title, commitment_date, day_of_week, start_time,
+        end_time, source, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        commitment.id,
+        commitment.workspaceId,
+        commitment.title,
+        commitment.date,
+        commitment.dayOfWeek,
+        commitment.startTime,
+        commitment.endTime,
+        commitment.source,
+        commitment.createdAt,
+        commitment.updatedAt,
+      ],
     );
   }
 

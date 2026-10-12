@@ -1,0 +1,505 @@
+import type { LocalDataContext } from '@/local-data/bootstrap';
+import { createLocalId } from '@/local-data/id';
+import { assertDateOrder } from '@/local-data/planning-validation';
+import { newestFirst } from '@/local-data/ordering';
+import {
+  InvalidLocalPlanningDataError,
+  LocalPlanningEntityNotFoundError,
+  type LocalHabit,
+  type LocalTask,
+} from '@/local-data/planning';
+import {
+  canPlace,
+  carveSeeds,
+  commitmentApplies,
+  freeWindows,
+  hasConflict,
+  minimumSlotMinutes,
+  occupiesCalendar,
+  scheduledOnDate,
+  selectCandidates,
+  sessionsNeeded,
+  slotMinutes,
+  type PlanningConstraints,
+} from '@/local-data/planning-engine';
+import { requireWorkspace } from '@/local-data/progress/evidence';
+import { countsAsHabitProgress } from '@/local-data/progress/activity';
+import { addDays, daysBetween, localDateOf, localTimeOf, minutesOfDay, zonedDateTimeToUtc } from '@/local-data/time';
+import type { LocalHabitEntry } from '@/local-data/tracking';
+import { loadRecoveryStatus } from '@/features/recovery/recovery-read-model';
+import type {
+  ApplyPlanProposalInput,
+  CalendarDayDto,
+  PlanningCalendarDto,
+  PlanProposalDto,
+  ScheduleActionInput,
+  UnscheduledHabitDto,
+} from './types';
+
+const MAX_RANGE_DAYS = 31;
+const NON_TIME_SLOT_MINUTES = 30;
+
+// Pending proposals are deliberately session-local, not product data. Their
+// lifecycle prevents replay; persisted tasks remain the source of truth.
+type PlanProposalState = {
+  context: LocalDataContext;
+  habitSnapshot: string;
+  timezone: string;
+  from: string;
+  to: string;
+  targetSessions: number;
+  status: string;
+  inFlight: boolean;
+};
+const proposalStates = new WeakMap<PlanProposalDto, PlanProposalState>();
+
+export function planningHorizon(days: number): number {
+  if (!Number.isInteger(days) || days < 1 || days > 7) {
+    throw new InvalidLocalPlanningDataError('Proposal horizon must contain between 1 and 7 days');
+  }
+  return days;
+}
+
+function requestedSessions(habit: LocalHabit, horizonDays: number): number {
+  return Math.min(sessionsNeeded(habit), horizonDays);
+}
+
+function occurrenceDates(
+  habitId: string,
+  from: string,
+  to: string,
+  constraints: PlanningConstraints,
+  entries: readonly LocalHabitEntry[],
+): Set<string> {
+  const dates = new Set(
+    constraints.tasks
+      .filter((task) => task.habitId === habitId && occupiesCalendar(task))
+      .map((task) => localDateOf(task.scheduledStart!, constraints.timezone))
+      .filter((date) => date >= from && date <= to),
+  );
+  for (const entry of entries) {
+    if (
+      entry.habitId === habitId &&
+      entry.localDate >= from &&
+      entry.localDate <= to &&
+      countsAsHabitProgress(entry)
+    ) {
+      dates.add(entry.localDate);
+    }
+  }
+  return dates;
+}
+
+async function loadConstraints(context: LocalDataContext): Promise<PlanningConstraints> {
+  const workspace = await requireWorkspace(context);
+  const { planning } = context.repositories;
+  const [rules, commitments, tasks] = await Promise.all([
+    planning.listAvailabilityRules(true),
+    planning.listFixedCommitments(),
+    planning.listTasks(),
+  ]);
+  return { timezone: workspace.timezone, rules, commitments, tasks };
+}
+
+function day(date: string, constraints: PlanningConstraints): CalendarDayDto {
+  const actions = constraints.tasks
+    .filter((task) => scheduledOnDate(task, date, constraints.timezone))
+    .sort((left, right) => left.scheduledStart!.localeCompare(right.scheduledStart!));
+  const windows = freeWindows(date, constraints);
+  return {
+    date,
+    fixedCommitments: constraints.commitments
+      .filter((commitment) => commitmentApplies(commitment, date))
+      .map((commitment) => ({
+        id: commitment.id,
+        title: commitment.title,
+        startTime: commitment.startTime,
+        endTime: commitment.endTime,
+        recurring: commitment.recurring,
+      }))
+      .sort((left, right) => left.startTime.localeCompare(right.startTime)),
+    scheduledActions: actions,
+    freeWindows: windows.map(({ startTime, endTime, durationMinutes, preferred }) => ({
+      startTime,
+      endTime,
+      durationMinutes,
+      preferred,
+    })),
+    availableMinutes: windows.reduce((sum, window) => sum + window.durationMinutes, 0),
+    overloaded: actions.some((task) => hasConflict(task, constraints)),
+  };
+}
+
+function toUnscheduledHabit(habit: LocalHabit): UnscheduledHabitDto {
+  return {
+    id: habit.id,
+    title: habit.title,
+    normalTarget: habit.normalTarget,
+    minimumTarget: habit.minimumTarget,
+    targetUnit: habit.targetUnit,
+    priority: habit.priority,
+  };
+}
+
+/** Local equivalent of the former `GET /planning/calendar` (1–31 local days). */
+export async function loadPlanningCalendar(
+  context: LocalDataContext,
+  from: string,
+  to: string,
+): Promise<PlanningCalendarDto> {
+  assertDateOrder(from, to);
+  const span = daysBetween(from, to);
+  if (span < 0 || span >= MAX_RANGE_DAYS) {
+    throw new InvalidLocalPlanningDataError('Planning range must contain between 1 and 31 days');
+  }
+  const constraints = await loadConstraints(context);
+  const { planning, tracking } = context.repositories;
+  const days: CalendarDayDto[] = [];
+  for (let date = from; date <= to; date = addDays(date, 1)) days.push(day(date, constraints));
+
+  const entries = await tracking.listAllHabitEntries({ from, to });
+  const habits = newestFirst(await planning.listHabits({ active: true }));
+
+  return {
+    from,
+    to,
+    timezone: constraints.timezone,
+    now: context.clock(),
+    days,
+    unscheduledTasks: newestFirst(
+      constraints.tasks.filter(
+        (task) =>
+          task.scheduledStart === null && (task.status === 'TODO' || task.status === 'IN_PROGRESS'),
+      ),
+    ),
+    unscheduledHabits: habits
+      .filter(
+        (habit) =>
+          occurrenceDates(habit.id, from, to, constraints, entries).size <
+          requestedSessions(habit, span + 1),
+      )
+      .map(toUnscheduledHabit),
+  };
+}
+
+/** Current local date follows the editable workspace timezone, not the device timezone. */
+export async function loadPlanningToday(context: LocalDataContext): Promise<string> {
+  const workspace = await requireWorkspace(context);
+  return localDateOf(context.clock(), workspace.timezone);
+}
+
+function targetMinutes(habit: LocalHabit, version: ScheduleActionInput['targetVersion']): number {
+  if (habit.measurementType !== 'TIME') return NON_TIME_SLOT_MINUTES;
+  const value = version === 'MINIMUM' ? habit.minimumTarget : habit.normalTarget;
+  if (value === null) {
+    throw new InvalidLocalPlanningDataError('Habit does not define the requested target version');
+  }
+  return value;
+}
+
+/** Minimum minutes only make sense for time habits and never exceed the plan. */
+function taskMinimum(habit: LocalHabit, plannedMinutes: number): number | null {
+  if (habit.measurementType !== 'TIME' || habit.minimumTarget === null) return null;
+  return Math.min(habit.minimumTarget, plannedMinutes);
+}
+
+/**
+ * Manual scheduling: validates the slot against availability, fixed time and
+ * other plans, then schedules the task (or a new habit task) atomically.
+ */
+export async function scheduleAction(
+  context: LocalDataContext,
+  input: ScheduleActionInput,
+): Promise<LocalTask> {
+  assertDateOrder(input.date, null);
+  if (Boolean(input.taskId) === Boolean(input.habitId)) {
+    throw new InvalidLocalPlanningDataError('Exactly one of taskId or habitId must be provided');
+  }
+  if (minutesOfDay(input.endTime) <= minutesOfDay(input.startTime)) {
+    throw new InvalidLocalPlanningDataError('Scheduled action must end after it starts');
+  }
+  const constraints = await loadConstraints(context);
+  const { planning } = context.repositories;
+  const scheduledStart = zonedDateTimeToUtc(input.date, input.startTime, constraints.timezone);
+  const scheduledEnd = zonedDateTimeToUtc(input.date, input.endTime, constraints.timezone);
+
+  if (input.taskId) {
+    const task = await planning.getTask(input.taskId);
+    if (!task) throw new LocalPlanningEntityNotFoundError('Task', input.taskId);
+    if (!canPlace(input.date, input.startTime, input.endTime, constraints, task.id)) {
+      throw new InvalidLocalPlanningDataError(
+        'Scheduled action must fit planning availability without conflicts',
+      );
+    }
+    return planning.updateTask(task.id, { scheduledStart, scheduledEnd, scheduleSource: 'MANUAL' });
+  }
+
+  const habit = await planning.getHabit(input.habitId!);
+  if (!habit) throw new LocalPlanningEntityNotFoundError('Habit', input.habitId!);
+  const minutes = targetMinutes(habit, input.targetVersion);
+  if (minutesOfDay(input.endTime) - minutesOfDay(input.startTime) < minutes) {
+    throw new InvalidLocalPlanningDataError(
+      'Selected slot is shorter than the requested target version',
+    );
+  }
+  if (!canPlace(input.date, input.startTime, input.endTime, constraints)) {
+    throw new InvalidLocalPlanningDataError(
+      'Scheduled action must fit planning availability without conflicts',
+    );
+  }
+  return planning.createTask({
+    title: habit.title,
+    areaId: habit.areaId,
+    habitId: habit.id,
+    estimatedMinutes: minutes,
+    minimumMinutes: taskMinimum(habit, minutes),
+    priority: habit.priority,
+    scheduledStart,
+    scheduledEnd,
+    scheduleSource: 'MANUAL',
+  });
+}
+
+export async function unscheduleAction(context: LocalDataContext, taskId: string): Promise<LocalTask> {
+  return context.repositories.planning.updateTask(taskId, {
+    scheduledStart: null,
+    scheduledEnd: null,
+  });
+}
+
+export type ProposalRequest = { habitId: string; date: string; horizonDays: number };
+
+/**
+ * Deterministic plan proposal for one habit. Nothing is written: the user
+ * selects, edits or rejects slots and only `applyPlanProposal` mutates data.
+ */
+export async function createPlanProposal(
+  context: LocalDataContext,
+  request: ProposalRequest,
+  reservedTasks: readonly LocalTask[] = [],
+): Promise<PlanProposalDto> {
+  assertDateOrder(request.date, null);
+  const habit = await context.repositories.planning.getHabit(request.habitId);
+  if (!habit || !habit.active) throw new LocalPlanningEntityNotFoundError('Habit', request.habitId);
+  const horizonDays = planningHorizon(request.horizonDays);
+  const loadedConstraints = await loadConstraints(context);
+  const constraints = {
+    ...loadedConstraints,
+    tasks: [...loadedConstraints.tasks, ...reservedTasks],
+  };
+  const recovery = (await loadRecoveryStatus(context)).active;
+  let duration = recovery ? minimumSlotMinutes(habit) : slotMinutes(habit);
+  const to = addDays(request.date, horizonDays - 1);
+  const entries = await context.repositories.tracking.listAllHabitEntries({ from: request.date, to });
+  const existingDates = occurrenceDates(habit.id, request.date, to, constraints, entries);
+  const targetSessions = recovery
+    ? Math.min(requestedSessions(habit, horizonDays), 3)
+    : requestedSessions(habit, horizonDays);
+  const needed = Math.max(0, targetSessions - existingDates.size);
+  const now = context.clock();
+  const currentDate = localDateOf(now, constraints.timezone);
+  const currentMinute = minutesOfDay(localTimeOf(now, constraints.timezone));
+
+  const availableSeeds = (slotDuration: number) =>
+    carveSeeds(request.date, horizonDays, slotDuration, constraints).filter(
+      (seed) =>
+        !existingDates.has(seed.date) &&
+        (seed.date > currentDate || (seed.date === currentDate && seed.start >= currentMinute)),
+    );
+
+  let seeds = availableSeeds(duration);
+  let minimumFallback = false;
+  if (
+    seeds.length === 0 &&
+    !recovery &&
+    habit.measurementType === 'TIME' &&
+    habit.minimumTarget !== null &&
+    habit.minimumTarget < duration
+  ) {
+    duration = habit.minimumTarget;
+    seeds = availableSeeds(duration);
+    minimumFallback = seeds.length > 0;
+  }
+  const candidates = selectCandidates(seeds, needed);
+  const warnings: string[] = [];
+  if (needed === 0) warnings.push('The requested recurrence is already covered in this horizon');
+  else if (candidates.length === 0) warnings.push('No free slots fit the planning horizon');
+  else if (candidates.length < needed) {
+    warnings.push(`Only ${candidates.length} of ${needed} planned sessions fit the availability`);
+  }
+  if (minimumFallback) warnings.push('Minimum target proposed because the normal target does not fit');
+  if (recovery) warnings.push('Recovery plan uses fewer actions and minimum targets');
+
+  const proposal: PlanProposalDto = {
+    id: createLocalId(),
+    habitId: habit.id,
+    habitTitle: habit.title,
+    status: 'PENDING',
+    candidates: candidates.map((candidate) => ({ id: createLocalId(), ...candidate })),
+    explanation:
+      `Planned ${candidates.length} session(s) for '${habit.title}' between ${request.date} and ` +
+      `${to} from ${seeds.length} free slot(s)`,
+    warnings,
+  };
+  proposalStates.set(proposal, {
+    context,
+    habitSnapshot: JSON.stringify(habit),
+    timezone: constraints.timezone,
+    from: request.date,
+    to,
+    targetSessions,
+    status: 'PENDING',
+    inFlight: false,
+  });
+  return proposal;
+}
+
+/** Builds non-overlapping proposals for several habits without persisting reservations. */
+export async function createPlanProposals(
+  context: LocalDataContext,
+  request: { habitIds: readonly string[]; date: string; horizonDays: number },
+): Promise<PlanProposalDto[]> {
+  const proposals: PlanProposalDto[] = [];
+  const reserved: LocalTask[] = [];
+  const workspace = await requireWorkspace(context);
+  for (const habitId of request.habitIds) {
+    const proposal = await createPlanProposal(
+      context,
+      { habitId, date: request.date, horizonDays: request.horizonDays },
+      reserved,
+    );
+    proposals.push(proposal);
+    for (const candidate of proposal.candidates) {
+      reserved.push({
+        id: `reserved-${candidate.id}`,
+        habitId,
+        scheduledStart: zonedDateTimeToUtc(candidate.date, candidate.startTime, workspace.timezone),
+        scheduledEnd: zonedDateTimeToUtc(candidate.date, candidate.endTime, workspace.timezone),
+        status: 'TODO',
+      } as LocalTask);
+    }
+  }
+  return proposals;
+}
+
+/**
+ * Applies the user's confirmed (and possibly edited) slots. Every slot is
+ * re-validated against current data, including the slots applied before it;
+ * nothing is written unless all selected slots fit.
+ */
+export async function applyPlanProposal(
+  context: LocalDataContext,
+  proposal: PlanProposalDto,
+  input: ApplyPlanProposalInput,
+): Promise<LocalTask[]> {
+  const state = proposalStates.get(proposal);
+  if (input.proposalId !== proposal.id || proposal.status !== 'PENDING' || !state || state.status !== 'PENDING' || state.context !== context || state.inFlight) {
+    throw new InvalidLocalPlanningDataError('Proposal is not pending');
+  }
+  state.inFlight = true;
+  try {
+    return await applyPendingPlanProposal(context, proposal, input, state);
+  } finally {
+    state.inFlight = false;
+  }
+}
+
+async function applyPendingPlanProposal(
+  context: LocalDataContext,
+  proposal: PlanProposalDto,
+  input: ApplyPlanProposalInput,
+  state: PlanProposalState,
+): Promise<LocalTask[]> {
+  const slotIds = new Set(input.slotIds);
+  if (slotIds.size === 0) throw new InvalidLocalPlanningDataError('Select at least one slot');
+  const selected = proposal.candidates.filter((candidate) => slotIds.has(candidate.id));
+  if (selected.length !== slotIds.size) {
+    throw new InvalidLocalPlanningDataError('Unknown slot ids in accept request');
+  }
+  const overrides = new Map<string, ApplyPlanProposalInput['slotOverrides'][number]>();
+  for (const override of input.slotOverrides) {
+    if (!slotIds.has(override.slotId)) {
+      throw new InvalidLocalPlanningDataError('Slot overrides must refer to selected slots');
+    }
+    if (overrides.has(override.slotId)) throw new InvalidLocalPlanningDataError('Duplicate slot override');
+    overrides.set(override.slotId, override);
+  }
+
+  const { planning } = context.repositories;
+  const habit = await planning.getHabit(proposal.habitId);
+  if (!habit || !habit.active) throw new LocalPlanningEntityNotFoundError('Habit', proposal.habitId);
+  if (JSON.stringify(habit) !== state.habitSnapshot) {
+    throw new InvalidLocalPlanningDataError('The habit changed after this proposal was created. Request a new proposal.');
+  }
+  const constraints = await loadConstraints(context);
+  if (constraints.timezone !== state.timezone) {
+    throw new InvalidLocalPlanningDataError('The workspace timezone changed. Request a new proposal.');
+  }
+  const entries = await context.repositories.tracking.listAllHabitEntries({ from: state.from, to: state.to });
+  const dates = occurrenceDates(habit.id, state.from, state.to, constraints, entries);
+  if (selected.length > Math.max(0, state.targetSessions - dates.size)) {
+    throw new InvalidLocalPlanningDataError('The requested recurrence is already covered. Request a new proposal.');
+  }
+  const now = context.clock();
+  const today = localDateOf(now, constraints.timezone);
+  const currentMinute = minutesOfDay(localTimeOf(now, constraints.timezone));
+  const provisional: LocalTask[] = [];
+  const planned = selected.map((slot) => {
+    const override = overrides.get(slot.id);
+    const date = override?.date ?? slot.date;
+    assertDateOrder(date, null);
+    const startTime = override?.startTime ?? slot.startTime.slice(0, 5);
+    const endTime = override?.endTime ?? slot.endTime.slice(0, 5);
+    if (minutesOfDay(endTime) - minutesOfDay(startTime) !== slot.durationMinutes) {
+      throw new InvalidLocalPlanningDataError('Edited slot must preserve its proposed duration');
+    }
+    const withProvisional = { ...constraints, tasks: [...constraints.tasks, ...provisional] };
+    if (!canPlace(date, startTime, endTime, withProvisional)) {
+      throw new InvalidLocalPlanningDataError('Selected slot no longer fits availability or conflicts');
+    }
+    if (date < state.from || date > state.to || dates.has(date)) {
+      throw new InvalidLocalPlanningDataError('Selected slot must be a distinct recurrence day inside the proposal horizon');
+    }
+    if (date < today || (date === today && minutesOfDay(startTime) < currentMinute)) {
+      throw new InvalidLocalPlanningDataError('Selected slot is in the past. Request a new proposal.');
+    }
+    dates.add(date);
+    const scheduledStart = zonedDateTimeToUtc(date, startTime, constraints.timezone);
+    const scheduledEnd = zonedDateTimeToUtc(date, endTime, constraints.timezone);
+    provisional.push({
+      id: `provisional-${slot.id}`,
+      scheduledStart,
+      scheduledEnd,
+      status: 'TODO',
+    } as LocalTask);
+    return { slot, scheduledStart, scheduledEnd };
+  });
+
+  const tasks = await planning.createTasks(
+    planned.map(({ slot, scheduledStart, scheduledEnd }) => ({
+        title: habit.title,
+        areaId: habit.areaId,
+        habitId: habit.id,
+        estimatedMinutes: slot.durationMinutes,
+        minimumMinutes: taskMinimum(habit, slot.durationMinutes),
+        priority: habit.priority,
+        scheduledStart,
+        scheduledEnd,
+        scheduleSource: 'AI_PROPOSAL',
+      })),
+  );
+  state.status = input.slotOverrides.length > 0 ? 'EDITED' : 'ACCEPTED';
+  proposal.status = state.status;
+  return tasks;
+}
+
+/** Explicit rejection changes only the unsaved proposal lifecycle. */
+export function rejectPlanProposal(proposal: PlanProposalDto): string {
+  const state = proposalStates.get(proposal);
+  if (!state || state.inFlight || state.status !== 'PENDING' || proposal.status !== 'PENDING') {
+    throw new InvalidLocalPlanningDataError('Proposal is not pending');
+  }
+  proposal.status = 'REJECTED';
+  state.status = 'REJECTED';
+  return proposal.id;
+}

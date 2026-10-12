@@ -2049,6 +2049,27 @@ AC: availability, recurrence, candidate slots and conflicts are validated
 on-device; AI remains optional and returns structured proposals only; explicit
 confirm/edit/reject controls all mutations; offline manual planning works.
 
+Промежуточный checkpoint (2026-10-12; задача не закрыта):
+
+- [x] Calendar, manual scheduling and deterministic 1–7-day proposals use
+      local repositories; AVAILABLE is a hard constraint, PREFERRED a soft
+      overlay; conflicts, existing occurrences, past slots and workspace
+      timezone are checked on-device
+- [x] Confirmed schedule and parsed availability batches are atomic;
+      proposal replay, stale habit configuration and invalid edited dates
+      are rejected; pending/rejected proposals do not write product data
+- [x] Optional structured-model port and HTTPS stateless relay adapter;
+      no provider key in the client; minimal context and network disclosure
+- [x] Targeted verification: 12 suites / 64 tests and TypeScript passed
+  - [x] Preserve measurement type and recurrence through AI habit Create/Edit,
+      including habits without a goal/area
+  - [x] Validate the complete habit-change configuration and window elements,
+      not only individual field types
+  - [x] Complete field editing and explicit Reject in availability/habit flows
+  - [x] Full regression: 54 suites / 256 tests, lint, TypeScript and Web export
+  - [ ] Visual QA after replacing the legacy auth gate in LF007; native release
+        scenarios remain in LF010
+
 ## [ ] LF007 — Replace auth gate with local onboarding
 
 AC: login/register/token gate removed from target navigation; optional and

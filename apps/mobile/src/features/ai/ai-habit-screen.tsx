@@ -13,9 +13,11 @@ import { SectionLabel } from '@/components/section-label';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { spacing } from '@/theme/spacing';
-import { ApiError } from '@/api/auth';
+import { InvalidAiProposalError } from '@/local-data/ai/model';
 import { useCreateHabit } from '@/features/habits/use-habits';
 import { useHabitProposal, type HabitProposalDto } from './use-ai';
+import { validateHabitProposal } from '@/local-data/ai/proposals';
+import { ProposalFields } from './proposal-fields';
 
 const inputSchema = z.object({
   text: z.string().trim().min(1, 'Describe what you want to work on').max(2000),
@@ -34,41 +36,54 @@ function ProposalView({
   fallbackGoalId,
   fallbackAreaId,
   onCreated,
+  onReject,
 }: {
   proposal: HabitProposalDto;
   fallbackGoalId: string | undefined;
   fallbackAreaId: string | undefined;
   onCreated: () => void;
+  onReject: () => void;
 }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
-  const router = useRouter();
   const createHabit = useCreateHabit();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<Record<string, unknown>>({
+    title: proposal.title, measurementType: proposal.measurementType,
+    frequencyType: proposal.frequencyType, frequencyValue: proposal.frequencyValue,
+    normalTarget: proposal.normalTarget, minimumTarget: proposal.minimumTarget,
+  });
   const [serverError, setServerError] = useState<string | null>(null);
   const areaId = proposal.areaId ?? fallbackAreaId ?? null;
   const goalId = fallbackGoalId ?? null;
-  const canCreate =
-    proposal.measurementType === 'TIME' &&
-    proposal.normalTarget !== null &&
-    (areaId !== null || goalId !== null);
-
   const onCreate = () => {
-    if (!canCreate || proposal.normalTarget === null) return;
     setServerError(null);
+    let validated: HabitProposalDto;
+    try {
+      validated = validateHabitProposal(JSON.stringify({ intent: {
+        title: draft.title, measurementType: draft.measurementType,
+        normalTarget: draft.normalTarget, minimumTarget: draft.minimumTarget,
+        frequency: { type: draft.frequencyType, value: draft.frequencyValue },
+      } }), []);
+    } catch (error) {
+      setServerError(error instanceof Error ? errorMessage(error) : t('Create failed'));
+      return;
+    }
     createHabit.mutate(
       {
-        title: proposal.title,
+        title: validated.title,
         goalId: goalId ?? undefined,
         areaId: areaId ?? undefined,
-        measurementType: 'TIME',
-        frequencyType: proposal.frequencyType ?? 'DAILY',
+        measurementType: validated.measurementType,
+        frequencyType: validated.frequencyType,
         frequencyConfig:
-          proposal.frequencyType === 'TIMES_PER_WEEK' && proposal.frequencyValue
-            ? JSON.stringify({ times: proposal.frequencyValue })
+          (validated.frequencyType === 'TIMES_PER_WEEK' ||
+            validated.frequencyType === 'TIMES_PER_MONTH') && validated.frequencyValue
+            ? JSON.stringify({ times: validated.frequencyValue })
             : undefined,
-        normalTarget: proposal.normalTarget,
-        minimumTarget: proposal.minimumTarget ?? undefined,
-        targetUnit: 'MINUTES',
+        normalTarget: validated.normalTarget ?? undefined,
+        minimumTarget: validated.minimumTarget ?? undefined,
+        targetUnit: validated.targetUnit ?? undefined,
       },
       {
         onSuccess: onCreated,
@@ -78,22 +93,11 @@ function ProposalView({
     );
   };
 
-  const onEdit = () => {
-    const params = new URLSearchParams({
-      ...(goalId ? { goalId } : {}),
-      ...(areaId ? { areaId } : {}),
-      title: proposal.title,
-      ...(proposal.normalTarget !== null ? { normal: String(proposal.normalTarget) } : {}),
-      ...(proposal.minimumTarget !== null ? { minimum: String(proposal.minimumTarget) } : {}),
-    });
-    router.push(`/habits/new?${params.toString()}`);
-  };
-
   return (
     <View style={styles.group}>
       <ThemedText variant="title">{proposal.title}</ThemedText>
       <ThemedText variant="body" color="textSecondary">
-        {proposal.normalTarget !== null ? t("{{0}} min", proposal.normalTarget) : t("Time-based")} ·{' '}
+        {proposal.normalTarget !== null ? `${proposal.normalTarget} ${enumLabel(proposal.targetUnit ?? '')}` : enumLabel(proposal.measurementType)} ·{' '}
         {frequencyText(proposal)}
       </ThemedText>
       <ThemedText variant="small" color="textSecondary">{t("Area:")}{" "}{proposal.areaTitle ?? proposal.suggestedAreaTitle ?? t("not matched")}
@@ -108,17 +112,15 @@ function ProposalView({
           {serverError}
         </ThemedText>
       ) : null}
-      {!canCreate ? (
-        <ThemedText variant="small" color="textSecondary">{t("Direct creation works for time-based habits — otherwise use Edit.")}</ThemedText>
-      ) : null}
+      {editing ? <ProposalFields values={draft} onChange={setDraft} prefix="habit-proposal" /> : null}
       <Button
         title={t("Create plan")}
         onPress={onCreate}
         loading={createHabit.isPending}
-        disabled={!canCreate}
         testID="proposal-create"
       />
-      <Button title={t("Edit")} variant="secondary" onPress={onEdit} testID="proposal-edit" />
+      <Button title={t("Edit")} variant="secondary" onPress={() => setEditing(true)} testID="proposal-edit" />
+      <Button title={t('Reject')} variant="ghost" onPress={onReject} disabled={createHabit.isPending} testID="proposal-reject" />
     </View>
   );
 }
@@ -141,7 +143,7 @@ export function AiHabitScreen() {
     propose.mutate(values.text, {
       onSuccess: (response) => setProposal(response),
       onError: (error) => {
-        if (error instanceof ApiError && error.status === 422) {
+        if (error instanceof InvalidAiProposalError) {
           setProposalError(t("Could not understand that yet — try shorter, concrete wording."));
         } else {
           setProposalError(error instanceof Error ? errorMessage(error) : t("Request failed"));
@@ -164,6 +166,9 @@ export function AiHabitScreen() {
         keyboardShouldPersistTaps="handled">
         <SectionLabel>{t("New habit with AI")}</SectionLabel>
         <ThemedText variant="title">{t("What do you want to work on?")}</ThemedText>
+        <ThemedText variant="small" color="textSecondary">
+          {t("When you submit, this text is sent to the configured AI service. Your local database stays on this device.")}
+        </ThemedText>
 
         <Controller
           control={control}
@@ -197,10 +202,12 @@ export function AiHabitScreen() {
 
         {proposal && !propose.isPending ? (
           <ProposalView
+            key={JSON.stringify(proposal)}
             proposal={proposal}
             fallbackGoalId={goalId}
             fallbackAreaId={areaId}
             onCreated={() => router.back()}
+            onReject={() => setProposal(null)}
           />
         ) : null}
       </ScrollView>

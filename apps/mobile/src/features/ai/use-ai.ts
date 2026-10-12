@@ -1,25 +1,33 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { apiPost } from '@/api/client';
+import { invalidateLocalQueries, withLocalData } from '@/local-data/access';
+import { createLocalId } from '@/local-data/id';
+import { getPlanningModel } from '@/local-data/ai/model';
+import {
+  parseAvailability,
+  proposeHabit,
+  proposeHabitChange,
+  selectHabitsForPlan,
+  validateHabitChange,
+  type AvailabilityProposal,
+  type HabitChange,
+  type HabitProposal,
+  type ProposedWindow,
+} from '@/local-data/ai/proposals';
+import { LocalPlanningEntityNotFoundError, InvalidLocalPlanningDataError } from '@/local-data/planning';
+import { createPlanProposals, loadPlanningCalendar, planningHorizon } from '@/features/planning/planning-read-model';
 import type { PlanProposalDto } from '@/features/planning/types';
+import { addDays } from '@/local-data/time';
 
-export type HabitProposalDto = {
-  title: string;
-  measurementType: 'TIME' | 'COUNT' | 'BOOLEAN' | 'OPTIONAL_RESULT';
-  frequencyType: 'DAILY' | 'WEEKLY' | 'TIMES_PER_WEEK' | 'TIMES_PER_MONTH';
-  frequencyValue: number | null;
-  normalTarget: number | null;
-  minimumTarget: number | null;
-  targetUnit: 'MINUTES' | 'HOURS' | 'TASKS' | 'TIMES' | null;
-  areaId: string | null;
-  areaTitle: string | null;
-  suggestedAreaTitle: string | null;
-  warnings: string[];
-};
+export type HabitProposalDto = HabitProposal;
 
+/** AI interprets the text; area matching and validation happen on-device. */
 export function useHabitProposal() {
   return useMutation({
-    mutationFn: (text: string) => apiPost<HabitProposalDto>('/ai/habit-proposals', { text }),
+    mutationFn: (text: string): Promise<HabitProposalDto> =>
+      withLocalData(async (context) =>
+        proposeHabit(getPlanningModel(), text, await context.repositories.planning.listAreas()),
+      ),
   });
 }
 
@@ -35,110 +43,180 @@ export type NaturalLanguagePlanDto = {
   warnings: string[];
 };
 
+/**
+ * AI only selects which unscheduled habits the request refers to; dates,
+ * times and conflicts come from the deterministic local planner.
+ */
 export function useNaturalLanguagePlan() {
   return useMutation({
-    mutationFn: (input: NaturalLanguagePlanInput) =>
-      apiPost<NaturalLanguagePlanDto>('/ai/plan-proposals', input),
+    mutationFn: (input: NaturalLanguagePlanInput): Promise<NaturalLanguagePlanDto> =>
+      withLocalData(async (context) => {
+        const horizonDays = planningHorizon(input.horizonDays);
+        const calendar = await loadPlanningCalendar(
+          context,
+          input.date,
+          addDays(input.date, horizonDays - 1),
+        );
+        const activeHabits = new Map(
+          (await context.repositories.planning.listHabits({ active: true })).map((habit) => [
+            habit.id,
+            habit,
+          ]),
+        );
+        const habits = calendar.unscheduledHabits
+          .map((habit) => activeHabits.get(habit.id))
+          .filter((habit): habit is NonNullable<typeof habit> => habit !== undefined);
+        const selection = await selectHabitsForPlan(
+          getPlanningModel(),
+          input.text,
+          { startDate: input.date, days: horizonDays },
+          habits,
+        );
+        const proposals = await createPlanProposals(context, {
+          habitIds: selection.habitIds,
+          date: input.date,
+          horizonDays,
+        });
+        return {
+          interpretation: selection.interpretation,
+          proposals,
+          warnings: [...new Set(proposals.flatMap((proposal) => proposal.warnings))],
+        };
+      }),
   });
 }
 
-export type ProposedWindowDto = {
-  dayOfWeek: number;
-  startTime: string;
-  endTime: string;
-  title: string | null;
-};
+export type ProposedWindowDto = ProposedWindow;
 
-export type AvailabilityProposalDto = {
-  available: ProposedWindowDto[];
-  preferred: ProposedWindowDto[];
-  avoid: ProposedWindowDto[];
-  fixed: ProposedWindowDto[];
-  constraints: string[];
-  warnings: string[];
-};
+export type AvailabilityProposalDto = AvailabilityProposal;
 
 export function useAvailabilityParse() {
   return useMutation({
-    mutationFn: (text: string) =>
-      apiPost<AvailabilityProposalDto>('/ai/availability-parse', { text }),
+    mutationFn: (text: string): Promise<AvailabilityProposalDto> =>
+      parseAvailability(getPlanningModel(), text),
   });
 }
 
 export type ChangeProposalDto = {
   id: string;
-  targetEntity: string;
+  targetEntity: 'HABIT';
   entityId: string;
   requestedChanges: Record<string, unknown>;
+  changes: HabitChange;
   validationResult: { valid: boolean; errors: string[] };
   beforeSnapshot: Record<string, unknown>;
   afterSnapshot: Record<string, unknown>;
-  status: string;
+  status: 'PENDING';
   createdAt: string;
 };
 
+/** Produces an unsaved before/after diff for the user to confirm or reject. */
 export function useProposeChange() {
   return useMutation({
-    mutationFn: ({ entityId, text }: { entityId: string; text: string }) =>
-      apiPost<ChangeProposalDto>('/ai/change-proposals', {
-        targetEntity: 'HABIT',
-        entityId,
-        text,
+    mutationFn: ({ entityId, text }: { entityId: string; text: string }): Promise<ChangeProposalDto> =>
+      withLocalData(async (context) => {
+        const habit = await context.repositories.planning.getHabit(entityId);
+        if (!habit) throw new LocalPlanningEntityNotFoundError('Habit', entityId);
+        const proposal = await proposeHabitChange(getPlanningModel(), habit, text);
+        return {
+          id: createLocalId(),
+          targetEntity: 'HABIT',
+          entityId,
+          requestedChanges: proposal.requestedChanges,
+          changes: proposal.changes,
+          validationResult: proposal.validationResult,
+          beforeSnapshot: proposal.beforeSnapshot,
+          afterSnapshot: proposal.afterSnapshot,
+          status: 'PENDING',
+          createdAt: context.clock(),
+        };
       }),
   });
 }
 
+/** The only path from an AI change to stored data: explicit confirmation. */
 export function useConfirmChange() {
+  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (proposalId: string) =>
-      apiPost<ChangeProposalDto>(`/ai/change-proposals/${proposalId}/confirm`, {}),
+    mutationFn: (proposal: ChangeProposalDto) =>
+      withLocalData(async (context) => {
+        if (
+          proposal.targetEntity !== 'HABIT' ||
+          proposal.status !== 'PENDING' ||
+          proposal.entityId === ''
+        ) {
+          throw new InvalidLocalPlanningDataError('Proposal is not pending');
+        }
+        const habit = await context.repositories.planning.getHabit(proposal.entityId);
+        if (!habit) throw new LocalPlanningEntityNotFoundError('Habit', proposal.entityId);
+        for (const [field, before] of Object.entries(proposal.beforeSnapshot)) {
+          const current = (habit as unknown as Record<string, unknown>)[field] ?? null;
+          if (JSON.stringify(current) !== JSON.stringify(before)) {
+            throw new InvalidLocalPlanningDataError(
+              'The habit changed after this proposal was created. Request a new proposal.',
+            );
+          }
+        }
+        const validated = validateHabitChange(
+          JSON.stringify({ changes: proposal.requestedChanges }),
+          habit,
+        );
+        if (!validated.validationResult.valid) {
+          throw new InvalidLocalPlanningDataError('Proposal did not pass validation');
+        }
+        return context.repositories.planning.updateHabit(
+          proposal.entityId,
+          validated.changes,
+          'AI_PROPOSAL_CONFIRMED',
+        );
+      }),
+    onSuccess: () => invalidateLocalQueries(queryClient),
   });
 }
 
+/** Rejecting discards the unsaved diff; no stored data changes. */
 export function useRejectChange() {
   return useMutation({
-    mutationFn: (proposalId: string) =>
-      apiPost<ChangeProposalDto>(`/ai/change-proposals/${proposalId}/reject`, {}),
+    mutationFn: async (proposal: ChangeProposalDto) => proposal.id,
   });
 }
 
 export type AvailabilityKind = 'AVAILABLE' | 'PREFERRED' | 'AVOID';
 
+/** Saves the confirmed availability proposal locally in one pass. */
 export function useSaveAvailability() {
+  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (proposal: AvailabilityProposalDto) => {
-      let saved = 0;
-      const saveRule = (window: ProposedWindowDto, kind: AvailabilityKind) =>
-        apiPost<unknown>('/availability/rules', {
-          dayOfWeek: window.dayOfWeek,
-          startTime: window.startTime,
-          endTime: window.endTime,
-          kind,
-          source: 'NATURAL_LANGUAGE',
-        }).then(() => {
-          saved += 1;
+    mutationFn: (proposal: AvailabilityProposalDto): Promise<number> =>
+      withLocalData(async (context) => {
+        const { planning } = context.repositories;
+        const rules: [ProposedWindowDto[], AvailabilityKind][] = [
+          [proposal.available, 'AVAILABLE'],
+          [proposal.preferred, 'PREFERRED'],
+          [proposal.avoid, 'AVOID'],
+        ];
+        const availabilityRules = rules.flatMap(([windows, kind]) =>
+          windows.map((window) => ({
+              dayOfWeek: window.dayOfWeek,
+              startTime: window.startTime,
+              endTime: window.endTime,
+              kind,
+              source: 'NATURAL_LANGUAGE' as const,
+            })),
+        );
+        const fixedCommitments = proposal.fixed.map((window) => ({
+            title: window.title?.trim() || 'Fixed commitment',
+            dayOfWeek: window.dayOfWeek,
+            startTime: window.startTime,
+            endTime: window.endTime,
+            source: 'NATURAL_LANGUAGE' as const,
+          }));
+        const saved = await planning.createAvailabilityBatch({
+          availabilityRules,
+          fixedCommitments,
         });
-      for (const window of proposal.available) {
-        await saveRule(window, 'AVAILABLE');
-      }
-      for (const window of proposal.preferred) {
-        await saveRule(window, 'PREFERRED');
-      }
-      for (const window of proposal.avoid) {
-        await saveRule(window, 'AVOID');
-      }
-      for (const window of proposal.fixed) {
-        await apiPost<unknown>('/availability/commitments', {
-          title: window.title ?? 'Fixed commitment',
-          dayOfWeek: window.dayOfWeek,
-          startTime: window.startTime,
-          endTime: window.endTime,
-          source: 'NATURAL_LANGUAGE',
-        }).then(() => {
-          saved += 1;
-        });
-      }
-      return saved;
-    },
+        return saved.availabilityRules.length + saved.fixedCommitments.length;
+      }),
+    onSuccess: () => invalidateLocalQueries(queryClient),
   });
 }

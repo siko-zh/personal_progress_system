@@ -95,6 +95,60 @@ describe('InMemoryLocalPlanningRepository', () => {
     expect(await planning.listFixedCommitments()).toEqual([recurring]);
   });
 
+  it('creates task and availability batches atomically after validating every input', async () => {
+    const planning = repository();
+
+    await expect(
+      planning.createTasks([
+        { title: 'Valid task', estimatedMinutes: 30 },
+        { title: 'Invalid task', minimumMinutes: 45, estimatedMinutes: 30 },
+      ]),
+    ).rejects.toBeInstanceOf(InvalidLocalPlanningDataError);
+    expect(await planning.listTasks()).toEqual([]);
+
+    const tasks = await planning.createTasks([
+      { title: 'First task', estimatedMinutes: 30 },
+      { title: 'Second task', estimatedMinutes: 45 },
+    ]);
+    expect(await planning.listTasks()).toEqual(tasks);
+
+    await expect(
+      planning.createAvailabilityBatch({
+        availabilityRules: [
+          { dayOfWeek: 2, startTime: '09:00', endTime: '12:00', kind: 'AVAILABLE' },
+        ],
+        fixedCommitments: [
+          { title: 'Missing date', startTime: '10:00', endTime: '11:00' },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(InvalidLocalPlanningDataError);
+    expect(await planning.listAvailabilityRules()).toEqual([]);
+    expect(await planning.listFixedCommitments()).toEqual([]);
+
+    const availability = await planning.createAvailabilityBatch({
+      availabilityRules: [
+        {
+          dayOfWeek: 2,
+          startTime: '09:00',
+          endTime: '12:00',
+          kind: 'AVAILABLE',
+          source: 'NATURAL_LANGUAGE',
+        },
+      ],
+      fixedCommitments: [
+        {
+          title: 'Training',
+          dayOfWeek: 2,
+          startTime: '18:00',
+          endTime: '20:00',
+          source: 'NATURAL_LANGUAGE',
+        },
+      ],
+    });
+    expect(await planning.listAvailabilityRules()).toEqual(availability.availabilityRules);
+    expect(await planning.listFixedCommitments()).toEqual(availability.fixedCommitments);
+  });
+
   it('rejects invalid relationships, targets, schedules and time ranges', async () => {
     const planning = repository();
     const goal = await planning.createGoal({ title: 'Goal' });

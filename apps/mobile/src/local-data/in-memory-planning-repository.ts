@@ -6,11 +6,13 @@ import {
   type LocalHabitRevision,
   type LocalHabitRevisionSource,
   type CreateLocalArea,
+  type CreateLocalAvailabilityBatch,
   type CreateLocalAvailabilityRule,
   type CreateLocalFixedCommitment,
   type CreateLocalGoal,
   type CreateLocalHabit,
   type CreateLocalTask,
+  type CreatedLocalAvailabilityBatch,
   type LocalArea,
   type LocalAvailabilityRule,
   type LocalFixedCommitment,
@@ -171,31 +173,42 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
   }
 
   async createTask(input: CreateLocalTask): Promise<LocalTask> {
-    this.validateTaskLinks(input.areaId ?? null, input.habitId ?? null);
-    const now = this.clock();
-    const task: LocalTask = {
-      id: this.idFactory(),
-      workspaceId: this.workspaceId,
-      areaId: input.areaId ?? null,
-      habitId: input.habitId ?? null,
-      title: requireTitle(input.title),
-      description: input.description ?? null,
-      taskType: input.taskType ?? 'DEEP_WORK',
-      estimatedMinutes: input.estimatedMinutes ?? null,
-      minimumMinutes: input.minimumMinutes ?? null,
-      scheduledStart: input.scheduledStart ?? null,
-      scheduledEnd: input.scheduledEnd ?? null,
-      scheduleSource: input.scheduleSource ?? null,
-      status: 'TODO',
-      priority: input.priority ?? 'MEDIUM',
-      skipReason: null,
-      completedAt: null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.validateTask(task);
-    this.tasks.set(task.id, task);
-    return copy(task);
+    return (await this.createTasks([input]))[0]!;
+  }
+
+  async createTasks(inputs: readonly CreateLocalTask[]): Promise<LocalTask[]> {
+    for (const input of inputs) {
+      this.validateTaskLinks(input.areaId ?? null, input.habitId ?? null);
+      requireTitle(input.title);
+      assertTaskDurations(input);
+      assertScheduleOrder(input.scheduledStart ?? null, input.scheduledEnd ?? null);
+    }
+
+    const tasks = inputs.map((input): LocalTask => {
+      const now = this.clock();
+      return {
+        id: this.idFactory(),
+        workspaceId: this.workspaceId,
+        areaId: input.areaId ?? null,
+        habitId: input.habitId ?? null,
+        title: requireTitle(input.title),
+        description: input.description ?? null,
+        taskType: input.taskType ?? 'DEEP_WORK',
+        estimatedMinutes: input.estimatedMinutes ?? null,
+        minimumMinutes: input.minimumMinutes ?? null,
+        scheduledStart: input.scheduledStart ?? null,
+        scheduledEnd: input.scheduledEnd ?? null,
+        scheduleSource: input.scheduleSource ?? null,
+        status: 'TODO',
+        priority: input.priority ?? 'MEDIUM',
+        skipReason: null,
+        completedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+    });
+    tasks.forEach((task) => this.tasks.set(task.id, task));
+    return tasks.map(copy);
   }
 
   async updateTask(id: string, input: UpdateLocalTask): Promise<LocalTask> {
@@ -302,22 +315,68 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
   async createAvailabilityRule(
     input: CreateLocalAvailabilityRule,
   ): Promise<LocalAvailabilityRule> {
-    assertAvailabilityRule(input);
-    const now = this.clock();
-    const rule: LocalAvailabilityRule = {
-      id: this.idFactory(),
-      workspaceId: this.workspaceId,
-      dayOfWeek: input.dayOfWeek,
-      startTime: input.startTime,
-      endTime: input.endTime,
-      kind: input.kind,
-      source: input.source ?? 'MANUAL',
-      active: true,
-      createdAt: now,
-      updatedAt: now,
+    return (
+      await this.createAvailabilityBatch({ availabilityRules: [input], fixedCommitments: [] })
+    ).availabilityRules[0]!;
+  }
+
+  async createAvailabilityBatch(
+    input: CreateLocalAvailabilityBatch,
+  ): Promise<CreatedLocalAvailabilityBatch> {
+    input.availabilityRules.forEach(assertAvailabilityRule);
+    input.fixedCommitments.forEach((commitment) => {
+      assertFixedCommitment({
+        ...commitment,
+        date: commitment.date ?? null,
+        dayOfWeek: commitment.dayOfWeek ?? null,
+      });
+      requireTitle(commitment.title);
+    });
+
+    const availabilityRules = input.availabilityRules.map((ruleInput): LocalAvailabilityRule => {
+      const now = this.clock();
+      return {
+        id: this.idFactory(),
+        workspaceId: this.workspaceId,
+        dayOfWeek: ruleInput.dayOfWeek,
+        startTime: ruleInput.startTime,
+        endTime: ruleInput.endTime,
+        kind: ruleInput.kind,
+        source: ruleInput.source ?? 'MANUAL',
+        active: true,
+        createdAt: now,
+        updatedAt: now,
+      };
+    });
+    const fixedCommitments = input.fixedCommitments.map(
+      (commitmentInput): LocalFixedCommitment => {
+        const now = this.clock();
+        const date = commitmentInput.date ?? null;
+        const dayOfWeek = commitmentInput.dayOfWeek ?? null;
+        return {
+          id: this.idFactory(),
+          workspaceId: this.workspaceId,
+          title: requireTitle(commitmentInput.title),
+          date,
+          dayOfWeek,
+          startTime: commitmentInput.startTime,
+          endTime: commitmentInput.endTime,
+          source: commitmentInput.source ?? 'MANUAL',
+          recurring: dayOfWeek !== null,
+          createdAt: now,
+          updatedAt: now,
+        };
+      },
+    );
+
+    availabilityRules.forEach((rule) => this.availabilityRules.set(rule.id, rule));
+    fixedCommitments.forEach((commitment) =>
+      this.fixedCommitments.set(commitment.id, commitment),
+    );
+    return {
+      availabilityRules: availabilityRules.map(copy),
+      fixedCommitments: fixedCommitments.map(copy),
     };
-    this.availabilityRules.set(rule.id, rule);
-    return copy(rule);
   }
 
   async updateAvailabilityRule(
@@ -339,28 +398,9 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
   async createFixedCommitment(
     input: CreateLocalFixedCommitment,
   ): Promise<LocalFixedCommitment> {
-    const normalized = {
-      ...input,
-      date: input.date ?? null,
-      dayOfWeek: input.dayOfWeek ?? null,
-    };
-    assertFixedCommitment(normalized);
-    const now = this.clock();
-    const commitment: LocalFixedCommitment = {
-      id: this.idFactory(),
-      workspaceId: this.workspaceId,
-      title: requireTitle(input.title),
-      date: normalized.date,
-      dayOfWeek: normalized.dayOfWeek,
-      startTime: input.startTime,
-      endTime: input.endTime,
-      source: input.source ?? 'MANUAL',
-      recurring: normalized.dayOfWeek !== null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.fixedCommitments.set(commitment.id, commitment);
-    return copy(commitment);
+    return (
+      await this.createAvailabilityBatch({ availabilityRules: [], fixedCommitments: [input] })
+    ).fixedCommitments[0]!;
   }
 
   async updateFixedCommitment(

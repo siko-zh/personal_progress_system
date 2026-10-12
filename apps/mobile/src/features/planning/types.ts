@@ -37,6 +37,8 @@ export type PlanningCalendarDto = {
   from: string;
   to: string;
   timezone: string;
+  /** Read-model instant used for a timezone-correct today/now marker. */
+  now: string;
   days: CalendarDayDto[];
   unscheduledTasks: TaskDto[];
   unscheduledHabits: UnscheduledHabitDto[];

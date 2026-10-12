@@ -200,6 +200,14 @@ export type CreateLocalFixedCommitment = Pick<
   'title' | 'startTime' | 'endTime'
 > &
   Partial<Pick<LocalFixedCommitment, 'date' | 'dayOfWeek' | 'source'>>;
+export type CreateLocalAvailabilityBatch = {
+  availabilityRules: readonly CreateLocalAvailabilityRule[];
+  fixedCommitments: readonly CreateLocalFixedCommitment[];
+};
+export type CreatedLocalAvailabilityBatch = {
+  availabilityRules: LocalAvailabilityRule[];
+  fixedCommitments: LocalFixedCommitment[];
+};
 export type UpdateLocalFixedCommitment = Partial<
   Pick<
     LocalFixedCommitment,
@@ -286,6 +294,8 @@ export interface LocalPlanningRepository {
   listTasks(filter?: LocalTaskFilter): Promise<LocalTask[]>;
   getTask(id: string): Promise<LocalTask | null>;
   createTask(input: CreateLocalTask): Promise<LocalTask>;
+  /** Validates the complete input before atomically persisting any task. */
+  createTasks(inputs: readonly CreateLocalTask[]): Promise<LocalTask[]>;
   updateTask(id: string, input: UpdateLocalTask): Promise<LocalTask>;
 
   listHabits(filter?: LocalHabitFilter): Promise<LocalHabit[]>;
@@ -301,6 +311,10 @@ export interface LocalPlanningRepository {
 
   listAvailabilityRules(active?: boolean): Promise<LocalAvailabilityRule[]>;
   createAvailabilityRule(input: CreateLocalAvailabilityRule): Promise<LocalAvailabilityRule>;
+  /** Atomically persists a parsed availability proposal after validating every entry. */
+  createAvailabilityBatch(
+    input: CreateLocalAvailabilityBatch,
+  ): Promise<CreatedLocalAvailabilityBatch>;
   updateAvailabilityRule(
     id: string,
     input: UpdateLocalAvailabilityRule,

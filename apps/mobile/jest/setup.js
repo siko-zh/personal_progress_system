@@ -11,4 +11,5 @@ beforeEach(() => {
 
 afterEach(() => {
   require('../src/local-data/testing/native-mock').resetTestLocalData();
+  delete process.env.EXPO_PUBLIC_AI_RELAY_URL;
 });
