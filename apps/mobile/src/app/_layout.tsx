@@ -5,29 +5,28 @@ import { useEffect } from 'react';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import { LoadingView } from '@/components/ui/states';
+import { ErrorView, LoadingView } from '@/components/ui/states';
 import { ThemedView } from '@/components/themed-view';
-import { useAuth } from '@/store/auth';
+import { useWorkspace } from '@/features/profile/use-profile';
+import { localLaunchDestination } from '@/features/profile/personalization';
 import { useLocaleStore } from '@/store/locale';
 import { useResolvedScheme, useThemeStore } from '@/store/theme';
 
 const queryClient = new QueryClient();
 
-const AUTH_SCREEN_OPTIONS = { headerShown: false } as const;
 const TABS_SCREEN_OPTIONS = { headerShown: false } as const;
 const MODALS_SCREEN_OPTIONS = { headerShown: false } as const;
 
-function RootNavigator() {
+export function RootNavigator() {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
-  const status = useAuth((state) => state.status);
-  const restore = useAuth((state) => state.restore);
+  const workspace = useWorkspace();
 
   useEffect(() => {
-    void restore();
-  }, [restore]);
+    if (workspace.data) useLocaleStore.setState({ locale: workspace.data.locale });
+  }, [workspace.data]);
 
-  if (status === 'loading') {
+  if (workspace.isPending) {
     return (
       <ThemedView style={{ flex: 1, justifyContent: 'center' }}>
         <LoadingView text={t("Loading…")} />
@@ -35,14 +34,22 @@ function RootNavigator() {
     );
   }
 
+  if (workspace.error || !workspace.data) {
+    return <ThemedView style={{ flex: 1 }}><ErrorView message={t('Could not open local data. Your data has not been reset.')} onRetry={() => void workspace.refetch()} /></ThemedView>;
+  }
+  const ready = localLaunchDestination(workspace.data) === 'today';
+
   return (
     <Stack>
-      <Stack.Protected guard={status === 'signedIn'}>
+      <Stack.Protected guard={ready}>
         <Stack.Screen name="(tabs)" options={TABS_SCREEN_OPTIONS} />
         <Stack.Screen name="(modals)" options={MODALS_SCREEN_OPTIONS} />
       </Stack.Protected>
-      <Stack.Protected guard={status === 'signedOut'}>
-        <Stack.Screen name="(auth)" options={AUTH_SCREEN_OPTIONS} />
+      <Stack.Protected guard={!ready}>
+        <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={false}>
+        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>
   );
@@ -53,12 +60,10 @@ export default function RootLayout() {
   useTranslation();
   const scheme = useResolvedScheme();
   const restoreTheme = useThemeStore((state) => state.restore);
-  const restoreLocale = useLocaleStore((state) => state.restore);
 
   useEffect(() => {
     void restoreTheme();
-    void restoreLocale();
-  }, [restoreLocale, restoreTheme]);
+  }, [restoreTheme]);
 
   return (
     <QueryClientProvider client={queryClient}>

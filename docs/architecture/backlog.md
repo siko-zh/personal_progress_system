@@ -2043,7 +2043,7 @@ timezone boundaries and existing evidence contracts remain green.
       Statistics and Recovery screens make no network calls
 - [x] mobile lint, typecheck and 51 suites / 205 tests green
 
-## [~] LF006 — Local planning engine and AI proposal boundary
+## [x] LF006 — Local planning engine and AI proposal boundary
 
 AC: availability, recurrence, candidate slots and conflicts are validated
 on-device; AI remains optional and returns structured proposals only; explicit
@@ -2067,15 +2067,32 @@ confirm/edit/reject controls all mutations; offline manual planning works.
       not only individual field types
   - [x] Complete field editing and explicit Reject in availability/habit flows
   - [x] Full regression: 54 suites / 256 tests, lint, TypeScript and Web export
-  - [ ] Visual QA after replacing the legacy auth gate in LF007; native release
-        scenarios remain in LF010
+  - [x] Browser QA after LF007: manual availability, local habit/calendar and
+        persistence checked at 390×844. AI proposal edit/reject and atomic apply
+        covered by SQLite/component tests; no paid provider call made.
+        Native release scenarios remain in LF010.
 
-## [ ] LF007 — Replace auth gate with local onboarding
+## [x] LF007 — Replace auth gate with local onboarding
 
 AC: login/register/token gate removed from target navigation; optional and
 skippable RU/EN personalization questions create/edit the local profile and seed
 local goals/preferences; clean install and returning-user routes are tested; no
 email/account copy remains.
+
+- [x] Launch gate reads SQLite workspace, not tokens; legacy auth routes guarded
+      out. Local open errors show Retry without resetting data.
+- [x] Two optional RU/EN steps with Skip; explicit name, goal, session lengths,
+      planning/feedback preferences and timezone. Blank answers stay unset.
+- [x] Profile, locale and preferences use local repositories. Answers are editable;
+      seeded goal title/description can be edited without changing links/history.
+- [x] Clean/returning launch, Skip, RU/EN, validation, retries and edits tested;
+      57 suites / 268 tests, lint and TypeScript green. Web export and Android/iOS
+      JS exports green (not native binary/device QA).
+- [x] Browser smoke: 390×844 questions, confirm → Today, reload → Today, seeded
+      goal/profile preferences and edits, manual availability and calendar.
+      Evidence: `docs/qa/local-first-lf007.md`.
+- [ ] Native iOS/Android release checks remain in LF010; removal of legacy source
+      files/token storage remains in LF009 (not exposed by target navigation).
 
 ## [ ] LF008 — Versioned export/import backup
 

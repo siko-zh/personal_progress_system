@@ -8,6 +8,19 @@ import { validSkipReasons } from '@/local-data/tracking-state';
 import { enumLabel } from '@/lib/i18n';
 import { hapticCommit } from '@/lib/haptics';
 import type { AreaDto, GoalDto, GoalTaskDto, SkipReasonOption } from './types';
+import { goalSchema, type GoalForm } from './validation';
+
+export function useUpdateGoal() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, values }: { id: string; values: GoalForm }) => {
+      const validated = goalSchema.parse(values);
+      const { planning } = await localRepositories();
+      return planning.updateGoal(id, { title: validated.title, description: validated.description || null });
+    },
+    onSuccess: () => invalidateLocalQueries(client),
+  });
+}
 
 export type CreateGoalPayload = {
   title: string;

@@ -59,6 +59,17 @@ async function addEvidence(data: TestLocalData) {
 }
 
 describe('GoalsScreen', () => {
+  it('edits a seeded direction without replacing its linked areas or history', async () => {
+    const data = await seedGoal();
+    const screen = await renderWithClient(<GoalsScreen />);
+    await fireEvent.press(await screen.findByTestId('goal-goal-1'));
+    await fireEvent.press(await screen.findByTestId('edit-goal-goal-1'));
+    await fireEvent.changeText(await screen.findByTestId('edit-goal-title-goal-1'), 'A new direction');
+    await fireEvent.press(screen.getByTestId('save-goal-goal-1'));
+    expect(await screen.findByText('A new direction')).toBeOnTheScreen();
+    expect((await data.repositories.planning.listAreas('goal-1'))).toHaveLength(1);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
   beforeEach(() => {
     useLocaleStore.setState({ locale: 'en' });
     mockPush.mockClear();

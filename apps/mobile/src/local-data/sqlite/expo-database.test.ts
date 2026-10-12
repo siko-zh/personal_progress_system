@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { Platform } from 'react-native';
 
 import { adaptExpoDatabase } from './expo-database';
 
@@ -46,6 +47,30 @@ function rawDatabase(): {
 }
 
 describe('Expo SQLite local database adapter', () => {
+  it('serializes web batches and outside writes, and recovers after rollback', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'web');
+    const raw = rawDatabase();
+    const events: string[] = [];
+    raw.database.withTransactionAsync = async (task) => {
+      events.push('begin');
+      try { await task(); events.push('commit'); }
+      catch (error) { events.push('rollback'); throw error; }
+    };
+    raw.runAsync.mockImplementation(async (sql) => { events.push(sql); return { changes: 1, lastInsertRowId: 1 }; });
+    try {
+      const database = adaptExpoDatabase(raw.database);
+      const failed = database.transaction(async (transaction) => {
+        await transaction.run('inside');
+        throw new Error('Batch failed');
+      });
+      const outside = database.run('outside');
+      await expect(failed).rejects.toThrow('Batch failed');
+      await outside;
+      await database.transaction(async (transaction) => { await transaction.run('next'); });
+      expect(events).toEqual(['begin', 'inside', 'rollback', 'outside', 'begin', 'next', 'commit']);
+      expect(raw.database.withExclusiveTransactionAsync).not.toHaveBeenCalled();
+    } finally { platform.restore(); }
+  });
   it('binds query parameters and scopes transactions to the provided connection', async () => {
     const raw = rawDatabase();
     const database = adaptExpoDatabase(raw.database);

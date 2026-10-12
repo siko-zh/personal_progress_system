@@ -20,6 +20,7 @@ import type { HabitDto } from '@/features/habits/types';
 import type { AreaDto, GoalDto, GoalTaskDto } from './types';
 import { useSessions } from '@/features/history/use-history';
 import type { WorkSessionListItemDto } from '@/features/history/types';
+import { GoalEditFields } from './goal-edit-fields';
 
 function formatMinutes(minutes: number): string {
   if (minutes < 60) return t("{{0}}m", Math.round(minutes));
@@ -223,6 +224,7 @@ function GoalCard({
   const theme = useTheme();
   const router = useRouter();
   const areas = useAreas(expanded ? goal.id : null);
+  const [editing, setEditing] = useState(false);
   const goalHabits = useGoalHabits(expanded ? goal.id : null);
   const workMinutes = evidence.reduce((total, item) => total + item.workMinutes, 0);
   const sessions = evidence.reduce((total, item) => total + item.sessions, 0);
@@ -291,6 +293,7 @@ function GoalCard({
       )}
       {expanded ? (
         <View style={styles.areas}>
+          {editing ? <GoalEditFields goal={goal} onClose={() => setEditing(false)} /> : <Button title={t('Edit goal')} variant="ghost" onPress={() => setEditing(true)} testID={`edit-goal-${goal.id}`} />}
           <View style={styles.area}>
             <SectionLabel>{t("Why this matters")}</SectionLabel>
             <ThemedText variant="body" color="textSecondary">

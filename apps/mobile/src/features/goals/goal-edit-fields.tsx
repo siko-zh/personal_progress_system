@@ -1,0 +1,28 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Controller, useForm } from 'react-hook-form';
+import { View } from 'react-native';
+import { Button } from '@/components/ui/button';
+import { TextField } from '@/components/ui/text-field';
+import { ThemedText } from '@/components/themed-text';
+import { t, errorMessage, useTranslation } from '@/lib/i18n';
+import { spacing } from '@/theme/spacing';
+import type { GoalDto } from './types';
+import { useUpdateGoal } from './use-goals';
+import { goalSchema, type GoalForm } from './validation';
+
+export function GoalEditFields({ goal, onClose }: { goal: GoalDto; onClose: () => void }) {
+  'use no memo';
+  useTranslation();
+  const update = useUpdateGoal();
+  const { control, handleSubmit, formState: { errors } } = useForm<GoalForm>({
+    resolver: zodResolver(goalSchema), defaultValues: { title: goal.title, description: goal.description ?? '' },
+  });
+  return <View style={{ gap: spacing.sm }}>
+    {(['title', 'description'] as const).map((name) => <Controller key={name} control={control} name={name} render={({ field }) =>
+      <TextField value={field.value ?? ''} onChangeText={field.onChange} label={t(name === 'title' ? 'Title' : 'Description (optional)')} error={errors[name]?.message} editable={!update.isPending} testID={`edit-goal-${name}-${goal.id}`} />
+    } />)}
+    {update.error ? <ThemedText color="statusError" accessibilityRole="alert">{errorMessage(update.error)}</ThemedText> : null}
+    <Button title={t('Save')} loading={update.isPending} testID={`save-goal-${goal.id}`} onPress={handleSubmit((values) => update.mutate({ id: goal.id, values }, { onSuccess: onClose }))} />
+    <Button title={t('Cancel')} variant="ghost" disabled={update.isPending} onPress={onClose} />
+  </View>;
+}

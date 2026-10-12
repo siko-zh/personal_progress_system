@@ -4,7 +4,6 @@ import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/ui/button';
 import { ActionRow } from '@/components/ui/action-row';
 import { ErrorView } from '@/components/ui/states';
 import { LoadingSkeleton } from '@/components/ui/skeleton';
@@ -16,12 +15,11 @@ import { useTheme } from '@/hooks/use-theme';
 import { hapticSelection } from '@/lib/haptics';
 import { useGoals } from '@/features/goals/use-goals';
 import { useAllHabits } from '@/features/tracking/use-tracking';
-import { useAuth } from '@/store/auth';
 import { useLocaleStore } from '@/store/locale';
 import { useThemeStore } from '@/store/theme';
 import type { AppLocale } from '@/lib/locale-storage';
 import type { ThemeMode } from '@/lib/theme-storage';
-import { useProfile } from './use-profile';
+import { useProfile, useUpdateWorkspace } from './use-profile';
 
 const THEME_OPTIONS: { mode: ThemeMode; title: string; meta: string }[] = [
   { mode: 'system', title: 'System', meta: 'Follow the device theme' },
@@ -77,11 +75,10 @@ export function ProfileScreen() {
   const habits = useAllHabits();
   const theme = useTheme();
   const router = useRouter();
-  const signOut = useAuth((state) => state.signOut);
+  const updateWorkspace = useUpdateWorkspace();
   const themeMode = useThemeStore((state) => state.mode);
   const setThemeMode = useThemeStore((state) => state.setMode);
   const locale = useLocaleStore((state) => state.locale);
-  const setLocale = useLocaleStore((state) => state.setLocale);
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
 
   if (profile.isPending || goals.isPending || habits.isPending) {
@@ -142,6 +139,7 @@ export function ProfileScreen() {
 
         <View style={styles.section}>
           <SectionLabel>{t("How the system works for you")}</SectionLabel>
+          <SystemRow icon="options-outline" label={t('Personalization')} value={t('Edit your answers and preferences')} onPress={() => router.push('/personalization')} testID="open-personalization" />
           <SystemRow
             icon="calendar-outline"
             label={t("Availability")}
@@ -172,7 +170,7 @@ export function ProfileScreen() {
                 selected={locale === option.locale}
                 onSelect={() => {
                   void hapticSelection();
-                  void setLocale(option.locale);
+                  if (!updateWorkspace.isPending) updateWorkspace.mutate({ locale: option.locale });
                 }}
                 testID={`language-${option.locale}`}
               />
@@ -199,8 +197,9 @@ export function ProfileScreen() {
           </View>
         </View>
 
-        <View style={styles.account}>
-          <Button title={t("Sign out")} variant="ghost" onPress={() => void signOut()} testID="sign-out" />
+        <View style={styles.footer}>
+          {updateWorkspace.error ? <ErrorView message={errorMessage(updateWorkspace.error)} onRetry={() => updateWorkspace.reset()} /> : null}
+          <ThemedText variant="small" color="textSecondary">{t('Your data stays on this device.')}</ThemedText>
           <ThemedText variant="caption" color="textTertiary">
             Personal Progress System · v{appVersion}
           </ThemedText>
@@ -224,5 +223,5 @@ const styles = StyleSheet.create({
   stat: { gap: 1 },
   section: { gap: 8 },
   settingsGroup: { paddingHorizontal: 12 },
-  account: { gap: 8, alignItems: 'center', paddingTop: 8 },
+  footer: { gap: 8, alignItems: 'center', paddingTop: 8 },
 });

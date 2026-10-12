@@ -2,13 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
-import { useAuth } from '@/store/auth';
+import { failLocalData, setupTestLocalData } from '@/local-data/testing/native-mock';
 import { useLocaleStore } from '@/store/locale';
 import { useThemeStore } from '@/store/theme';
 import { ProfileScreen } from './profile-screen';
 
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, back: jest.fn() }),
 }));
 
 jest.mock('expo-secure-store', () => ({
@@ -16,25 +17,6 @@ jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn(() => Promise.resolve()),
   deleteItemAsync: jest.fn(() => Promise.resolve()),
 }));
-
-const profileFixture = {
-  id: 'profile-1',
-  userId: 'user-1',
-  displayName: 'Serik',
-  planningMode: 'ASSISTED',
-  preferredFeedbackStyle: null,
-  defaultSessionLengths: null,
-  defaultMinimumEffort: null,
-  createdAt: '2026-09-01T00:00:00Z',
-  updatedAt: '2026-09-01T00:00:00Z',
-};
-
-const jsonResponse = (status: number, body: unknown) =>
-  ({
-    ok: status >= 200 && status < 300,
-    status,
-    json: () => Promise.resolve(body),
-  }) as Response;
 
 async function renderProfile() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
@@ -45,28 +27,23 @@ async function renderProfile() {
 }
 
 describe('ProfileScreen', () => {
-  beforeEach(() => {
-    useAuth.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh' });
+  beforeEach(async () => {
+    mockPush.mockClear();
+    const data = await setupTestLocalData();
+    await data.repositories.workspace.update({ profile: { displayName: 'Serik', planningMode: 'ASSISTED' } });
+    await data.repositories.planning.createGoal({ title: 'Learn' });
     useThemeStore.setState({ mode: 'system' });
     useLocaleStore.setState({ locale: 'en' });
-    globalThis.fetch = jest.fn((url: string) => {
-      if (typeof url !== 'string') return Promise.resolve(jsonResponse(404, null));
-      if (url.endsWith('/goals')) {
-        return Promise.resolve(jsonResponse(200, [{ id: 'goal-1' }, { id: 'goal-2' }]));
-      }
-      if (url.includes('/habits?active=true')) {
-        return Promise.resolve(jsonResponse(200, [{ id: 'habit-1' }]));
-      }
-      return Promise.resolve(jsonResponse(200, profileFixture));
-    }) as jest.Mock;
   });
 
   it('renders profile with preferences', async () => {
-    const { findByText } = await renderProfile();
+    const { findByText, queryByText } = await renderProfile();
 
     expect(await findByText('Serik')).toBeOnTheScreen();
     expect(await findByText('Assisted')).toBeOnTheScreen();
-    expect(await findByText('Sign out')).toBeOnTheScreen();
+    expect(queryByText('Sign out')).toBeNull();
+    expect(await findByText('Your data stays on this device.')).toBeOnTheScreen();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
   it('shows system counts', async () => {
@@ -98,18 +75,14 @@ describe('ProfileScreen', () => {
     expect(await findByText('Appearance')).toBeOnTheScreen();
   });
 
-  it('signs out on button press', async () => {
-    const { findByText } = await renderProfile();
-
-    fireEvent.press(await findByText('Sign out'));
-
-    await waitFor(() => expect(useAuth.getState().status).toBe('signedOut'));
+  it('opens editable personalization', async () => {
+    const { findByTestId } = await renderProfile();
+    fireEvent.press(await findByTestId('open-personalization'));
+    expect(mockPush).toHaveBeenCalledWith('/personalization');
   });
 
   it('shows an error with retry on failure', async () => {
-    globalThis.fetch = jest.fn(() =>
-      Promise.resolve(jsonResponse(500, { code: 'internal' })),
-    ) as jest.Mock;
+    failLocalData();
 
     const { findByText } = await renderProfile();
 
