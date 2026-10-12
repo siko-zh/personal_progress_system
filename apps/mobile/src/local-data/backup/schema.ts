@@ -1,0 +1,153 @@
+import { z } from 'zod';
+
+import { LOCAL_SCHEMA_VERSION } from '../migrations';
+
+const id = z.string().min(1).max(255);
+const instant = z.iso.datetime();
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
+});
+const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/);
+const positive = z.number().int().positive();
+const nonnegative = z.number().int().nonnegative();
+const title = z.string().max(255).refine((value) => value.trim().length > 0);
+const nullableText = z.string().nullable();
+const flag = z.union([z.literal(0), z.literal(1)]);
+const priority = z.enum(['LOW', 'MEDIUM', 'HIGH']);
+const status = z.enum(['ACTIVE', 'COMPLETED', 'ARCHIVED']);
+const source = z.enum(['MANUAL', 'NATURAL_LANGUAGE', 'IMPORTED_CALENDAR', 'DERIVED_FROM_BEHAVIOR']);
+const skipReason = z.enum(['NO_TIME', 'TIRED', 'TOO_HARD', 'DID_NOT_KNOW_WHAT_TO_DO', 'FORGOT', 'LOW_MOTIVATION', 'OTHER']);
+const json = (kind: 'array' | 'object') => z.string().refine((value) => {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return kind === 'array' ? Array.isArray(parsed) : parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
+  } catch { return false; }
+});
+const common = { id, workspace_id: id, created_at: instant, updated_at: instant };
+
+// Fixed column allowlists are also the only SQL identifiers used by the adapter.
+export const BACKUP_TABLE_SCHEMAS = {
+  local_goals: z.strictObject({ ...common, title, description: nullableText, status, priority, start_date: date.nullable(), target_date: date.nullable() }),
+  local_areas: z.strictObject({ ...common, goal_id: id, title, description: nullableText, weight: positive, status }),
+  local_habits: z.strictObject({ ...common, goal_id: id.nullable(), area_id: id.nullable(), title, description: nullableText,
+    measurement_type: z.enum(['TIME', 'COUNT', 'BOOLEAN', 'OPTIONAL_RESULT']),
+    frequency_type: z.enum(['DAILY', 'WEEKLY', 'TIMES_PER_WEEK', 'TIMES_PER_MONTH']),
+    frequency_config: json('object').nullable(), normal_target: positive.nullable(), minimum_target: positive.nullable(),
+    target_unit: z.enum(['MINUTES', 'HOURS', 'TASKS', 'TIMES']).nullable(), preferred_time_windows: json('array'), avoid_time_windows: json('array'), priority, active: flag }),
+  local_tasks: z.strictObject({ ...common, area_id: id.nullable(), habit_id: id.nullable(), title, description: nullableText,
+    task_type: z.enum(['DEEP_WORK', 'LIGHT_WORK', 'ROUTINE']), estimated_minutes: positive.nullable(), minimum_minutes: positive.nullable(),
+    scheduled_start: instant.nullable(), scheduled_end: instant.nullable(), schedule_source: z.enum(['MANUAL', 'AI_PROPOSAL']).nullable(),
+    status: z.enum(['TODO', 'IN_PROGRESS', 'COMPLETED', 'SKIPPED', 'CANCELLED', 'ARCHIVED']), priority, skip_reason: skipReason.nullable(), completed_at: instant.nullable() }),
+  local_availability_rules: z.strictObject({ ...common, day_of_week: positive.max(7), start_time: time, end_time: time, kind: z.enum(['AVAILABLE', 'PREFERRED', 'AVOID']), source, active: flag }),
+  local_fixed_commitments: z.strictObject({ ...common, title, commitment_date: date.nullable(), day_of_week: positive.max(7).nullable(), start_time: time, end_time: time, source }),
+  local_work_sessions: z.strictObject({ ...common, task_id: id.nullable(), task_title: nullableText, habit_id: id.nullable(), habit_title: nullableText,
+    title: z.string().max(255).nullable(), goal_id: id.nullable(), goal_title: nullableText, started_at: instant, ended_at: instant.nullable(),
+    duration_minutes: positive.max(1440).nullable(), focus_mode: z.enum(['SIMPLE', 'POMODORO']), planned_minutes: positive.max(1440).nullable(),
+    focus_minutes: positive.max(180), short_break_minutes: positive.max(60), long_break_minutes: positive.max(180), cycles_before_long_break: positive.max(12),
+    current_phase: z.enum(['FOCUS', 'SHORT_BREAK', 'LONG_BREAK']), phase_started_at: instant, phase_elapsed_seconds: nonnegative, focused_seconds: nonnegative,
+    completed_focus_cycles: nonnegative, paused_at: instant.nullable(), tracking_method: z.enum(['TIMER', 'MANUAL', 'IMPORTED']), result_note: z.string().max(2000).nullable(),
+    completion_status: z.enum(['RUNNING', 'COMPLETED', 'ABANDONED']) }),
+  local_habit_entries: z.strictObject({ ...common, habit_id: id, local_date: date, status: z.enum(['DONE', 'MINIMUM', 'SKIPPED']), value: nonnegative.nullable(), note: z.string().max(2000).nullable(), skip_reason: skipReason.nullable() }),
+  local_habit_revisions: z.strictObject({ id, workspace_id: id, habit_id: id, version: positive, changed_fields: json('array'), previous_values: json('object'), new_values: json('object'),
+    source: z.enum(['USER_UI', 'USER_NATURAL_LANGUAGE', 'AI_PROPOSAL_CONFIRMED', 'SYSTEM_MIGRATION']), created_at: instant }),
+};
+
+export const WORKSPACE_SCHEMA = z.strictObject({ singleton_key: z.literal(1), id, timezone: z.string().min(1).refine((value) => {
+  try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; } catch { return false; }
+}), locale: z.enum(['en', 'ru']), onboarding_completed_at: instant.nullable(), created_at: instant, updated_at: instant });
+export const PROFILE_SCHEMA = z.strictObject({ workspace_id: id, display_name: nullableText, planning_mode: nullableText, preferred_feedback_style: nullableText,
+  default_session_minutes: positive.nullable(), minimum_session_minutes: positive.nullable(), created_at: instant, updated_at: instant });
+export type BackupTable = keyof typeof BACKUP_TABLE_SCHEMAS;
+export type BackupRow = Record<string, string | number | null>;
+export const BACKUP_TABLES = Object.keys(BACKUP_TABLE_SCHEMAS) as BackupTable[];
+export const MAX_BACKUP_BYTES = 32 * 1024 * 1024; // In-memory parsing safety, not a product/data quota.
+export type BackupCounts = Record<BackupTable, number>;
+export type BackupSnapshot = {
+  workspace: { record: z.infer<typeof WORKSPACE_SCHEMA>; profile: z.infer<typeof PROFILE_SCHEMA>; theme_mode: 'system' | 'light' | 'dark' };
+  domain_data: Record<BackupTable, BackupRow[]>;
+};
+export type BackupPayload = BackupSnapshot & { format: 'pps-backup'; schema_version: 1; database_schema_version: number; exported_at: string; app_version: string };
+export type BackupDocument = BackupPayload & { integrity: { algorithm: 'SHA-256'; checksum: string; counts: BackupCounts } };
+
+const domainShape = {
+  local_goals: z.array(BACKUP_TABLE_SCHEMAS.local_goals), local_areas: z.array(BACKUP_TABLE_SCHEMAS.local_areas),
+  local_habits: z.array(BACKUP_TABLE_SCHEMAS.local_habits), local_tasks: z.array(BACKUP_TABLE_SCHEMAS.local_tasks),
+  local_availability_rules: z.array(BACKUP_TABLE_SCHEMAS.local_availability_rules), local_fixed_commitments: z.array(BACKUP_TABLE_SCHEMAS.local_fixed_commitments),
+  local_work_sessions: z.array(BACKUP_TABLE_SCHEMAS.local_work_sessions), local_habit_entries: z.array(BACKUP_TABLE_SCHEMAS.local_habit_entries),
+  local_habit_revisions: z.array(BACKUP_TABLE_SCHEMAS.local_habit_revisions),
+};
+const countsShape = Object.fromEntries(BACKUP_TABLES.map((table) => [table, nonnegative])) as Record<BackupTable, typeof nonnegative>;
+export const BACKUP_SCHEMA = z.strictObject({
+  format: z.literal('pps-backup'), schema_version: z.literal(1), database_schema_version: z.literal(LOCAL_SCHEMA_VERSION),
+  exported_at: instant, app_version: z.string().min(1).max(100),
+  workspace: z.strictObject({ record: WORKSPACE_SCHEMA, profile: PROFILE_SCHEMA, theme_mode: z.enum(['system', 'light', 'dark']) }),
+  domain_data: z.strictObject(domainShape),
+  integrity: z.strictObject({ algorithm: z.literal('SHA-256'), checksum: z.string().regex(/^[a-f0-9]{64}$/), counts: z.strictObject(countsShape) }),
+});
+
+/** Sorted object keys, unchanged array order, UTF-8 JSON digested by the platform port. */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    const object = value as Record<string, unknown>;
+    return `{${Object.keys(object).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(object[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+export function backupCounts(snapshot: BackupSnapshot): BackupCounts {
+  return Object.fromEntries(BACKUP_TABLES.map((table) => [table, snapshot.domain_data[table].length])) as BackupCounts;
+}
+
+export class BackupError extends Error {
+  constructor(readonly code: 'invalid_backup' | 'backup_integrity' | 'backup_confirmation' | 'backup_active_session' | 'backup_transfer', message: string) {
+    super(message); this.name = 'BackupError';
+  }
+}
+
+/** Relationships/uniqueness and semantic constraints are checked before any DB write. */
+export function validateBackupRelations(snapshot: BackupSnapshot): void {
+  const { domain_data: data, workspace } = snapshot;
+  const fail = () => { throw new BackupError('invalid_backup', 'The backup contains invalid records or relationships.'); };
+  const sets = new Map(BACKUP_TABLES.map((table) => [table, new Set(data[table].map((row) => row.id))]));
+  if (workspace.profile.workspace_id !== workspace.record.id) fail();
+  if (workspace.profile.minimum_session_minutes !== null && workspace.profile.default_session_minutes !== null && workspace.profile.minimum_session_minutes > workspace.profile.default_session_minutes) fail();
+  for (const table of BACKUP_TABLES) {
+    if (sets.get(table)!.size !== data[table].length) fail();
+    for (const row of data[table]) if (row.workspace_id !== workspace.record.id) fail();
+  }
+  const ref = (table: BackupTable, value: string | number | null) => { if (value !== null && !sets.get(table)!.has(value)) fail(); };
+  const order = (a: string | number | null, b: string | number | null) => { if (a !== null && b !== null && a > b) fail(); };
+  for (const row of data.local_goals) order(row.start_date, row.target_date);
+  for (const row of data.local_areas) ref('local_goals', row.goal_id);
+  for (const row of data.local_habits) {
+    ref('local_goals', row.goal_id); ref('local_areas', row.area_id); order(row.minimum_target, row.normal_target);
+  }
+  for (const row of data.local_tasks) {
+    ref('local_areas', row.area_id); ref('local_habits', row.habit_id); order(row.minimum_minutes, row.estimated_minutes);
+    if ((row.scheduled_start === null) !== (row.scheduled_end === null)) fail();
+    if (row.scheduled_start !== null && Date.parse(String(row.scheduled_end)) <= Date.parse(String(row.scheduled_start))) fail();
+    if ((row.status !== 'COMPLETED' && row.completed_at !== null) || (row.status !== 'SKIPPED' && row.skip_reason !== null)) fail();
+  }
+  for (const row of [...data.local_availability_rules, ...data.local_fixed_commitments]) if (String(row.end_time) <= String(row.start_time)) fail();
+  for (const row of data.local_fixed_commitments) if ((row.commitment_date === null) === (row.day_of_week === null)) fail();
+  const unique = (rows: BackupRow[], columns: string[]) => {
+    const keys = rows.map((row) => JSON.stringify(columns.map((key) => row[key])));
+    if (new Set(keys).size !== keys.length) fail();
+  };
+  unique(data.local_habit_entries, ['habit_id', 'local_date']);
+  unique(data.local_habit_revisions, ['habit_id', 'version']);
+  for (const row of data.local_habit_entries) {
+    ref('local_habits', row.habit_id);
+    if (row.status === 'SKIPPED' ? row.skip_reason === null || row.value !== null : row.skip_reason !== null) fail();
+  }
+  for (const row of data.local_habit_revisions) ref('local_habits', row.habit_id);
+  for (const row of data.local_work_sessions) {
+    ref('local_tasks', row.task_id); ref('local_habits', row.habit_id);
+    // goal_id/title are historical snapshots, deliberately not live foreign keys.
+    if (row.completion_status === 'COMPLETED' && (row.ended_at === null || row.duration_minutes === null)) fail();
+    if (row.ended_at !== null && Date.parse(String(row.ended_at)) < Date.parse(String(row.started_at))) fail();
+    if (row.completion_status === 'RUNNING') throw new BackupError('backup_active_session', 'Finish or abandon the active session before managing backups.');
+  }
+}

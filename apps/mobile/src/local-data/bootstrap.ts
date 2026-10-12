@@ -3,6 +3,7 @@ import { migrateLocalDatabase, type LocalMigration } from './migrations';
 import { SqliteLocalPlanningRepository } from './sqlite/sqlite-planning-repository';
 import { SqliteLocalTrackingRepository } from './sqlite/sqlite-tracking-repository';
 import { SqliteLocalWorkspaceRepository } from './sqlite/sqlite-workspace-repository';
+import { SqliteLocalBackupRepository } from './sqlite/sqlite-backup-repository';
 import { utcNow, type LocalClock, type LocalIdFactory } from './id';
 import type { LocalTodayProvider } from './tracking';
 import type { LocalDataRepositories } from './workspace';
@@ -49,6 +50,7 @@ export async function bootstrapLocalData(
     database,
     repositories: {
       workspace: new SqliteLocalWorkspaceRepository(database, repositoryDependencies),
+      backup: new SqliteLocalBackupRepository(database, options.repositoryClock ?? utcNow),
       planning,
       tracking: new SqliteLocalTrackingRepository(database, {
         ...repositoryDependencies,

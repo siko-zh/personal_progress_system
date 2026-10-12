@@ -140,6 +140,7 @@ export function ProfileScreen() {
         <View style={styles.section}>
           <SectionLabel>{t("How the system works for you")}</SectionLabel>
           <SystemRow icon="options-outline" label={t('Personalization')} value={t('Edit your answers and preferences')} onPress={() => router.push('/personalization')} testID="open-personalization" />
+          <SystemRow icon="save-outline" label={t('Backup and local data')} value={t('Export, restore or delete your local data')} onPress={() => router.push('/data-settings')} testID="open-data-settings" />
           <SystemRow
             icon="calendar-outline"
             label={t("Availability")}

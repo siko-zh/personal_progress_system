@@ -3,6 +3,7 @@ import type { AppLocale } from '@/lib/locale-storage';
 import type { LocalClock, LocalIdFactory } from './id';
 import type { LocalPlanningRepository } from './planning';
 import type { LocalTrackingRepository } from './tracking';
+import type { LocalBackupRepository } from './backup/repository';
 
 export type LocalProfile = {
   displayName: string | null;
@@ -58,6 +59,7 @@ export type LocalDataRepositories = {
   workspace: LocalWorkspaceRepository;
   planning: LocalPlanningRepository;
   tracking: LocalTrackingRepository;
+  backup: LocalBackupRepository;
 };
 
 export type LocalWorkspaceRepositoryDependencies = {

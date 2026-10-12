@@ -2094,12 +2094,22 @@ email/account copy remains.
 - [ ] Native iOS/Android release checks remain in LF010; removal of legacy source
       files/token storage remains in LF009 (not exposed by target navigation).
 
-## [ ] LF008 — Versioned export/import backup
+## [x] LF008 — Versioned export/import backup
 
 AC: self-contained versioned JSON export; preview and schema validation before
 full restore; explicit replacement confirmation; transactional import leaves
 current data intact on failure; no secrets/caches exported; Settings exposes
 export/import/delete local data.
+
+- [x] Strict versioned JSON + SHA-256 / per-table counts; all nine product
+      tables, profile/language/timezone/appearance and historical IDs retained.
+- [x] File preview and explicit unchecked acknowledgement; full replacement,
+      transactional rollback, active-session guard and fresh reset onboarding.
+- [x] Secrets, unrelated tables and transient caches excluded by allowlist.
+- [x] Full 59-suite / 298-test mobile pass plus 6 native file-adapter tests;
+      ESLint / TypeScript, web and Android/iOS JS exports pass. Browser export
+      and 390×844 RU confirmation/cancel verified. Evidence:
+      `docs/qa/local-first-lf008.md`; device/share-sheet release QA stays LF010.
 
 ## [ ] LF009 — Retire account/server persistence surfaces
 
