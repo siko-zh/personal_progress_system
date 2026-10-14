@@ -281,8 +281,25 @@ export function PlanningView({
   const selectedIndex = data.days.findIndex((item) => item.date === day.date);
   const dayPlanning = compact || calendarMode === 'DAY';
 
+  const needsAvailability = !data.hasAvailability;
+
   return <View style={styles.container}>
-    <View style={styles.actions}>
+    {needsAvailability && data.unscheduledHabits.length > 0 ? (
+      <View style={styles.section} testID="planning-needs-availability">
+        <ThemedText variant="subtitle">{copy.availabilityFirst}</ThemedText>
+        <ThemedText variant="small" color="textSecondary">{copy.availabilityFirstHint}</ThemedText>
+        <View style={styles.actions}>
+          <Button
+            title={copy.setFreeTime}
+            size="sm"
+            variant={compact ? 'primary' : 'secondary'}
+            onPress={() => router.push('/ai-availability')}
+            testID="planning-set-availability"
+          />
+        </View>
+      </View>
+    ) : null}
+    {needsAvailability ? null : <View style={styles.actions}>
       {!compact && aiAssistantAvailable() ? <Button
         title={copy.planWithAi}
         size="sm"
@@ -306,7 +323,7 @@ export function PlanningView({
         testID={dayPlanning ? 'plan-my-day' : 'build-my-week'}
       />
       {!compact ? <Button title={copy.replanToday} size="sm" variant="ghost" disabled={data.unscheduledHabits.length === 0} onPress={() => buildPlan.mutate({ habitIds: data.unscheduledHabits.map((habit) => habit.id), date: day.date, horizonDays: 1 }, { onSuccess: setProposals })} /> : null}
-    </View>
+    </View>}
 
     {proposals.length > 0 ? <View style={styles.section}>
       {proposals.map((proposal) => (

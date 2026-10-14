@@ -51,4 +51,25 @@ describe('ProposalCard', () => {
       slotOverrides: [{ slotId: 'slot-1', date: '2026-10-01', startTime: '15:00', endTime: '16:00' }],
     });
   });
+
+  it('explains an empty proposal and offers only to close it', async () => {
+    const onReject = jest.fn();
+    const { getByTestId, getByText, queryByText } = await render(
+      <ProposalCard
+        proposal={{ ...proposal, candidates: [], warnings: ['No free slots fit the planning horizon'] }}
+        applying={false}
+        rejecting={false}
+        onApply={jest.fn()}
+        onReject={onReject}
+      />,
+    );
+
+    expect(getByText('No free slots fit the planning horizon')).toBeOnTheScreen();
+    expect(queryByText(/of 0 selected/)).toBeNull();
+    expect(queryByText('Apply selected')).toBeNull();
+    expect(queryByText('Apply all')).toBeNull();
+    expect(queryByText('Select at least one valid slot.')).toBeNull();
+    fireEvent.press(getByTestId('proposal-dismiss-proposal-1'));
+    expect(onReject).toHaveBeenCalled();
+  });
 });

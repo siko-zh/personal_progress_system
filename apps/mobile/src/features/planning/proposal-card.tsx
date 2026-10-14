@@ -33,6 +33,8 @@ export function ProposalCard({ proposal, applying, rejecting, error, onApply, on
   };
   const selected = buildProposalAcceptance(proposal, drafts, true);
   const all = buildProposalAcceptance(proposal, drafts, false);
+  // Nothing fits: report why and offer only to close — never "0 of 0" or Apply.
+  const empty = proposal.candidates.length === 0;
 
   return (
     <Card tone="accent" testID={`proposal-${proposal.id}`}>
@@ -41,11 +43,13 @@ export function ProposalCard({ proposal, applying, rejecting, error, onApply, on
           <ThemedText variant="caption" color="accentPrimary">{copy.proposedPlan}</ThemedText>
           <ThemedText variant="title">{proposal.habitTitle ?? copy.progressAction}</ThemedText>
         </View>
-        <ThemedText variant="caption" color="textTertiary">
-          {copy.selectedCount(Object.values(drafts).filter((draft) => draft.selected).length, proposal.candidates.length)}
-        </ThemedText>
+        {empty ? null : (
+          <ThemedText variant="caption" color="textTertiary">
+            {copy.selectedCount(Object.values(drafts).filter((draft) => draft.selected).length, proposal.candidates.length)}
+          </ThemedText>
+        )}
       </View>
-      <ThemedText variant="small" color="textSecondary">{copy.proposalNotice}</ThemedText>
+      {empty ? null : <ThemedText variant="small" color="textSecondary">{copy.proposalNotice}</ThemedText>}
 
       {proposal.candidates.map((candidate) => {
         const draft = drafts[candidate.id];
@@ -118,12 +122,18 @@ export function ProposalCard({ proposal, applying, rejecting, error, onApply, on
         </ThemedText>
       ) : null}
 
-      <View style={styles.actions}>
-        <Button title={copy.applySelected} size="sm" disabled={!selected} loading={applying} onPress={() => selected && onApply(selected)} testID={`proposal-apply-selected-${proposal.id}`} />
-        <Button title={copy.applyAll} size="sm" variant="secondary" disabled={!all} loading={applying} onPress={() => all && onApply(all)} />
-        <Button title={copy.reject} size="sm" variant="ghost" loading={rejecting} onPress={onReject} />
-      </View>
-      {!selected ? <ThemedText variant="caption" color="textTertiary">{copy.selectValidSlots}</ThemedText> : null}
+      {empty ? (
+        <View style={styles.actions}>
+          <Button title={copy.dismiss} size="sm" variant="secondary" loading={rejecting} onPress={onReject} testID={`proposal-dismiss-${proposal.id}`} />
+        </View>
+      ) : (
+        <View style={styles.actions}>
+          <Button title={copy.applySelected} size="sm" disabled={!selected} loading={applying} onPress={() => selected && onApply(selected)} testID={`proposal-apply-selected-${proposal.id}`} />
+          <Button title={copy.applyAll} size="sm" variant="secondary" disabled={!all} loading={applying} onPress={() => all && onApply(all)} />
+          <Button title={copy.reject} size="sm" variant="ghost" loading={rejecting} onPress={onReject} />
+        </View>
+      )}
+      {!selected && !empty ? <ThemedText variant="caption" color="textTertiary">{copy.selectValidSlots}</ThemedText> : null}
     </Card>
   );
 }

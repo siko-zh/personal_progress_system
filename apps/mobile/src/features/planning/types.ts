@@ -39,6 +39,8 @@ export type PlanningCalendarDto = {
   timezone: string;
   /** Read-model instant used for a timezone-correct today/now marker. */
   now: string;
+  /** At least one active AVAILABLE window exists; proposals need one. */
+  hasAvailability: boolean;
   days: CalendarDayDto[];
   unscheduledTasks: TaskDto[];
   unscheduledHabits: UnscheduledHabitDto[];

@@ -80,12 +80,40 @@ describe('PlanningView calendar modes', () => {
     const today = localDateToday();
     const { findByTestId, client, unmount } = await renderPlanningView();
 
-    fireEvent.press(await findByTestId('plan-with-ai'));
+    const planWithAi = await findByTestId('plan-with-ai');
+    await act(async () => fireEvent.press(planWithAi));
 
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/ai-plan',
       params: { date: today, horizonDays: '1' },
     });
+
+    unmount();
+    client.clear();
+  });
+});
+
+describe('PlanningView without free time', () => {
+  it('asks for free time first instead of proposing "0 of 0"', async () => {
+    useLocaleStore.setState({ locale: 'ru' });
+    mockPush.mockClear();
+    const data = await setupTestLocalData({ timezone: 'Asia/Almaty' });
+    await data.repositories.planning.createHabit({
+      title: 'Java',
+      measurementType: 'TIME',
+      frequencyType: 'DAILY',
+      normalTarget: 60,
+      targetUnit: 'MINUTES',
+    });
+    const { findByTestId, getByText, queryByTestId, client, unmount } = await renderPlanningView();
+
+    expect(await findByTestId('planning-needs-availability')).toBeOnTheScreen();
+    expect(getByText('Сначала укажите свободное время')).toBeOnTheScreen();
+    expect(queryByTestId('plan-my-day')).toBeNull();
+    expect(queryByTestId('build-my-week')).toBeNull();
+    const setAvailability = await findByTestId('planning-set-availability');
+    await act(async () => fireEvent.press(setAvailability));
+    expect(mockPush).toHaveBeenCalledWith('/ai-availability');
 
     unmount();
     client.clear();

@@ -165,6 +165,7 @@ export async function loadPlanningCalendar(
     to,
     timezone: constraints.timezone,
     now: context.clock(),
+    hasAvailability: constraints.rules.some((rule) => rule.active && rule.kind === 'AVAILABLE'),
     days,
     unscheduledTasks: newestFirst(
       constraints.tasks.filter(
