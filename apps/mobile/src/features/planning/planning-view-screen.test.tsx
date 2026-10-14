@@ -6,6 +6,7 @@ import { localDateToday } from '@/lib/date';
 import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import { isoDayOfWeek, zonedDateTimeToUtc } from '@/local-data/time';
 import { useLocaleStore } from '@/store/locale';
+import { mockAiRelay } from '@/testing/ai-relay';
 import { PlanningView } from './planning-view';
 
 const mockPush = jest.fn();
@@ -64,7 +65,18 @@ describe('PlanningView calendar modes', () => {
     client.clear();
   });
 
+  it('hides natural-language planning when no AI relay is configured', async () => {
+    const { findByTestId, queryByTestId, client, unmount } = await renderPlanningView();
+
+    expect(await findByTestId('plan-my-day')).toBeOnTheScreen();
+    expect(queryByTestId('plan-with-ai')).toBeNull();
+
+    unmount();
+    client.clear();
+  });
+
   it('opens natural-language planning as the primary Calendar action', async () => {
+    mockAiRelay(() => ({}));
     const today = localDateToday();
     const { findByTestId, client, unmount } = await renderPlanningView();
 

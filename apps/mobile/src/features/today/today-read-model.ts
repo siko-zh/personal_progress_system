@@ -140,6 +140,10 @@ export async function loadTodayDashboard(context: LocalDataContext): Promise<Das
     },
     todayTasks: newestFirst(sources.tasks.filter((task) => isTodayTask(task, today, timezone))),
     todayHabits: todayHabits(sources.habits, goals, sources.areas, todaysSessions, todaysEntries),
+    activeGoals: goals
+      .filter((goal) => goal.status === 'ACTIVE')
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map((goal) => ({ id: goal.id, title: goal.title })),
     activeSession: toActiveSession(activeSession),
     capacity: { level: 'UNKNOWN', note: CAPACITY_NOTE },
   };

@@ -23,6 +23,7 @@ describe('local database migrations', () => {
       { version: 2, name: 'create_local_planning_entities' },
       { version: 3, name: 'create_local_tracking_and_history' },
       { version: 4, name: 'create_local_habit_revisions' },
+      { version: 5, name: 'link_tasks_to_goals' },
     ]);
     expect(database.statements.join('\n')).toContain(
       'CREATE TABLE IF NOT EXISTS local_workspace',
@@ -136,6 +137,53 @@ describe('local database migrations', () => {
       await database.first('SELECT duration_minutes, result_note FROM local_work_sessions'),
     ).toEqual({ duration_minutes: 45, result_note: 'Shipped' });
     expect(await database.all('SELECT * FROM local_habit_revisions')).toEqual([]);
+    database.close();
+  });
+
+  it('links schema-4 tasks and habits to the track of their legacy area (v5)', async () => {
+    const database = new NodeSqliteLocalDatabase();
+    const clock = () => '2026-10-14T08:00:00.000Z';
+    await migrateLocalDatabase(database, LOCAL_MIGRATIONS.slice(0, 4), clock);
+    const now = clock();
+    await database.run(
+      `INSERT INTO local_workspace (singleton_key, id, timezone, locale, created_at, updated_at)
+       VALUES (1, 'workspace-1', 'Asia/Bishkek', 'ru', ?, ?)`,
+      [now, now],
+    );
+    await database.run(
+      `INSERT INTO local_goals (id, workspace_id, title, created_at, updated_at)
+       VALUES ('goal-1', 'workspace-1', 'Java', ?, ?), ('goal-2', 'workspace-1', 'Diploma', ?, ?)`,
+      [now, now, now, now],
+    );
+    await database.run(
+      `INSERT INTO local_areas (id, workspace_id, goal_id, title, created_at, updated_at)
+       VALUES ('area-1', 'workspace-1', 'goal-1', 'Spring', ?, ?)`,
+      [now, now],
+    );
+    await database.run(
+      `INSERT INTO local_habits (id, workspace_id, goal_id, area_id, title, created_at, updated_at)
+       VALUES ('habit-area', 'workspace-1', NULL, 'area-1', 'Spring Boot', ?, ?),
+              ('habit-direct', 'workspace-1', 'goal-2', NULL, 'Write chapter', ?, ?)`,
+      [now, now, now, now],
+    );
+    await database.run(
+      `INSERT INTO local_tasks (id, workspace_id, area_id, title, created_at, updated_at)
+       VALUES ('task-area', 'workspace-1', 'area-1', 'Kafka consumer', ?, ?),
+              ('task-free', 'workspace-1', NULL, 'Read a book', ?, ?)`,
+      [now, now, now, now],
+    );
+
+    await migrateLocalDatabase(database, LOCAL_MIGRATIONS, clock);
+
+    expect(await database.all('SELECT id, goal_id FROM local_tasks ORDER BY id')).toEqual([
+      { id: 'task-area', goal_id: 'goal-1' },
+      { id: 'task-free', goal_id: null },
+    ]);
+    expect(await database.all('SELECT id, goal_id FROM local_habits ORDER BY id')).toEqual([
+      { id: 'habit-area', goal_id: 'goal-1' },
+      { id: 'habit-direct', goal_id: 'goal-2' },
+    ]);
+    expect(await database.all('PRAGMA foreign_key_check')).toEqual([]);
     database.close();
   });
 });

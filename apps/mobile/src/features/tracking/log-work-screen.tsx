@@ -12,11 +12,28 @@ import { OptionRow } from '@/components/option-row';
 import { SectionLabel } from '@/components/section-label';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
+import { loggedMinutesDefault } from '@/features/profile/session-defaults';
+import { useProfile } from '@/features/profile/use-profile';
 import { hapticSuccess } from '@/lib/haptics';
 import { useAllHabits, useAllTasks, useLogWork } from './use-tracking';
 import { logWorkSchema, type LogWorkForm } from './validation';
 
 export function LogWorkScreen() {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
+  const profile = useProfile();
+  // The suggested duration is the person's own session length, so the form waits for it.
+  if (profile.isPending) {
+    return (
+      <Screen>
+        <LoadingView text={t("Loading options…")} />
+      </Screen>
+    );
+  }
+  return <LogWorkEntryForm defaultMinutes={loggedMinutesDefault(profile.data)} />;
+}
+
+function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const router = useRouter();
@@ -32,7 +49,7 @@ export function LogWorkScreen() {
     formState: { errors },
   } = useForm<LogWorkForm>({
     resolver: zodResolver(logWorkSchema),
-    defaultValues: { durationMinutes: '45', result: '' },
+    defaultValues: { durationMinutes: String(defaultMinutes), result: '' },
   });
 
   if (habits.isPending || tasks.isPending) {
@@ -96,7 +113,7 @@ export function LogWorkScreen() {
               title={habit.title}
               meta={
                 habit.normalTarget
-                  ? t("{{0}}m{{1}}", habit.normalTarget, habit.minimumTarget ? ` · min ${habit.minimumTarget}m` : '')
+                  ? `${t("{{0}}m", habit.normalTarget)}${habit.minimumTarget ? t(" · min {{0}}m", habit.minimumTarget) : ''}`
                   : null
               }
               selected={habitId === habit.id}
@@ -130,8 +147,9 @@ export function LogWorkScreen() {
               label={t("Duration (minutes)")}
               value={value}
               onChangeText={onChange}
-              placeholder="45"
+              placeholder={String(defaultMinutes)}
               keyboardType="numeric"
+              selectTextOnFocus
               error={errors.durationMinutes?.message}
               testID="log-duration"
             />

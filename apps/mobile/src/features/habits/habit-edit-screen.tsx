@@ -21,6 +21,7 @@ import {
   type ChangeProposalDto,
 } from '@/features/ai/use-ai';
 import { useGoals } from '@/features/goals/use-goals';
+import { aiAssistantAvailable } from '@/features/ai/availability';
 import { ProposalFields } from '@/features/ai/proposal-fields';
 import { useHabit, useHabitEntries, useUpdateHabit } from './use-habits';
 import { habitSchema, type HabitForm } from './validation';
@@ -135,7 +136,7 @@ function HabitSummary({ habit, entries }: { habit: HabitDto; entries: HabitEntry
           </View>
         </View>
       ) : (
-        <ThemedText variant="small" color="textTertiary">{t("Not linked to a goal yet")}</ThemedText>
+        <ThemedText variant="small" color="textTertiary">{t("Not in a track yet")}</ThemedText>
       )}
 
       <View style={styles.accumulated}>
@@ -345,7 +346,7 @@ export function HabitEditScreen() {
           minimumTarget={habit.data.minimumTarget}
         />
 
-        <NaturalLanguageChange habitId={habit.data.id} />
+        {aiAssistantAvailable() ? <NaturalLanguageChange habitId={habit.data.id} /> : null}
       </ScrollView>
     </Screen>
   );

@@ -94,6 +94,7 @@ type TaskLinkRow = {
   id: string;
   title: string;
   habit_id: string | null;
+  goal_id: string | null;
   area_id: string | null;
   estimated_minutes: number | null;
 };
@@ -593,7 +594,7 @@ export class SqliteLocalTrackingRepository implements LocalTrackingRepository {
   ): Promise<SessionLinks> {
     const task = taskId
       ? await executor.first<TaskLinkRow>(
-          `SELECT id, title, habit_id, area_id, estimated_minutes
+          `SELECT id, title, habit_id, goal_id, area_id, estimated_minutes
            FROM local_tasks WHERE workspace_id = ? AND id = ?`,
           [workspaceId, taskId],
         )
@@ -603,7 +604,9 @@ export class SqliteLocalTrackingRepository implements LocalTrackingRepository {
     const habitId = requestedHabitId !== undefined ? requestedHabitId : task?.habit_id ?? null;
     const habit = habitId ? await this.requireHabit(executor, workspaceId, habitId) : null;
     let goalId: string | null = null;
-    if (task?.area_id) {
+    if (task?.goal_id) {
+      goalId = task.goal_id;
+    } else if (task?.area_id) {
       goalId = await this.areaGoalId(executor, workspaceId, task.area_id);
     } else if (habit?.goalId) {
       goalId = habit.goalId;

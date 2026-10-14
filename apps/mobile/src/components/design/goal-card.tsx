@@ -45,7 +45,7 @@ export function GoalCard({
 
   const body = (
     <>
-      <ThemedText variant="caption" color="accentPrimary">{t("GOAL")}</ThemedText>
+      <ThemedText variant="caption" color="accentPrimary">{t("TRACK")}</ThemedText>
       <ThemedText variant="title" numberOfLines={2} style={styles.title}>
         {title}
       </ThemedText>

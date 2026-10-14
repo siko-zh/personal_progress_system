@@ -50,11 +50,18 @@ export type ActiveSessionDto = {
   pausedAt?: string | null;
 } | null;
 
+export type TodayGoalDto = {
+  id: string;
+  title: string;
+};
+
 export type DashboardTodayDto = {
   date: string;
   momentum: MomentumBlockDto;
   todayTasks: TaskDto[];
   todayHabits: TodayHabitDto[];
+  /** Active goals, oldest first: the first one guides an otherwise empty day. */
+  activeGoals: TodayGoalDto[];
   activeSession: ActiveSessionDto;
   capacity: { level: 'UNKNOWN' | 'HIGH' | 'MEDIUM' | 'LOW'; note: string };
 };

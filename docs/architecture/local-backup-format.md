@@ -6,9 +6,15 @@ cloud sync, merge, or an account identity transfer.
 ## File contract
 
 - `format: "pps-backup"`, `schema_version: 1` (portable file format).
-- `database_schema_version: 4`: explicitly supported SQLite data version.
-  Unknown/older/newer versions are rejected, never guessed or silently truncated.
-  Future changes require a tested backup-format migration before acceptance.
+- `database_schema_version: 5`: explicitly supported SQLite data version.
+  Version 4 files are still accepted: they are validated and integrity-checked
+  exactly as written, then upgraded in memory like local migration 5 (each task
+  and area-only habit gets the track of its legacy area). Other older or newer
+  versions are rejected, never guessed or silently truncated. Future changes
+  require a tested backup-format migration before acceptance.
+- Schema 5 (spec v3.2 §0.6): `local_tasks.goal_id` links a task to its track.
+  A task may keep a legacy `area_id` only when that area belongs to the same
+  track; the backup is rejected otherwise.
 - `exported_at`: UTC instant; `app_version`: producing app version.
 - `workspace.record`: technical id, timezone, language, onboarding state and
   timestamps. `workspace.profile`: optional personalization and session defaults.

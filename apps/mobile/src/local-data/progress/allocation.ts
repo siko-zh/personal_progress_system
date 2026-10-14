@@ -17,8 +17,9 @@ type Bucket = { areaId: string | null; goalId: string | null; workMinutes: numbe
 
 /**
  * Allocates completed sessions and tasks of [from, to] (local dates). A task
- * session counts toward the task's area; a habit session toward the habit's
- * area or, without one, its direct goal. Unlinked effort stays in a null bucket.
+ * session counts toward the task's legacy area or, without one, its track; a
+ * habit session toward the habit's area or, without one, its direct goal.
+ * Unlinked effort stays in a null bucket.
  */
 export function allocateTime(
   sources: ActivitySources,
@@ -46,9 +47,10 @@ export function allocateTime(
   for (const session of sources.sessions) {
     if (!countsAsCompletedSession(session)) continue;
     if (!inRange(localDateOf(session.startedAt, timezone))) continue;
-    let areaId = session.taskId ? (tasksById.get(session.taskId)?.areaId ?? null) : null;
-    let directGoalId: string | null = null;
-    if (areaId === null && session.habitId) {
+    const task = session.taskId ? tasksById.get(session.taskId) : undefined;
+    let areaId = task?.areaId ?? null;
+    let directGoalId: string | null = areaId === null ? (task?.goalId ?? null) : null;
+    if (areaId === null && directGoalId === null && session.habitId) {
       const habit = habitsById.get(session.habitId);
       if (habit) {
         areaId = habit.areaId;
@@ -63,7 +65,7 @@ export function allocateTime(
   for (const task of sources.tasks) {
     if (task.status !== 'COMPLETED' || !task.completedAt) continue;
     if (!inRange(localDateOf(task.completedAt, timezone))) continue;
-    bucketFor(task.areaId, null).tasksCompleted += 1;
+    bucketFor(task.areaId, task.areaId === null ? task.goalId : null).tasksCompleted += 1;
   }
 
   return [...buckets.values()]

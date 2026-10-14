@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { InvalidAiProposalError } from '@/local-data/ai/model';
+import { AiNotConfiguredError, InvalidAiProposalError } from '@/local-data/ai/model';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
@@ -126,7 +126,12 @@ export function AiPlanScreen() {
         </View>
 
         {propose.isPending ? <LoadingView text={copy.buildingProposal} /> : null}
-        {requestError ? <ErrorView message={requestError} onRetry={submit} /> : null}
+        {requestError ? (
+          <ErrorView
+            message={requestError}
+            onRetry={propose.error instanceof AiNotConfiguredError ? undefined : submit}
+          />
+        ) : null}
 
         {interpretation ? (
           <View style={styles.summary} testID="ai-plan-interpretation">

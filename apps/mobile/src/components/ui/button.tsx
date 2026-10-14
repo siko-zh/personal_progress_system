@@ -5,7 +5,8 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
+/** `danger` confirms a destructive action; `dangerGhost` only offers one. */
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerGhost';
 export type ButtonSize = 'sm' | 'md';
 
 export type ButtonProps = {
@@ -52,9 +53,11 @@ export function Button({
           backgroundColor:
             variant === 'primary'
               ? theme.colors.accentPrimary
-              : variant === 'secondary'
-                ? theme.colors.backgroundSecondary
-                : 'transparent',
+              : variant === 'danger'
+                ? theme.colors.statusError
+                : variant === 'secondary'
+                  ? theme.colors.backgroundSecondary
+                  : 'transparent',
           borderColor:
             variant === 'secondary' ? theme.colors.separator : 'transparent',
           borderWidth: variant === 'secondary' ? StyleSheet.hairlineWidth : 0,
@@ -70,7 +73,13 @@ export function Button({
       ]}>
       {loading ? (
         <ActivityIndicator
-          color={variant === 'primary' ? theme.colors.accentContrast : theme.colors.accentPrimary}
+          color={
+            variant === 'primary' || variant === 'danger'
+              ? theme.colors.accentContrast
+              : variant === 'dangerGhost'
+                ? theme.colors.statusError
+                : theme.colors.accentPrimary
+          }
           size="small"
         />
       ) : (
@@ -79,11 +88,13 @@ export function Button({
           <ThemedText
             variant={compact ? 'small' : 'subtitle'}
             color={
-              variant === 'primary'
+              variant === 'primary' || variant === 'danger'
                 ? 'accentContrast'
                 : variant === 'secondary'
                   ? 'textPrimary'
-                  : 'accentPrimary'
+                  : variant === 'dangerGhost'
+                    ? 'statusError'
+                    : 'accentPrimary'
             }
             style={[styles.label, compact && styles.labelCompact]}>
             {title}

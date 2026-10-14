@@ -40,11 +40,13 @@ describe('QuickAddScreen', () => {
     const { getByTestId, unmount, client } = await renderScreen();
 
     await fireEvent.press(getByTestId('quick-schedule-focus'));
+    await fireEvent.press(getByTestId('quick-add-habit'));
     await fireEvent.press(getByTestId('quick-add-task'));
     await fireEvent.press(getByTestId('quick-add-event'));
     await fireEvent.press(getByTestId('quick-ask-pps'));
 
     expect(mockDismissTo).toHaveBeenCalledWith('/calendar');
+    expect(mockPush).toHaveBeenCalledWith('/habits/new');
     expect(mockPush).toHaveBeenCalledWith('/tasks/new');
     expect(mockPush).toHaveBeenCalledWith('/planner/commitment');
     expect(mockPush).toHaveBeenCalledWith('/ai-availability');

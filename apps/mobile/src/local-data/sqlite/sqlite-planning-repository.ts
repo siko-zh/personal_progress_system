@@ -4,6 +4,8 @@ import {
   diffHabit,
   InvalidLocalPlanningDataError,
   LocalPlanningEntityNotFoundError,
+  resolveTaskGoalId,
+  taskLinkUpdate,
   type LocalHabitRevision,
   type LocalHabitRevisionSource,
   type CreateLocalArea,
@@ -83,6 +85,7 @@ type AreaRow = {
 type TaskRow = {
   id: string;
   workspace_id: string;
+  goal_id: string | null;
   area_id: string | null;
   habit_id: string | null;
   title: string;
@@ -176,6 +179,7 @@ const mapArea = (row: AreaRow): LocalArea => ({
 const mapTask = (row: TaskRow): LocalTask => ({
   id: row.id,
   workspaceId: row.workspace_id,
+  goalId: row.goal_id,
   areaId: row.area_id,
   habitId: row.habit_id,
   title: row.title,
@@ -428,6 +432,10 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
   async listTasks(filter: LocalTaskFilter = {}): Promise<LocalTask[]> {
     const conditions = ['workspace_id = ?'];
     const parameters: LocalSqlValue[] = [await this.workspaceId()];
+    if (filter.goalId !== undefined) {
+      conditions.push(filter.goalId === null ? 'goal_id IS NULL' : 'goal_id = ?');
+      if (filter.goalId !== null) parameters.push(filter.goalId);
+    }
     if (filter.areaId !== undefined) {
       conditions.push(filter.areaId === null ? 'area_id IS NULL' : 'area_id = ?');
       if (filter.areaId !== null) parameters.push(filter.areaId);
@@ -462,19 +470,23 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
   }
 
   async createTasks(inputs: readonly CreateLocalTask[]): Promise<LocalTask[]> {
+    const goalIds: (string | null)[] = [];
     for (const input of inputs) {
       requireTitle(input.title);
       assertTaskDurations(input);
       assertScheduleOrder(input.scheduledStart ?? null, input.scheduledEnd ?? null);
-      await this.validateTaskLinks(input.areaId ?? null, input.habitId ?? null);
+      goalIds.push(
+        await this.validateTaskLinks(input.goalId ?? null, input.areaId ?? null, input.habitId ?? null),
+      );
     }
 
     const workspaceId = await this.workspaceId();
-    const tasks = inputs.map((input): LocalTask => {
+    const tasks = inputs.map((input, index): LocalTask => {
       const now = this.clock();
       return {
         id: this.idFactory(),
         workspaceId,
+        goalId: goalIds[index] ?? null,
         areaId: input.areaId ?? null,
         habitId: input.habitId ?? null,
         title: requireTitle(input.title),
@@ -509,7 +521,12 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
       updated.scheduleSource = null;
     }
     updated.updatedAt = now;
-    await this.validateTaskLinks(updated.areaId, updated.habitId);
+    const links = taskLinkUpdate(current, updated, input);
+    if (links.dropAreaOfOtherGoal && updated.areaId) {
+      const area = await this.requireArea(updated.areaId);
+      if (area.goalId !== updated.goalId) updated.areaId = null;
+    }
+    updated.goalId = await this.validateTaskLinks(links.goalId, updated.areaId, updated.habitId);
     this.validateTask(updated);
     await this.updateTaskRow(updated);
     return this.requireTask(id);
@@ -549,12 +566,12 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
 
   async createHabit(input: CreateLocalHabit): Promise<LocalHabit> {
     const workspaceId = await this.workspaceId();
-    await this.validateHabitLinks(input.goalId ?? null, input.areaId ?? null);
+    const goalId = await this.validateHabitLinks(input.goalId ?? null, input.areaId ?? null);
     const now = this.clock();
     const habit: LocalHabit = {
       id: this.idFactory(),
       workspaceId,
-      goalId: input.goalId ?? null,
+      goalId,
       areaId: input.areaId ?? null,
       title: requireTitle(input.title),
       description: input.description ?? null,
@@ -851,17 +868,26 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
     return mapFixedCommitment(row);
   }
 
-  private async validateTaskLinks(areaId: string | null, habitId: string | null): Promise<void> {
-    if (areaId) await this.requireArea(areaId);
+  /** Validates task links and returns the track the task belongs to. */
+  private async validateTaskLinks(
+    goalId: string | null,
+    areaId: string | null,
+    habitId: string | null,
+  ): Promise<string | null> {
+    const goal = goalId ? await this.requireGoal(goalId) : null;
+    const area = areaId ? await this.requireArea(areaId) : null;
     if (habitId) await this.requireHabit(habitId);
+    return resolveTaskGoalId(goal, area);
   }
 
-  private async validateHabitLinks(goalId: string | null, areaId: string | null): Promise<void> {
+  /** Validates habit links and returns its track: explicit, else the legacy area's. */
+  private async validateHabitLinks(goalId: string | null, areaId: string | null): Promise<string | null> {
     const goal = goalId ? await this.requireGoal(goalId) : null;
     const area = areaId ? await this.requireArea(areaId) : null;
     if (goal && area && area.goalId !== goal.id) {
       throw new InvalidLocalPlanningDataError('Habit area must belong to its goal.');
     }
+    return goal?.id ?? area?.goalId ?? null;
   }
 
   private validateTask(task: LocalTask): void {
@@ -872,10 +898,10 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
   private async insertTask(executor: LocalSqlExecutor, task: LocalTask): Promise<void> {
     await executor.run(
       `INSERT INTO local_tasks (
-        id, workspace_id, area_id, habit_id, title, description, task_type,
+        id, workspace_id, goal_id, area_id, habit_id, title, description, task_type,
         estimated_minutes, minimum_minutes, scheduled_start, scheduled_end,
         schedule_source, status, priority, skip_reason, completed_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       this.taskParameters(task),
     );
   }
@@ -930,11 +956,12 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
 
   private async updateTaskRow(task: LocalTask): Promise<void> {
     await this.database.run(
-      `UPDATE local_tasks SET area_id = ?, habit_id = ?, title = ?, description = ?,
+      `UPDATE local_tasks SET goal_id = ?, area_id = ?, habit_id = ?, title = ?, description = ?,
        task_type = ?, estimated_minutes = ?, minimum_minutes = ?, scheduled_start = ?,
        scheduled_end = ?, schedule_source = ?, status = ?, priority = ?, skip_reason = ?,
        completed_at = ?, updated_at = ? WHERE id = ? AND workspace_id = ?`,
       [
+        task.goalId,
         task.areaId,
         task.habitId,
         task.title,
@@ -960,6 +987,7 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
     return [
       task.id,
       task.workspaceId,
+      task.goalId,
       task.areaId,
       task.habitId,
       task.title,

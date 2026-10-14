@@ -1,6 +1,6 @@
 import { t, useTranslation } from '@/lib/i18n';
 import type { ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
@@ -9,6 +9,8 @@ export type CurrentActionCardProps = {
   eyebrow?: string;
   title: string;
   contribution?: string | null;
+  /** Opens the track the action builds; the contribution line becomes a link. */
+  onContributionPress?: () => void;
   meta?: string | null;
   progress?: ReactNode;
   action: ReactNode;
@@ -23,6 +25,7 @@ export function CurrentActionCard({
   eyebrow = t("What matters now"),
   title,
   contribution,
+  onContributionPress,
   meta,
   progress,
   action,
@@ -79,12 +82,20 @@ export function CurrentActionCard({
           ) : null}
           {progress ? <View style={styles.progress}>{progress}</View> : null}
           {contribution ? (
-            <View style={styles.destination}>
+            <Pressable
+              style={styles.destination}
+              disabled={!onContributionPress}
+              onPress={onContributionPress}
+              accessibilityRole={onContributionPress ? 'link' : undefined}
+              testID={testID ? `${testID}-contribution` : undefined}>
               <ThemedText variant="caption" color="textTertiary">{t("Builds toward")}</ThemedText>
-              <ThemedText variant="body" color="textPrimary" numberOfLines={2}>
+              <ThemedText
+                variant="body"
+                color={onContributionPress ? 'accentPrimary' : 'textPrimary'}
+                numberOfLines={2}>
                 {contribution.replace(/^→\s*/, '')}
               </ThemedText>
-            </View>
+            </Pressable>
           ) : null}
         </View>
       </View>

@@ -259,4 +259,36 @@ describe('SqliteLocalPlanningRepository integration', () => {
       database.close();
     }
   });
+
+  it('links tasks to a track directly or through a legacy area, and attributes their sessions', async () => {
+    const database = new NodeSqliteLocalDatabase();
+    try {
+      const context = await bootstrapLocalData(async () => database);
+      await context.repositories.workspace.create({ locale: 'ru', timezone: 'Asia/Bishkek' });
+      const { planning, tracking } = context.repositories;
+      const java = await planning.createGoal({ title: 'Java' });
+      const diploma = await planning.createGoal({ title: 'Diploma' });
+      const spring = await planning.createArea({ goalId: java.id, title: 'Spring' });
+
+      const direct = await planning.createTask({ title: 'Write chapter 2.1', goalId: diploma.id });
+      const viaArea = await planning.createTask({ title: 'Kafka consumer', areaId: spring.id });
+      expect(direct.goalId).toBe(diploma.id);
+      expect(viaArea.goalId).toBe(java.id);
+      await expect(
+        planning.createTask({ title: 'Mismatch', goalId: diploma.id, areaId: spring.id }),
+      ).rejects.toThrow('Task area must belong to its track.');
+      expect((await planning.listTasks({ goalId: java.id })).map((task) => task.id)).toEqual([
+        viaArea.id,
+      ]);
+
+      // Moving a task to another track drops its hidden legacy area of the old one.
+      const moved = await planning.updateTask(viaArea.id, { goalId: diploma.id });
+      expect(moved).toMatchObject({ goalId: diploma.id, areaId: null });
+
+      const session = await tracking.createManualSession({ taskId: direct.id, durationMinutes: 40 });
+      expect(session).toMatchObject({ goalId: diploma.id, goalTitle: 'Diploma' });
+    } finally {
+      database.close();
+    }
+  });
 });

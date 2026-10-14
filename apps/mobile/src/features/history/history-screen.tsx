@@ -86,7 +86,7 @@ export function HistoryScreen() {
       <Screen>
         <EmptyView
           title={t("No sessions yet")}
-          hint={t("Start a habit session or log work — results land here with the goal they fed.")}
+          hint={t("Start a habit session or log work — results land here with the track they fed.")}
         />
         <Button
           title={t("+ Log work")}

@@ -1,6 +1,7 @@
 import { LOCAL_SCHEMA_VERSION } from '../migrations';
 import type { LocalBackupRepository } from './repository';
-import { BACKUP_SCHEMA, MAX_BACKUP_BYTES, BackupError, backupCounts, canonicalJson, validateBackupRelations,
+import { BACKUP_SCHEMA, BACKUP_SCHEMA_V4, LEGACY_V4_DATABASE_SCHEMA_VERSION, MAX_BACKUP_BYTES, BackupError, backupCounts,
+  canonicalJson, upgradeV4Document, validateBackupRelations,
   type BackupDocument, type BackupPayload, type BackupSnapshot } from './schema';
 
 export type BackupDigest = (text: string) => Promise<string>;
@@ -37,13 +38,16 @@ export class LocalBackupService {
     assertSafeSize(text);
     let input: unknown;
     try { input = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new BackupError('invalid_backup', 'Choose a valid PPS JSON backup.'); }
-    const parsed = BACKUP_SCHEMA.safeParse(input);
+    // Files from database schema 4 are verified as written, then upgraded in memory.
+    const legacy = (input as { database_schema_version?: unknown } | null)?.database_schema_version === LEGACY_V4_DATABASE_SCHEMA_VERSION;
+    const parsed = legacy ? BACKUP_SCHEMA_V4.safeParse(input) : BACKUP_SCHEMA.safeParse(input);
     if (!parsed.success) throw new BackupError('invalid_backup', 'The backup format or schema is not supported. No data was changed.');
-    const document = parsed.data as BackupDocument;
-    const { integrity, ...payload } = document;
-    if (await this.digest(canonicalJson(payload)) !== integrity.checksum || canonicalJson(backupCounts(document)) !== canonicalJson(integrity.counts)) {
+    const verified = parsed.data as BackupDocument;
+    const { integrity, ...payload } = verified;
+    if (await this.digest(canonicalJson(payload)) !== integrity.checksum || canonicalJson(backupCounts(verified)) !== canonicalJson(integrity.counts)) {
       throw new BackupError('backup_integrity', 'The backup integrity check failed. No data was changed.');
     }
+    const document = legacy ? upgradeV4Document(parsed.data as Parameters<typeof upgradeV4Document>[0]) : verified;
     validateBackupRelations(document);
     return { document, counts: integrity.counts, totalRecords: Object.values(integrity.counts).reduce((sum, count) => sum + count, 0) };
   }

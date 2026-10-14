@@ -21,6 +21,7 @@ import { PlanningView } from '@/features/planning/planning-view';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticCommit, hapticSuccess } from '@/lib/haptics';
 import { useLogHabitEntry } from '@/features/habits/use-habits';
+import { useProfile } from '@/features/profile/use-profile';
 import {
   useStartSession,
   useTodayDashboard,
@@ -28,7 +29,12 @@ import {
 } from './use-today';
 import type { TaskDto, TodayHabitDto } from './types';
 
-function greeting(): string {
+function greeting(name?: string | null): string {
+  const base = timeOfDayGreeting();
+  return name?.trim() ? `${base}, ${name.trim()}` : base;
+}
+
+function timeOfDayGreeting(): string {
   const hour = new Date().getHours();
   if (hour < 5) return t("Good night");
   if (hour < 12) return t("Good morning");
@@ -320,6 +326,7 @@ export function TodayScreen() {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const dashboard = useTodayDashboard();
+  const profile = useProfile();
   const startSession = useStartSession();
   const logEntry = useLogHabitEntry();
   const router = useRouter();
@@ -363,6 +370,8 @@ export function TodayScreen() {
   const nextTask = scheduledToday.find((task) => task.id !== focusTask?.id) ?? null;
   const needsTimeTasks = anytimeTasks.filter((task) => task.id !== focusTask?.id);
   const isEmptySystem = habits.length === 0 && data.todayTasks.length === 0 && !session;
+  // A goal without actions (e.g. the onboarding direction) needs its first habit, not another goal.
+  const firstGoal = isEmptySystem ? (data.activeGoals[0] ?? null) : null;
   const hasFocal = Boolean(session || focusHabit || focusTask);
 
   const onStart = (target: StartSessionTarget) => {
@@ -436,9 +445,9 @@ export function TodayScreen() {
         <View style={styles.headerRow}>
           <View style={styles.header}>
             <ThemedText variant="section" color="accentPrimary">{t("Today")}</ThemedText>
-            <ThemedText variant="feature">{greeting()}</ThemedText>
+            <ThemedText variant="feature">{greeting(profile.data?.displayName)}</ThemedText>
             <ThemedText variant="small" color="textTertiary">
-              {todayLabel()}{t("· keep building what matters")}</ThemedText>
+              {todayLabel()} {t("· keep building what matters")}</ThemedText>
           </View>
           <Pressable
             accessibilityRole="button"
@@ -462,6 +471,9 @@ export function TodayScreen() {
             eyebrow={t("In progress")}
             title={session.title ?? session.habitTitle ?? session.taskTitle ?? t("Session")}
             contribution={session.goalTitle ? `→ ${session.goalTitle}` : null}
+            onContributionPress={
+              session.goalId ? () => router.push(`/goals?goalId=${session.goalId}` as Href) : undefined
+            }
             meta={t("Recording effort")}
             action={
               <Button
@@ -519,9 +531,13 @@ export function TodayScreen() {
 
         {!session && !focusTask && focusHabit ? (
           <CurrentActionCard
+            testID="today-now-habit"
             eyebrow={t("Now")}
             title={focusHabit.title}
             contribution={focusHabit.goalTitle ? `→ ${focusHabit.goalTitle}` : null}
+            onContributionPress={
+              focusHabit.goalId ? () => router.push(`/goals?goalId=${focusHabit.goalId}` as Href) : undefined
+            }
             meta={progressLine(focusHabit)}
             progress={
               focusHabit.measurementType === 'TIME' || focusHabit.measurementType === 'COUNT' ? (
@@ -629,14 +645,37 @@ export function TodayScreen() {
         ) : null}
 
         {/* empty system */}
-        {isEmptySystem ? (
+        {firstGoal ? (
           <EmptyState
-            headline={t("Build what you want to become.")}
-            body={t("Create a goal and turn small actions into visible progress.")}
+            headline={t("“{{0}}” is waiting for its first step.", firstGoal.title)}
+            body={t("Add a habit — a small regular action that moves this track forward.")}
             actions={
               <>
                 <Button
-                  title={t("Create goal")}
+                  title={t("Add habit")}
+                  onPress={() => router.push(`/habits/new?goalId=${firstGoal.id}` as Href)}
+                  testID="empty-goal-add-habit"
+                  fullWidth
+                />
+                <Button
+                  title={t("Open track")}
+                  variant="ghost"
+                  onPress={() => router.push(`/goals?goalId=${firstGoal.id}` as Href)}
+                  testID="empty-goal-open"
+                  fullWidth
+                />
+              </>
+            }
+            testID="today-empty-goal"
+          />
+        ) : isEmptySystem ? (
+          <EmptyState
+            headline={t("Build what you want to become.")}
+            body={t("Create a track and turn small actions into visible progress.")}
+            actions={
+              <>
+                <Button
+                  title={t("Create track")}
                   onPress={() => router.push('/goals/new')}
                   testID="empty-create-goal"
                   fullWidth

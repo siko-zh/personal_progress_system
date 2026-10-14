@@ -91,7 +91,7 @@ describe('design primitives', () => {
       />,
     );
     expect(await findByText('37 min')).toBeOnTheScreen();
-    expect(await findByText('Action → Goal')).toBeOnTheScreen();
+    expect(await findByText('Action → Track')).toBeOnTheScreen();
     expect(await findByText('Momentum 77 → 81')).toBeOnTheScreen();
     expect(await findByTestId('done')).toBeOnTheScreen();
   });

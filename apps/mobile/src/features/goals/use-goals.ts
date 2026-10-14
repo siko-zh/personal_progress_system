@@ -7,7 +7,7 @@ import type { LocalSkipReason } from '@/local-data/tracking';
 import { validSkipReasons } from '@/local-data/tracking-state';
 import { enumLabel } from '@/lib/i18n';
 import { hapticCommit } from '@/lib/haptics';
-import type { AreaDto, GoalDto, GoalTaskDto, SkipReasonOption } from './types';
+import type { GoalDto, GoalTaskDto, SkipReasonOption } from './types';
 import { goalSchema, type GoalForm } from './validation';
 
 export function useUpdateGoal() {
@@ -17,6 +17,61 @@ export function useUpdateGoal() {
       const validated = goalSchema.parse(values);
       const { planning } = await localRepositories();
       return planning.updateGoal(id, { title: validated.title, description: validated.description || null });
+    },
+    onSuccess: () => invalidateLocalQueries(client),
+  });
+}
+
+/**
+ * Archives a goal together with its active habits. Sessions, entries and
+ * revisions stay intact. Habits go first, so a retry after a partial failure
+ * simply finishes the job.
+ */
+export function useArchiveGoal() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (goalId: string) => {
+      const { planning } = await localRepositories();
+      const habits = await planning.listHabits({ goalId, active: true });
+      for (const habit of habits) await planning.updateHabit(habit.id, { active: false });
+      return planning.updateGoal(goalId, { status: 'ARCHIVED' });
+    },
+    onSuccess: () => invalidateLocalQueries(client),
+  });
+}
+
+/** Habits archived this close before their goal were archived together with it. */
+const ARCHIVED_WITH_GOAL_MS = 60_000;
+
+/**
+ * Brings an archived goal back with the habits that left together with it.
+ * A habit qualifies when its latest revision only switched `active` off, just
+ * before the goal's archive time; habits archived earlier on their own stay so.
+ */
+export function useRestoreGoal() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (goalId: string) => {
+      const { planning } = await localRepositories();
+      const goal = await planning.getGoal(goalId);
+      if (!goal) throw new LocalPlanningEntityNotFoundError('Goal', goalId);
+      const archivedAt = Date.parse(goal.updatedAt);
+      for (const habit of await planning.listHabits({ goalId, active: false })) {
+        const revisions = await planning.listHabitRevisions(habit.id);
+        const latest = revisions.reduce<(typeof revisions)[number] | null>(
+          (newest, revision) => (newest && newest.version > revision.version ? newest : revision),
+          null,
+        );
+        const gap = latest ? archivedAt - Date.parse(latest.createdAt) : Number.NaN;
+        const archivedWithGoal =
+          latest !== null &&
+          latest.changedFields.length === 1 &&
+          latest.changedFields[0] === 'active' &&
+          gap >= 0 &&
+          gap < ARCHIVED_WITH_GOAL_MS;
+        if (archivedWithGoal) await planning.updateHabit(habit.id, { active: true });
+      }
+      return planning.updateGoal(goalId, { status: 'ACTIVE' });
     },
     onSuccess: () => invalidateLocalQueries(client),
   });
@@ -51,25 +106,15 @@ export function useCreateGoal() {
   });
 }
 
-export function useAreas(goalId: string | null) {
+/** Tasks of one track, including those linked through a legacy area (migration 5). */
+export function useGoalTasks(goalId: string | null) {
   return useQuery({
-    queryKey: ['areas', goalId],
-    queryFn: async (): Promise<AreaDto[]> => {
-      const { planning } = await localRepositories();
-      return planning.listAreas(goalId!);
-    },
-    enabled: goalId !== null,
-  });
-}
-
-export function useAreaTasks(areaId: string | null) {
-  return useQuery({
-    queryKey: ['tasks', 'byArea', areaId],
+    queryKey: ['tasks', 'byGoal', goalId],
     queryFn: async (): Promise<GoalTaskDto[]> => {
       const { planning } = await localRepositories();
-      return newestFirst(await planning.listTasks({ areaId }));
+      return newestFirst(await planning.listTasks({ goalId }));
     },
-    enabled: areaId !== null,
+    enabled: goalId !== null,
   });
 }
 

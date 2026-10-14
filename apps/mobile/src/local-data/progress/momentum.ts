@@ -75,13 +75,21 @@ export function trendAverage(scores: readonly number[], window: number): number 
   return relevant.reduce((sum, score) => sum + score, 0) / relevant.length;
 }
 
-/** Momentum of one date from activity that covers the preceding 29 days. */
+/**
+ * Momentum of one date from activity that covers the preceding 29 days.
+ * Goal coverage counts only goals that are active now: archived goals leave
+ * both the numerator and the denominator.
+ */
 export function momentumForDate(
   activity: ReadonlyMap<string, DailyActivity>,
   date: string,
-  activeGoals: number,
+  activeGoalIds: ReadonlySet<string>,
 ): DailyMomentum {
   const today = activity.get(date);
+  let goalsTouched = 0;
+  for (const goalId of today?.goals ?? []) {
+    if (activeGoalIds.has(goalId)) goalsTouched += 1;
+  }
   let activeDaysLast7 = 0;
   for (let offset = 0; offset < 7; offset += 1) {
     if (isActiveDay(activity.get(addDays(date, -offset)))) activeDaysLast7 += 1;
@@ -93,8 +101,8 @@ export function momentumForDate(
   }
   return calculateDailyMomentum({
     workMinutes: today?.workMinutes ?? 0,
-    goalsTouched: today?.goals.size ?? 0,
-    activeGoals,
+    goalsTouched,
+    activeGoals: activeGoalIds.size,
     activeDaysLast7,
     inactiveStreakBefore,
     habitDone: (today?.completedHabits ?? 0) > 0,

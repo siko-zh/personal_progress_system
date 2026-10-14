@@ -100,6 +100,20 @@ describe('AiHabitScreen', () => {
     ]);
   });
 
+  it('opened without a relay, explains it and offers no pointless retry', async () => {
+    await seedArea();
+
+    const { findByText, findByTestId, queryByText } = await renderWithClient(<AiHabitScreen />);
+
+    fireEvent.changeText(await findByTestId('ai-habit-input'), 'Spring Boot by the hour');
+    fireEvent.press(await findByTestId('ai-habit-submit'));
+
+    expect(
+      await findByText('The planning assistant is not set up on this device. You can still plan manually.'),
+    ).toBeOnTheScreen();
+    expect(queryByText('Try again')).toBeNull();
+  });
+
   it('shows an honest message when the model answer is not a usable habit', async () => {
     await seedArea();
     mockAiRelay(() => ({ intent: null, constraints: [] }));

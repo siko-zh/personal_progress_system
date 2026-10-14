@@ -49,7 +49,7 @@ describe('ProfileScreen', () => {
   it('shows system counts', async () => {
     const { findByText } = await renderProfile();
 
-    expect(await findByText('Goals')).toBeOnTheScreen();
+    expect(await findByText('Tracks')).toBeOnTheScreen();
     expect(await findByText('Habits')).toBeOnTheScreen();
   });
 

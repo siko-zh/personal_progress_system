@@ -42,9 +42,9 @@ function PersonalizationFormView({ workspace, initial }: { workspace: LocalWorks
   const finish = (values?: PersonalizationForm, skip = false) => {
     save.mutate({ values, complete: initial, skip }, { onSuccess: () => { if (!initial) router.back(); } });
   };
-  const field = (name: 'displayName' | 'goalTitle' | 'defaultSessionMinutes' | 'minimumSessionMinutes' | 'timezone', label: string, numeric = false) => (
+  const field = (name: 'displayName' | 'goalTitle' | 'defaultSessionMinutes' | 'minimumSessionMinutes' | 'timezone', label: string, numeric = false, hint?: string) => (
     <Controller key={name} control={control} name={name} render={({ field: { value, onChange } }) =>
-      <TextField value={value} onChangeText={onChange} label={t(label)} editable={!busy}
+      <TextField value={value} onChangeText={onChange} label={t(label)} editable={!busy} hint={hint ? t(hint) : undefined}
         error={errors[name]?.message} keyboardType={numeric ? 'number-pad' : undefined} testID={`personalization-${name}`} />
     } />
   );
@@ -59,7 +59,7 @@ function PersonalizationFormView({ workspace, initial }: { workspace: LocalWorks
     </View>
     {step === 0 ? <>
       {field('displayName', 'What should we call you? (optional)')}
-      {field('goalTitle', 'One direction you want to build (optional)')}
+      {field('goalTitle', 'One direction you want to build (optional)', false, 'It becomes your first track. You can rename or archive it later.')}
     </> : <>
       {!initial ? field('displayName', 'What should we call you? (optional)') : null}
       {field('defaultSessionMinutes', 'Usual session, minutes (optional)', true)}
@@ -68,8 +68,9 @@ function PersonalizationFormView({ workspace, initial }: { workspace: LocalWorks
       {(['', 'MANUAL', 'ASSISTED'] as const).map((value) => <OptionRow key={value} title={value ? enumLabel(value) : t('Not set yet')} selected={planningMode === value} onSelect={() => { if (!busy) setValue('planningMode', value); }} testID={`personalization-planning-${value || 'unset'}`} />)}
       <ThemedText variant="small" color="textSecondary">{t('Feedback style')}</ThemedText>
       {(['', 'SUPPORTIVE', 'DIRECT', 'NEUTRAL'] as const).map((value) => <OptionRow key={value} title={value ? enumLabel(value) : t('Not set yet')} selected={feedbackStyle === value} onSelect={() => { if (!busy) setValue('preferredFeedbackStyle', value); }} testID={`personalization-feedback-${value || 'unset'}`} />)}
+      <ThemedText variant="small" color="textTertiary">{t('Planning mode and feedback style are saved for future suggestions and do not change the app yet.')}</ThemedText>
       {field('timezone', 'Timezone')}
-      {!initial ? <Button title={t('Edit goals')} variant="ghost" onPress={() => router.push('/goals')} disabled={busy} /> : null}
+      {!initial ? <Button title={t('Edit tracks')} variant="ghost" onPress={() => router.push('/goals')} disabled={busy} /> : null}
     </>}
     <ThemedText variant="small" color="textSecondary">{t('Your answers stay on this device. No connection is needed.')}</ThemedText>
     {save.error || updateWorkspace.error ? <ThemedText color="statusError" accessibilityRole="alert">{errorMessage((save.error ?? updateWorkspace.error)! )}</ThemedText> : null}

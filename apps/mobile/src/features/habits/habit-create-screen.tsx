@@ -8,14 +8,33 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
+import { LoadingView } from '@/components/ui/states';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
+import { aiAssistantAvailable } from '@/features/ai/availability';
+import { habitMinuteDefaults } from '@/features/profile/session-defaults';
+import { useProfile } from '@/features/profile/use-profile';
 import { hapticSuccess } from '@/lib/haptics';
 import { spacing } from '@/theme/spacing';
 import { useCreateHabit } from './use-habits';
 import { habitSchema, type HabitForm } from './validation';
 
 export function HabitCreateScreen() {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
+  const profile = useProfile();
+  // Defaults come from the person's own session lengths, so the form waits for them.
+  if (profile.isPending) {
+    return (
+      <Screen>
+        <LoadingView />
+      </Screen>
+    );
+  }
+  return <HabitCreateForm defaults={habitMinuteDefaults(profile.data)} />;
+}
+
+function HabitCreateForm({ defaults }: { defaults: { normal: number; minimum: number } }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const router = useRouter();
@@ -36,8 +55,8 @@ export function HabitCreateScreen() {
     resolver: zodResolver(habitSchema),
     defaultValues: {
       title: title ?? '',
-      normalMinutes: normal ?? '60',
-      minimumMinutes: minimum ?? '20',
+      normalMinutes: normal ?? String(defaults.normal),
+      minimumMinutes: minimum ?? String(defaults.minimum),
     },
   });
 
@@ -95,8 +114,9 @@ export function HabitCreateScreen() {
               label={t("Normal day (minutes)")}
               value={value}
               onChangeText={onChange}
-              placeholder="60"
+              placeholder={String(defaults.normal)}
               keyboardType="numeric"
+              selectTextOnFocus
               error={errors.normalMinutes?.message}
               testID="habit-normal"
             />
@@ -110,8 +130,9 @@ export function HabitCreateScreen() {
               label={t("Minimum day (minutes)")}
               value={value}
               onChangeText={onChange}
-              placeholder="20"
+              placeholder={String(defaults.minimum)}
               keyboardType="numeric"
+              selectTextOnFocus
               error={errors.minimumMinutes?.message}
               testID="habit-minimum"
             />
@@ -128,19 +149,21 @@ export function HabitCreateScreen() {
           loading={createHabit.isPending}
           testID="habit-submit"
         />
-        <Button
-          title={t("Describe in words")}
-          variant="secondary"
-          onPress={() =>
-            router.push(
-              `/ai-habit?${new URLSearchParams({
-                ...(goalId ? { goalId } : {}),
-                ...(areaId ? { areaId } : {}),
-              }).toString()}`,
-            )
-          }
-          testID="habit-ai"
-        />
+        {aiAssistantAvailable() ? (
+          <Button
+            title={t("Describe in words")}
+            variant="secondary"
+            onPress={() =>
+              router.push(
+                `/ai-habit?${new URLSearchParams({
+                  ...(goalId ? { goalId } : {}),
+                  ...(areaId ? { areaId } : {}),
+                }).toString()}`,
+              )
+            }
+            testID="habit-ai"
+          />
+        ) : null}
       </ScrollView>
     </Screen>
   );

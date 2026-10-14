@@ -13,17 +13,6 @@ import type {
   UpdateHabitPayload,
 } from './types';
 
-export function useAreaHabits(areaId: string | null) {
-  return useQuery({
-    queryKey: ['habits', 'byArea', areaId],
-    queryFn: async (): Promise<HabitDto[]> => {
-      const { planning } = await localRepositories();
-      return newestFirst(await planning.listHabits({ areaId, active: true }));
-    },
-    enabled: areaId !== null,
-  });
-}
-
 export function useGoalHabits(goalId: string | null) {
   return useQuery({
     queryKey: ['habits', 'byGoal', goalId],

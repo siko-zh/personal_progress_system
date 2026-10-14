@@ -7,8 +7,9 @@ import { renderWithClient } from '@/testing/render';
 import { SessionCompleteScreen } from './session-complete-screen';
 
 const mockBack = jest.fn();
+const mockDismissTo = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), back: mockBack }),
+  useRouter: () => ({ push: jest.fn(), back: mockBack, dismissTo: mockDismissTo }),
   useLocalSearchParams: () => ({
     sessionId: 'session-1',
     taskId: 'task-1',
@@ -43,6 +44,7 @@ describe('SessionCompleteScreen', () => {
   beforeEach(() => {
     useLocaleStore.setState({ locale: 'en' });
     mockBack.mockClear();
+    mockDismissTo.mockClear();
   });
 
   it('completes with a result, closes the task and shows the contribution moment', async () => {
@@ -74,17 +76,25 @@ describe('SessionCompleteScreen', () => {
     });
 
     fireEvent.press(await findByTestId('session-saved-done'));
-    expect(mockBack).toHaveBeenCalled();
+    // Back would land on the now empty timer screen; Today is the destination.
+    expect(mockDismissTo).toHaveBeenCalledWith('/');
+    expect(mockBack).not.toHaveBeenCalled();
   });
 
-  it('discards the session without recording effort', async () => {
+  it('discards the session only after explicit confirmation', async () => {
     const data = await seedRunningSession();
 
-    const { findByText } = await renderWithClient(<SessionCompleteScreen />);
+    const { findByText, findByTestId } = await renderWithClient(<SessionCompleteScreen />);
 
     fireEvent.press(await findByText('Discard session'));
+    expect(await findByText('Delete 52 min of work?')).toBeOnTheScreen();
+    expect(await data.repositories.tracking.getSession('session-1')).toMatchObject({
+      status: 'RUNNING',
+    });
 
-    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    fireEvent.press(await findByTestId('session-discard-confirm-button'));
+
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/'));
     expect(await data.repositories.tracking.getSession('session-1')).toMatchObject({
       status: 'ABANDONED',
       durationMinutes: null,

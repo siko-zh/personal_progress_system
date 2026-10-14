@@ -13,7 +13,7 @@ import { SectionLabel } from '@/components/section-label';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { spacing } from '@/theme/spacing';
-import { InvalidAiProposalError } from '@/local-data/ai/model';
+import { AiNotConfiguredError, InvalidAiProposalError } from '@/local-data/ai/model';
 import { useCreateHabit } from '@/features/habits/use-habits';
 import { useHabitProposal, type HabitProposalDto } from './use-ai';
 import { validateHabitProposal } from '@/local-data/ai/proposals';
@@ -197,7 +197,10 @@ export function AiHabitScreen() {
         ) : null}
 
         {proposalError ? (
-          <ErrorView message={proposalError} onRetry={onRetry} />
+          <ErrorView
+            message={proposalError}
+            onRetry={propose.error instanceof AiNotConfiguredError ? undefined : onRetry}
+          />
         ) : null}
 
         {proposal && !propose.isPending ? (

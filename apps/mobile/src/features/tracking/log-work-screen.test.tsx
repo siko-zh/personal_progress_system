@@ -38,6 +38,17 @@ describe('LogWorkScreen', () => {
     mockBack.mockClear();
   });
 
+  it('suggests the usual session length and localizes habit targets', async () => {
+    const data = await seed();
+    await data.repositories.workspace.update({ profile: { defaultSessionMinutes: 30 } });
+    useLocaleStore.setState({ locale: 'ru' });
+
+    const { findByTestId, findByText } = await renderWithClient(<LogWorkScreen />);
+
+    expect(await findByTestId('log-duration')).toHaveProp('value', '30');
+    expect(await findByText('60 мин · минимум 20 мин')).toBeOnTheScreen();
+  });
+
   it('logs work for a habit with duration and result into the local history', async () => {
     const data = await seed();
 

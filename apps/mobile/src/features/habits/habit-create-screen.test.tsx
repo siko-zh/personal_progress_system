@@ -25,6 +25,19 @@ describe('HabitCreateScreen', () => {
     mockBack.mockClear();
   });
 
+  it("suggests the person's own session lengths from onboarding", async () => {
+    const data = await seedArea();
+    await data.repositories.workspace.update({
+      profile: { defaultSessionMinutes: 30, minimumSessionMinutes: 10 },
+    });
+
+    const { findByTestId } = await renderWithClient(<HabitCreateScreen />);
+
+    expect(await findByTestId('habit-normal')).toHaveProp('value', '30');
+    expect(await findByTestId('habit-minimum')).toHaveProp('value', '10');
+    expect(await findByTestId('habit-normal')).toHaveProp('selectTextOnFocus', true);
+  });
+
   it('creates a TIME habit with targets in the chosen area', async () => {
     const data = await seedArea();
 

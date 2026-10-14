@@ -19,7 +19,9 @@ import { useLocaleStore } from '@/store/locale';
 import { getPlanningCopy } from '@/features/planning/copy';
 import { useSaveManualAvailability } from '@/features/planning/use-planning';
 import type { LocalAvailabilityKind } from '@/local-data/planning';
+import { AiNotConfiguredError } from '@/local-data/ai/model';
 import { validateAvailabilityProposal } from '@/local-data/ai/proposals';
+import { aiAssistantAvailable } from './availability';
 import { ProposalFields } from './proposal-fields';
 import {
   useAvailabilityParse,
@@ -225,62 +227,72 @@ export function AiAvailabilityScreen() {
           testID="manual-availability-save"
         />
 
-        <View style={styles.aiSection}>
-          <SectionLabel>{copy.aiOptional}</SectionLabel>
-          <ThemedText variant="small" color="textSecondary">{copy.aiNetworkNotice}</ThemedText>
-        </View>
+        {aiAssistantAvailable() ? (
+          <>
+            <View style={styles.aiSection}>
+              <SectionLabel>{copy.aiOptional}</SectionLabel>
+              <ThemedText variant="small" color="textSecondary">{copy.aiNetworkNotice}</ThemedText>
+            </View>
 
-        <Controller
-          control={control}
-          name="text"
-          render={({ field: { value, onChange } }) => (
-            <TextField
-              label={copy.describeOwnWords}
-              value={value}
-              onChangeText={onChange}
-              placeholder={copy.availabilityPlaceholder}
-              testID="ai-availability-input"
+            <Controller
+              control={control}
+              name="text"
+              render={({ field: { value, onChange } }) => (
+                <TextField
+                  label={copy.describeOwnWords}
+                  value={value}
+                  onChangeText={onChange}
+                  placeholder={copy.availabilityPlaceholder}
+                  testID="ai-availability-input"
+                />
+              )}
             />
-          )}
-        />
-        <Button
-          title={copy.understandSchedule}
-          onPress={handleSubmit(onSubmit)}
-          loading={parse.isPending}
-          testID="ai-availability-submit"
-        />
-
-        {parse.isPending ? (
-          <LoadingView text={copy.findingWindows} />
-        ) : null}
-
-        {proposalError ? <ErrorView message={proposalError} onRetry={onRetry} /> : null}
-
-        {proposal && !parse.isPending ? (
-          <View style={styles.group}>
-            <WindowList title={copy.availableWindows} windows={proposal.available} locale={locale} edit={editWindow('available')} />
-            <WindowList title={copy.preferredWindows} windows={proposal.preferred} locale={locale} edit={editWindow('preferred')} />
-            <WindowList title={copy.avoidWindows} windows={proposal.avoid} locale={locale} edit={editWindow('avoid')} />
-            <WindowList title={copy.fixedWindows} windows={proposal.fixed} locale={locale} edit={editWindow('fixed')} />
-            {proposal.constraints.map((constraint) => (
-              <ThemedText key={systemMessage(constraint)} variant="small" color="textSecondary">
-                {systemMessage(constraint)}
-              </ThemedText>
-            ))}
-            {serverError ? (
-              <ThemedText variant="small" color="statusError">
-                {serverError}
-              </ThemedText>
-            ) : null}
             <Button
-              title={copy.saveAvailability}
-              onPress={onSave}
-              loading={save.isPending}
-              testID="availability-save"
+              title={copy.understandSchedule}
+              onPress={handleSubmit(onSubmit)}
+              loading={parse.isPending}
+              testID="ai-availability-submit"
             />
-            <Button title={copy.edit} variant="secondary" onPress={() => setEditing(true)} testID="availability-edit" />
-            <Button title={copy.reject} variant="ghost" onPress={() => setProposal(null)} disabled={save.isPending} testID="availability-reject" />
-          </View>
+
+            {parse.isPending ? (
+              <LoadingView text={copy.findingWindows} />
+            ) : null}
+
+            {proposalError ? (
+              <ErrorView
+                message={proposalError}
+                // Retrying cannot help when no relay is set up on this device.
+                onRetry={parse.error instanceof AiNotConfiguredError ? undefined : onRetry}
+              />
+            ) : null}
+
+            {proposal && !parse.isPending ? (
+              <View style={styles.group}>
+                <WindowList title={copy.availableWindows} windows={proposal.available} locale={locale} edit={editWindow('available')} />
+                <WindowList title={copy.preferredWindows} windows={proposal.preferred} locale={locale} edit={editWindow('preferred')} />
+                <WindowList title={copy.avoidWindows} windows={proposal.avoid} locale={locale} edit={editWindow('avoid')} />
+                <WindowList title={copy.fixedWindows} windows={proposal.fixed} locale={locale} edit={editWindow('fixed')} />
+                {proposal.constraints.map((constraint) => (
+                  <ThemedText key={systemMessage(constraint)} variant="small" color="textSecondary">
+                    {systemMessage(constraint)}
+                  </ThemedText>
+                ))}
+                {serverError ? (
+                  <ThemedText variant="small" color="statusError">
+                    {serverError}
+                  </ThemedText>
+                ) : null}
+                <Button
+                  title={copy.saveAvailability}
+                  onPress={onSave}
+                  loading={save.isPending}
+                  testID="availability-save"
+                />
+                <Button title={copy.edit} variant="secondary" onPress={() => setEditing(true)} testID="availability-edit" />
+                <Button title={copy.reject} variant="ghost" onPress={() => setProposal(null)} disabled={save.isPending} testID="availability-reject" />
+              </View>
+            ) : null}
+          </>
         ) : null}
       </ScrollView>
     </Screen>

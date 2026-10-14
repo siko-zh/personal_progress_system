@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ActionRow } from '@/components/ui/action-row';
 import { SheetScreen } from '@/components/ui/sheet';
+import { aiAssistantAvailable } from '@/features/ai/availability';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticCommit } from '@/lib/haptics';
 import { t, useTranslation } from '@/lib/i18n';
@@ -74,11 +75,11 @@ export function QuickAddScreen() {
           testID="quick-start-focus"
         />
         <QuickAction
-          title={t('Schedule Focus Session')}
-          detail={t('Choose work and a free window in Calendar')}
-          icon="time-outline"
-          onPress={() => act(() => router.dismissTo('/calendar' as Href))}
-          testID="quick-schedule-focus"
+          title={t('Add habit')}
+          detail={t('A small regular action in a track')}
+          icon="repeat-outline"
+          onPress={() => act(() => router.push('/habits/new' as Href))}
+          testID="quick-add-habit"
         />
         <QuickAction
           title={t('Add Task')}
@@ -88,6 +89,13 @@ export function QuickAddScreen() {
           testID="quick-add-task"
         />
         <QuickAction
+          title={t('Schedule Focus Session')}
+          detail={t('Choose work and a free window in Calendar')}
+          icon="time-outline"
+          onPress={() => act(() => router.dismissTo('/calendar' as Href))}
+          testID="quick-schedule-focus"
+        />
+        <QuickAction
           title={t('Add Calendar Event')}
           detail={t('Protect a fixed commitment')}
           icon="calendar-outline"
@@ -95,9 +103,13 @@ export function QuickAddScreen() {
           testID="quick-add-event"
         />
         <QuickAction
-          title={t('Ask PPS')}
-          detail={t('Set availability with the planning assistant')}
-          icon="sparkles-outline"
+          title={t('Set free time')}
+          detail={
+            aiAssistantAvailable()
+              ? t('When you can work — by hand or in your own words')
+              : t('Set when you can work during the week')
+          }
+          icon="hourglass-outline"
           onPress={() => act(() => router.push('/ai-availability'))}
           testID="quick-ask-pps"
         />

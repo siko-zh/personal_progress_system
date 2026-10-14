@@ -47,6 +47,11 @@ export type LocalArea = LocalRecord & {
 };
 
 export type LocalTask = LocalRecord & {
+  /**
+   * Track (goal) the task belongs to. Derived from `areaId` when only a legacy
+   * area is given; the area is never shown as a separate level (spec §0.6).
+   */
+  goalId: string | null;
   areaId: string | null;
   habitId: string | null;
   title: string;
@@ -115,6 +120,7 @@ export type CreateLocalTask = Pick<LocalTask, 'title'> &
   Partial<
     Pick<
       LocalTask,
+      | 'goalId'
       | 'areaId'
       | 'habitId'
       | 'description'
@@ -130,6 +136,7 @@ export type CreateLocalTask = Pick<LocalTask, 'title'> &
 export type UpdateLocalTask = Partial<
   Pick<
     LocalTask,
+    | 'goalId'
     | 'areaId'
     | 'habitId'
     | 'title'
@@ -269,6 +276,7 @@ export function diffHabit(
 }
 
 export type LocalTaskFilter = {
+  goalId?: string | null;
   areaId?: string | null;
   habitId?: string | null;
   status?: LocalTaskStatus;
@@ -350,5 +358,35 @@ export class InvalidLocalPlanningDataError extends Error {
     super(message);
     this.name = 'InvalidLocalPlanningDataError';
   }
+}
+
+/** The track of a task or habit: an explicit track first, else its legacy area's. */
+export function resolveTaskGoalId(
+  goal: Pick<LocalGoal, 'id'> | null,
+  area: Pick<LocalArea, 'goalId'> | null,
+): string | null {
+  if (goal && area && area.goalId !== goal.id) {
+    throw new InvalidLocalPlanningDataError('Task area must belong to its track.');
+  }
+  return goal?.id ?? area?.goalId ?? null;
+}
+
+/**
+ * Which track an updated task should keep. An explicit track wins and drops a
+ * hidden legacy area of another track; moving to another legacy area without
+ * an explicit track re-derives the track from that area.
+ */
+export function taskLinkUpdate(
+  current: Pick<LocalTask, 'areaId'>,
+  updated: Pick<LocalTask, 'goalId' | 'areaId'>,
+  input: UpdateLocalTask,
+): { goalId: string | null; dropAreaOfOtherGoal: boolean } {
+  const explicitGoal = input.goalId !== undefined;
+  const movedToOtherArea =
+    input.areaId !== undefined && updated.areaId !== null && updated.areaId !== current.areaId;
+  return {
+    goalId: !explicitGoal && movedToOtherArea ? null : updated.goalId,
+    dropAreaOfOtherGoal: explicitGoal && input.areaId === undefined,
+  };
 }
 

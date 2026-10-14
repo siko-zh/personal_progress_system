@@ -110,7 +110,7 @@ function GoalTrajectoryCard({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.goal.title}. ${t("Open goal")}`}
+      accessibilityLabel={`${item.goal.title}. ${t("Open track")}`}
       onPress={onPress}
       testID={`progress-goal-${item.goal.id}`}
       style={[
@@ -128,9 +128,11 @@ function GoalTrajectoryCard({
         </View>
         <View style={styles.goalInfo}>
           <ThemedText variant="title" numberOfLines={2}>{item.goal.title}</ThemedText>
-          <ThemedText variant="small" color="textTertiary" numberOfLines={2}>
-            {item.goal.description ?? t("A direction built through repeated effort")}
-          </ThemedText>
+          {item.goal.description ? (
+            <ThemedText variant="small" color="textTertiary" numberOfLines={2}>
+              {item.goal.description}
+            </ThemedText>
+          ) : null}
         </View>
         <Ionicons name="chevron-forward" size={18} color={theme.colors.textTertiary} />
       </View>
@@ -152,7 +154,7 @@ function GoalTrajectoryCard({
       />
       <ThemedText variant="caption" color="textTertiary">
         {item.workMinutes > 0
-          ? t("{{0}}% of goal-linked focus · {{1}} sessions · {{2}} tasks", Math.round(share * 100), item.sessions, item.tasksCompleted)
+          ? t("{{0}}% of focus in tracks · {{1}} sessions · {{2}} tasks", Math.round(share * 100), item.sessions, item.tasksCompleted)
           : t("No linked effort yet")}
       </ThemedText>
     </Pressable>
@@ -264,7 +266,7 @@ export function ProgressScreen() {
           <View style={styles.header}>
             <ThemedText variant="section" color="accentPrimary">{t("Progress")}</ThemedText>
             <ThemedText variant="feature">{t("What you have built")}</ThemedText>
-            <ThemedText variant="small" color="textTertiary">{t("Accumulated effort and goal trajectories.")}</ThemedText>
+            <ThemedText variant="small" color="textTertiary">{t("Accumulated effort and track trajectories.")}</ThemedText>
           </View>
           <Pressable
             accessibilityRole="button"
@@ -336,7 +338,18 @@ export function ProgressScreen() {
         />
 
         <View style={styles.group}>
-          <SectionHeading>{t("Goals in progress")}</SectionHeading>
+          <View style={styles.sectionRow}>
+            <SectionHeading>{t("Tracks in progress")}</SectionHeading>
+            {goalProgress.length > 0 ? (
+              <Button
+                title={t("All tracks")}
+                variant="ghost"
+                size="sm"
+                onPress={() => router.push('/goals')}
+                testID="open-all-tracks"
+              />
+            ) : null}
+          </View>
           {goalProgress.length > 0 ? goalProgress.map((item) => (
               <GoalTrajectoryCard
                 key={item.goal.id}
@@ -348,14 +361,14 @@ export function ProgressScreen() {
               <EmptyState
                 headline={t("Name the direction you want to build.")}
                 body={t("Habits, tasks and every focused session will gather beneath it.")}
-                actions={<Button title={t("Create your first goal")} onPress={() => router.push('/goals/new')} fullWidth />}
+                actions={<Button title={t("Create your first track")} onPress={() => router.push('/goals/new')} fullWidth />}
               />
             )}
         </View>
 
         <View style={styles.group}>
           <SectionHeading>{t("Recent milestones")}</SectionHeading>
-          <ThemedText variant="small" color="textTertiary">{t("Recorded results from goal-linked focus sessions.")}</ThemedText>
+          <ThemedText variant="small" color="textTertiary">{t("Recorded results from focus sessions in your tracks.")}</ThemedText>
           {sessions.isPending ? (
             <ThemedText variant="small" color="textTertiary">{t("Loading history…")}</ThemedText>
           ) : sessions.isError ? (
@@ -363,7 +376,7 @@ export function ProgressScreen() {
           ) : milestones.length > 0 ? (
             milestones.map((session) => <MilestoneRow key={session.id} session={session} />)
           ) : (
-            <ThemedText variant="small" color="textSecondary">{t("Complete a goal-linked focus session and record a result to create your first milestone.")}</ThemedText>
+            <ThemedText variant="small" color="textSecondary">{t("Complete a focus session in a track and record a result to create your first milestone.")}</ThemedText>
           )}
         </View>
 
@@ -397,6 +410,7 @@ const styles = StyleSheet.create({
   },
   header: { flex: 1, gap: 3 },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   settingsButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   group: {
     gap: 10,

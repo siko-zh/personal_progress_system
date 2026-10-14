@@ -338,6 +338,32 @@ export const LOCAL_MIGRATIONS: readonly LocalMigration[] = [
       `);
     },
   },
+  {
+    // Spec v3.2 §0.6: a track (goal) is the single grouping level. Tasks link to
+    // it directly; legacy area links are resolved once into the track they meant.
+    version: 5,
+    name: 'link_tasks_to_goals',
+    up: async (database) => {
+      await database.exec(`
+        ALTER TABLE local_tasks ADD COLUMN goal_id TEXT
+          REFERENCES local_goals(id) ON DELETE RESTRICT;
+
+        UPDATE local_tasks
+          SET goal_id = (
+            SELECT area.goal_id FROM local_areas area WHERE area.id = local_tasks.area_id
+          )
+          WHERE goal_id IS NULL AND area_id IS NOT NULL;
+
+        UPDATE local_habits
+          SET goal_id = (
+            SELECT area.goal_id FROM local_areas area WHERE area.id = local_habits.area_id
+          )
+          WHERE goal_id IS NULL AND area_id IS NOT NULL;
+
+        CREATE INDEX IF NOT EXISTS ix_local_tasks_goal ON local_tasks (goal_id);
+      `);
+    },
+  },
 ];
 
 export const LOCAL_SCHEMA_VERSION = LOCAL_MIGRATIONS.at(-1)?.version ?? 0;

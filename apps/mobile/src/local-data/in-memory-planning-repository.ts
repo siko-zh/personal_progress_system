@@ -3,6 +3,8 @@ import {
   diffHabit,
   InvalidLocalPlanningDataError,
   LocalPlanningEntityNotFoundError,
+  resolveTaskGoalId,
+  taskLinkUpdate,
   type LocalHabitRevision,
   type LocalHabitRevisionSource,
   type CreateLocalArea,
@@ -160,6 +162,7 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
     return sorted(
       [...this.tasks.values()].filter(
         (task) =>
+          (filter.goalId === undefined || task.goalId === filter.goalId) &&
           (filter.areaId === undefined || task.areaId === filter.areaId) &&
           (filter.habitId === undefined || task.habitId === filter.habitId) &&
           (!filter.status || task.status === filter.status),
@@ -177,18 +180,24 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
   }
 
   async createTasks(inputs: readonly CreateLocalTask[]): Promise<LocalTask[]> {
-    for (const input of inputs) {
-      this.validateTaskLinks(input.areaId ?? null, input.habitId ?? null);
+    const goalIds = inputs.map((input) => {
+      const goalId = this.validateTaskLinks(
+        input.goalId ?? null,
+        input.areaId ?? null,
+        input.habitId ?? null,
+      );
       requireTitle(input.title);
       assertTaskDurations(input);
       assertScheduleOrder(input.scheduledStart ?? null, input.scheduledEnd ?? null);
-    }
+      return goalId;
+    });
 
-    const tasks = inputs.map((input): LocalTask => {
+    const tasks = inputs.map((input, index): LocalTask => {
       const now = this.clock();
       return {
         id: this.idFactory(),
         workspaceId: this.workspaceId,
+        goalId: goalIds[index] ?? null,
         areaId: input.areaId ?? null,
         habitId: input.habitId ?? null,
         title: requireTitle(input.title),
@@ -221,7 +230,12 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
       updated.scheduleSource = null;
     }
     updated.updatedAt = now;
-    this.validateTaskLinks(updated.areaId, updated.habitId);
+    const links = taskLinkUpdate(current, updated, input);
+    if (links.dropAreaOfOtherGoal && updated.areaId) {
+      const area = this.require(this.areas, 'Area', updated.areaId);
+      if (area.goalId !== updated.goalId) updated.areaId = null;
+    }
+    updated.goalId = this.validateTaskLinks(links.goalId, updated.areaId, updated.habitId);
     this.validateTask(updated);
     this.tasks.set(id, updated);
     return copy(updated);
@@ -244,12 +258,12 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
   }
 
   async createHabit(input: CreateLocalHabit): Promise<LocalHabit> {
-    this.validateHabitLinks(input.goalId ?? null, input.areaId ?? null);
+    const goalId = this.validateHabitLinks(input.goalId ?? null, input.areaId ?? null);
     const now = this.clock();
     const habit: LocalHabit = {
       id: this.idFactory(),
       workspaceId: this.workspaceId,
-      goalId: input.goalId ?? null,
+      goalId,
       areaId: input.areaId ?? null,
       title: requireTitle(input.title),
       description: input.description ?? null,
@@ -434,16 +448,25 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
     assertScheduleOrder(task.scheduledStart, task.scheduledEnd);
   }
 
-  private validateTaskLinks(areaId: string | null, habitId: string | null): void {
-    if (areaId) this.require(this.areas, 'Area', areaId);
+  /** Validates task links and returns the track the task belongs to. */
+  private validateTaskLinks(
+    goalId: string | null,
+    areaId: string | null,
+    habitId: string | null,
+  ): string | null {
+    const goal = goalId ? this.require(this.goals, 'Goal', goalId) : null;
+    const area = areaId ? this.require(this.areas, 'Area', areaId) : null;
     if (habitId) this.require(this.habits, 'Habit', habitId);
+    return resolveTaskGoalId(goal, area);
   }
 
-  private validateHabitLinks(goalId: string | null, areaId: string | null): void {
+  /** Validates habit links and returns its track: explicit, else the legacy area's. */
+  private validateHabitLinks(goalId: string | null, areaId: string | null): string | null {
     const goal = goalId ? this.require(this.goals, 'Goal', goalId) : null;
     const area = areaId ? this.require(this.areas, 'Area', areaId) : null;
     if (goal && area && area.goalId !== goal.id) {
       throw new InvalidLocalPlanningDataError('Habit area must belong to its goal.');
     }
+    return goal?.id ?? area?.goalId ?? null;
   }
 }

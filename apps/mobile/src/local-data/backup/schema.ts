@@ -35,7 +35,7 @@ export const BACKUP_TABLE_SCHEMAS = {
     frequency_type: z.enum(['DAILY', 'WEEKLY', 'TIMES_PER_WEEK', 'TIMES_PER_MONTH']),
     frequency_config: json('object').nullable(), normal_target: positive.nullable(), minimum_target: positive.nullable(),
     target_unit: z.enum(['MINUTES', 'HOURS', 'TASKS', 'TIMES']).nullable(), preferred_time_windows: json('array'), avoid_time_windows: json('array'), priority, active: flag }),
-  local_tasks: z.strictObject({ ...common, area_id: id.nullable(), habit_id: id.nullable(), title, description: nullableText,
+  local_tasks: z.strictObject({ ...common, goal_id: id.nullable(), area_id: id.nullable(), habit_id: id.nullable(), title, description: nullableText,
     task_type: z.enum(['DEEP_WORK', 'LIGHT_WORK', 'ROUTINE']), estimated_minutes: positive.nullable(), minimum_minutes: positive.nullable(),
     scheduled_start: instant.nullable(), scheduled_end: instant.nullable(), schedule_source: z.enum(['MANUAL', 'AI_PROPOSAL']).nullable(),
     status: z.enum(['TODO', 'IN_PROGRESS', 'COMPLETED', 'SKIPPED', 'CANCELLED', 'ARCHIVED']), priority, skip_reason: skipReason.nullable(), completed_at: instant.nullable() }),
@@ -78,13 +78,41 @@ const domainShape = {
   local_habit_revisions: z.array(BACKUP_TABLE_SCHEMAS.local_habit_revisions),
 };
 const countsShape = Object.fromEntries(BACKUP_TABLES.map((table) => [table, nonnegative])) as Record<BackupTable, typeof nonnegative>;
-export const BACKUP_SCHEMA = z.strictObject({
-  format: z.literal('pps-backup'), schema_version: z.literal(1), database_schema_version: z.literal(LOCAL_SCHEMA_VERSION),
+const documentShape = {
+  format: z.literal('pps-backup'), schema_version: z.literal(1),
   exported_at: instant, app_version: z.string().min(1).max(100),
   workspace: z.strictObject({ record: WORKSPACE_SCHEMA, profile: PROFILE_SCHEMA, theme_mode: z.enum(['system', 'light', 'dark']) }),
-  domain_data: z.strictObject(domainShape),
   integrity: z.strictObject({ algorithm: z.literal('SHA-256'), checksum: z.string().regex(/^[a-f0-9]{64}$/), counts: z.strictObject(countsShape) }),
+};
+export const BACKUP_SCHEMA = z.strictObject({
+  ...documentShape, database_schema_version: z.literal(LOCAL_SCHEMA_VERSION), domain_data: z.strictObject(domainShape),
 });
+
+/** Database schema 4 differs only by tasks without the direct `goal_id` track link. */
+export const LEGACY_V4_DATABASE_SCHEMA_VERSION = 4;
+export const BACKUP_SCHEMA_V4 = z.strictObject({
+  ...documentShape, database_schema_version: z.literal(LEGACY_V4_DATABASE_SCHEMA_VERSION),
+  domain_data: z.strictObject({ ...domainShape, local_tasks: z.array(BACKUP_TABLE_SCHEMAS.local_tasks.omit({ goal_id: true })) }),
+});
+
+/**
+ * Upgrades a verified schema-4 document in memory: each task gets the track of
+ * its legacy area, exactly like local migration 5. Integrity stays the one that
+ * was verified against the original file; the document is only read for restore.
+ */
+export function upgradeV4Document(document: z.infer<typeof BACKUP_SCHEMA_V4>): BackupDocument {
+  const areaGoals = new Map(document.domain_data.local_areas.map((area) => [area.id, area.goal_id]));
+  const local_tasks = document.domain_data.local_tasks.map((task) => ({
+    ...task, goal_id: task.area_id === null ? null : (areaGoals.get(task.area_id) ?? null),
+  }));
+  const local_habits = document.domain_data.local_habits.map((habit) => ({
+    ...habit, goal_id: habit.goal_id ?? (habit.area_id === null ? null : (areaGoals.get(habit.area_id) ?? null)),
+  }));
+  return {
+    ...document, database_schema_version: LOCAL_SCHEMA_VERSION,
+    domain_data: { ...document.domain_data, local_tasks, local_habits },
+  } as BackupDocument;
+}
 
 /** Sorted object keys, unchanged array order, UTF-8 JSON digested by the platform port. */
 export function canonicalJson(value: unknown): string {
@@ -124,8 +152,11 @@ export function validateBackupRelations(snapshot: BackupSnapshot): void {
   for (const row of data.local_habits) {
     ref('local_goals', row.goal_id); ref('local_areas', row.area_id); order(row.minimum_target, row.normal_target);
   }
+  const areaGoals = new Map(data.local_areas.map((area) => [area.id, area.goal_id]));
   for (const row of data.local_tasks) {
-    ref('local_areas', row.area_id); ref('local_habits', row.habit_id); order(row.minimum_minutes, row.estimated_minutes);
+    ref('local_goals', row.goal_id); ref('local_areas', row.area_id); ref('local_habits', row.habit_id); order(row.minimum_minutes, row.estimated_minutes);
+    // A legacy area may only point to the task's own track (spec §0.6).
+    if (row.goal_id !== null && row.area_id !== null && areaGoals.get(row.area_id) !== row.goal_id) fail();
     if ((row.scheduled_start === null) !== (row.scheduled_end === null)) fail();
     if (row.scheduled_start !== null && Date.parse(String(row.scheduled_end)) <= Date.parse(String(row.scheduled_start))) fail();
     if ((row.status !== 'COMPLETED' && row.completed_at !== null) || (row.status !== 'SKIPPED' && row.skip_reason !== null)) fail();

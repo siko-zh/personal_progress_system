@@ -78,8 +78,8 @@ export async function loadEvidence(
   };
 }
 
-export function activeGoalCount(goals: readonly LocalGoal[]): number {
-  return goals.filter((goal) => goal.status === 'ACTIVE').length;
+export function activeGoalIds(goals: readonly LocalGoal[]): Set<string> {
+  return new Set(goals.filter((goal) => goal.status === 'ACTIVE').map((goal) => goal.id));
 }
 
 export type MomentumSummary = {
@@ -94,7 +94,7 @@ export type MomentumSummary = {
 
 /** Daily scores for consecutive dates ending on `to`, never before history start. */
 export function scoresUntil(evidence: LocalEvidence, to: string, days: number): number[] {
-  const activeGoals = activeGoalCount(evidence.goals);
+  const activeGoals = activeGoalIds(evidence.goals);
   const scores: number[] = [];
   for (let offset = days - 1; offset >= 0; offset -= 1) {
     const date = addDays(to, -offset);
@@ -117,7 +117,7 @@ export function summarizeMomentum(evidence: LocalEvidence): MomentumSummary {
   if (daysBetween(evidence.from, today) < 59) {
     throw new Error('Momentum summary needs at least 60 days of evidence.');
   }
-  const activeGoals = activeGoalCount(evidence.goals);
+  const activeGoals = activeGoalIds(evidence.goals);
   const current = momentumForDate(evidence.activity, today, activeGoals);
   const weekAgo = momentumForDate(evidence.activity, addDays(today, -7), activeGoals);
   const scores = scoresUntil(evidence, today, 30);

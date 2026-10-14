@@ -1,7 +1,7 @@
 import type { LocalDataContext } from '@/local-data/bootstrap';
 import { emptyActivity } from '@/local-data/progress/activity';
 import {
-  activeGoalCount,
+  activeGoalIds,
   loadEvidence,
   localToday,
   momentumWindow,
@@ -73,7 +73,7 @@ export async function loadHeatmap(
     from: addDays(from, -MOMENTUM_ALGORITHM.inactiveLookbackDays),
     to,
   });
-  const activeGoals = activeGoalCount(evidence.goals);
+  const activeGoals = activeGoalIds(evidence.goals);
 
   const days: HeatmapDayDto[] = [];
   for (let date = from; date <= to; date = addDays(date, 1)) {

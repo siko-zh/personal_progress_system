@@ -1,4 +1,5 @@
 import { fireEvent, waitFor } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 import { withLocalData } from '@/local-data/access';
 import { setupTestLocalData } from '@/local-data/testing/native-mock';
@@ -116,15 +117,39 @@ describe('backup settings', () => {
     await fireEvent.press(screen.getByTestId('backup-delete'));
     const checkbox = screen.getByRole('checkbox');
     expect(checkbox.props.accessibilityState).toMatchObject({ checked: false, disabled: false });
+    expect(checkbox).not.toBeChecked();
     expect(checkbox.props.accessibilityLabel).toBe(locale === 'ru'
       ? 'Я понимаю, что текущие локальные данные будут заменены или удалены.'
       : 'I understand that my current local data will be replaced or deleted.');
     expect(screen.getByTestId('backup-confirm')).toBeDisabled();
     await fireEvent.press(checkbox);
     expect(screen.getByRole('checkbox').props.accessibilityState.checked).toBe(true);
+    expect(screen.getByRole('checkbox')).toBeChecked();
     expect(screen.getByTestId('backup-confirm')).toBeEnabled();
     await fireEvent.press(screen.getByTestId('backup-cancel'));
     expect((await withLocalData(({ repositories }) => repositories.planning.listGoals()))[0].title).toBe('Keep me');
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('toggles acknowledgement with Space on web without scrolling or repeated toggles', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'web');
+    try {
+      const screen = await renderWithClient(<DataSettingsScreen />);
+      await fireEvent.press(screen.getByTestId('backup-delete'));
+      const preventDefault = jest.fn();
+      await fireEvent(screen.getByRole('checkbox'), 'keyDown', { key: ' ', preventDefault });
+      expect(preventDefault).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('checkbox')).toBeChecked();
+      expect(screen.getByTestId('backup-confirm')).toBeEnabled();
+      await fireEvent(screen.getByRole('checkbox'), 'keyDown', { key: ' ', repeat: true, preventDefault });
+      expect(screen.getByRole('checkbox')).toBeChecked();
+      await fireEvent(screen.getByRole('checkbox'), 'keyDown', { key: 'Spacebar', preventDefault });
+      expect(screen.getByRole('checkbox')).not.toBeChecked();
+      expect(screen.getByTestId('backup-confirm')).toBeDisabled();
+      await fireEvent.press(screen.getByTestId('backup-cancel'));
+      expect((await withLocalData(({ repositories }) => repositories.planning.listGoals()))[0].title).toBe('Keep me');
+    } finally {
+      platform.restore();
+    }
   });
 });

@@ -38,13 +38,14 @@ export function countsAsHabitProgress(entry: LocalHabitEntry): boolean {
   return entry.status === 'DONE' || entry.status === 'MINIMUM';
 }
 
-/** Resolves the goal a task contributes to through its area. */
+/** Resolves the goal (track) a task contributes to: direct link first, then legacy area. */
 export function taskGoalId(
-  task: Pick<LocalTask, 'areaId'> | undefined,
+  task: Pick<LocalTask, 'goalId' | 'areaId'> | undefined,
   areaGoals: ReadonlyMap<string, string>,
 ): string | null {
-  if (!task?.areaId) return null;
-  return areaGoals.get(task.areaId) ?? null;
+  if (!task) return null;
+  if (task.goalId) return task.goalId;
+  return task.areaId ? (areaGoals.get(task.areaId) ?? null) : null;
 }
 
 /** Resolves the goal a habit contributes to: direct goal first, then area goal. */

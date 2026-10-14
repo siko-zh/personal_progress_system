@@ -32,7 +32,7 @@ describe('GoalCreateScreen', () => {
     const { findByText, findByTestId } = await renderWithClient(<GoalCreateScreen />);
 
     fireEvent.changeText(await findByTestId('goal-title'), '  Java Backend  ');
-    fireEvent.press(await findByText('Create goal'));
+    fireEvent.press(await findByText('Create track'));
 
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(await data.repositories.planning.listGoals()).toEqual([
@@ -45,7 +45,7 @@ describe('GoalCreateScreen', () => {
 
     const { findByText } = await renderWithClient(<GoalCreateScreen />);
 
-    fireEvent.press(await findByText('Create goal'));
+    fireEvent.press(await findByText('Create track'));
 
     expect(await findByText('Enter a title')).toBeOnTheScreen();
     expect(await data.repositories.planning.listGoals()).toEqual([]);
@@ -57,7 +57,7 @@ describe('GoalCreateScreen', () => {
     const { findByText, findByTestId } = await renderWithClient(<GoalCreateScreen />);
 
     fireEvent.changeText(await findByTestId('goal-title'), 'x');
-    fireEvent.press(await findByText('Create goal'));
+    fireEvent.press(await findByText('Create track'));
 
     expect(await findByText('Disk is full')).toBeOnTheScreen();
     expect(mockBack).not.toHaveBeenCalled();

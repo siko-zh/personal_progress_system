@@ -344,11 +344,12 @@ export class InMemoryLocalTrackingRepository implements LocalTrackingRepository 
 
     const taskArea = task?.areaId ? await this.planning.getArea(task.areaId) : null;
     const habitArea =
-      !taskArea && !habit?.goalId && habit?.areaId
+      !task?.goalId && !taskArea && !habit?.goalId && habit?.areaId
         ? await this.planning.getArea(habit.areaId)
         : null;
     const area = taskArea ?? habitArea;
-    const goalId = taskArea?.goalId ?? habit?.goalId ?? habitArea?.goalId ?? null;
+    const goalId =
+      task?.goalId ?? taskArea?.goalId ?? habit?.goalId ?? habitArea?.goalId ?? null;
     const goal = goalId ? await this.planning.getGoal(goalId) : null;
     return { task, habit, area, goal };
   }

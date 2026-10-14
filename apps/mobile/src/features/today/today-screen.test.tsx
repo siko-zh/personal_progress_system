@@ -102,6 +102,36 @@ describe('TodayScreen', () => {
     expect(await findByText('Ready to move')).toBeOnTheScreen();
   });
 
+  it('guides an existing goal without actions to its first habit instead of a new goal', async () => {
+    await seedToday({ habit: false, scheduledTask: false, goalTitle: 'Become a backend developer' });
+
+    const { findByTestId, findByText, queryByTestId } = await renderWithClient(<TodayScreen />);
+
+    expect(await findByText('“Become a backend developer” is waiting for its first step.')).toBeOnTheScreen();
+    expect(queryByTestId('empty-create-goal')).toBeNull();
+    fireEvent.press(await findByTestId('empty-goal-add-habit'));
+    expect(mockPush).toHaveBeenCalledWith('/habits/new?goalId=goal-1');
+  });
+
+  it('greets the person by the name given in onboarding', async () => {
+    const data = await seedToday();
+    await data.repositories.workspace.update({ profile: { displayName: 'Алекс' } });
+
+    const { findByText } = await renderWithClient(<TodayScreen />);
+
+    // 09:30 UTC — morning in the test device timezone.
+    expect(await findByText(/, Алекс$/)).toBeOnTheScreen();
+  });
+
+  it('opens the track from the current action', async () => {
+    await seedToday({ scheduledTask: false });
+
+    const { findByTestId } = await renderWithClient(<TodayScreen />);
+
+    fireEvent.press(await findByTestId('today-now-habit-contribution'));
+    expect(mockPush).toHaveBeenCalledWith('/goals?goalId=goal-1');
+  });
+
   it('shows an error with retry when the local database fails', async () => {
     await seedToday();
     failLocalData();

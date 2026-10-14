@@ -101,7 +101,7 @@ describe('Momentum v1.0 (docs/analytics/momentum-spec.md)', () => {
       '2026-09-19': { workMinutes: 120, goals: new Set(['goal-1']) },
     });
 
-    const momentum = momentumForDate(activity, '2026-09-19', 2);
+    const momentum = momentumForDate(activity, '2026-09-19', new Set(['goal-1', 'goal-2']));
 
     // 4 active days of 7, one missed day before → recovery 8, half the goals touched.
     expect(momentum.consistencyScore).toBeCloseTo((15 * 4) / 7, 5);
@@ -110,5 +110,15 @@ describe('Momentum v1.0 (docs/analytics/momentum-spec.md)', () => {
     expect(streakEndingOn(activity, '2026-09-19')).toBe(1);
     expect(streakEndingOn(activity, '2026-09-17')).toBe(3);
     expect(streakEndingOn(activity, '2026-09-18')).toBe(0);
+  });
+
+  it('ignores archived goals in both coverage numerator and denominator', () => {
+    const activity = activityOf({
+      '2026-09-19': { workMinutes: 30, goals: new Set(['goal-archived']) },
+    });
+
+    // Work on a goal archived later no longer counts as coverage of the active goal.
+    expect(momentumForDate(activity, '2026-09-19', new Set(['goal-1'])).goalScore).toBe(0);
+    expect(momentumForDate(activity, '2026-09-19', new Set()).goalScore).toBe(0);
   });
 });

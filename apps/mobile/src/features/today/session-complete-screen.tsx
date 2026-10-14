@@ -1,6 +1,6 @@
 import { t, useTranslation, errorMessage } from '@/lib/i18n';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -52,12 +52,15 @@ export function SessionCompleteScreen() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [saved, setSaved] = useState<WorkSessionDto | null>(null);
   const [completeTask, setCompleteTask] = useState(false);
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const { control, handleSubmit } = useForm<ResultForm>({
     resolver: zodResolver(resultSchema),
     defaultValues: { result: '' },
   });
   const busy = completeSession.isPending || abandonSession.isPending;
   const target = sessionTitle ?? habitTitle ?? taskTitle ?? null;
+  // The finished session no longer has a running timer screen to go back to.
+  const goToToday = () => router.dismissTo('/' as Href);
 
   const onSave = (values: ResultForm) => {
     if (!sessionId) return;
@@ -79,7 +82,7 @@ export function SessionCompleteScreen() {
     if (!sessionId) return;
     setServerError(null);
     abandonSession.mutate(sessionId, {
-      onSuccess: () => router.back(),
+      onSuccess: goToToday,
       onError: (error) =>
         setServerError(error instanceof Error ? errorMessage(error) : t("Discard failed")),
     });
@@ -99,7 +102,7 @@ export function SessionCompleteScreen() {
           testID="session-saved-moment">
           <Button
             title={t("Back to Today")}
-            onPress={() => router.back()}
+            onPress={goToToday}
             testID="session-saved-done"
             fullWidth
           />
@@ -201,15 +204,47 @@ export function SessionCompleteScreen() {
             testID="session-save"
             fullWidth
           />
-          <Button
-            title={t("Discard session")}
-            variant="ghost"
-            onPress={onDiscard}
-            loading={abandonSession.isPending}
-            disabled={busy}
-            testID="session-discard"
-            fullWidth
-          />
+          {confirmingDiscard ? (
+            <View
+              style={[
+                styles.confirm,
+                { borderColor: theme.colors.statusError, borderRadius: theme.radius.md },
+              ]}
+              testID="session-discard-confirm">
+              <ThemedText variant="subtitle">
+                {durationLabel ? t("Delete {{0}} of work?", durationLabel) : t("Delete this session?")}
+              </ThemedText>
+              <ThemedText variant="small" color="textSecondary">
+                {t("It will not count toward your progress. This cannot be undone.")}
+              </ThemedText>
+              <Button
+                title={t("Delete session")}
+                variant="danger"
+                onPress={onDiscard}
+                loading={abandonSession.isPending}
+                disabled={busy}
+                testID="session-discard-confirm-button"
+                fullWidth
+              />
+              <Button
+                title={t("Keep session")}
+                variant="ghost"
+                onPress={() => setConfirmingDiscard(false)}
+                disabled={busy}
+                fullWidth
+              />
+            </View>
+          ) : (
+            <Button
+              title={t("Discard session")}
+              variant="dangerGhost"
+              onPress={() => setConfirmingDiscard(true)}
+              disabled={busy}
+              testID="session-discard"
+              fullWidth
+              style={styles.discard}
+            />
+          )}
         </View>
       </ScrollView>
     </Screen>
@@ -224,4 +259,7 @@ const styles = StyleSheet.create({
   resultBlock: { gap: spacing.sm },
   completeTask: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
   actions: { gap: spacing.sm, marginTop: 'auto' },
+  // Keeps the destructive action out of thumb reach of "Save contribution".
+  discard: { marginTop: spacing.lg },
+  confirm: { gap: spacing.sm, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth },
 });

@@ -78,19 +78,15 @@ describe('AiAvailabilityScreen', () => {
     ]);
   });
 
-  it('explains that AI is optional when no relay is configured', async () => {
+  it('offers only the manual form when no relay is configured', async () => {
     await setupTestLocalData();
 
-    const { findByText, findByTestId } = await renderWithClient(<AiAvailabilityScreen />);
+    const { findByTestId, queryByTestId } = await renderWithClient(<AiAvailabilityScreen />);
 
-    fireEvent.changeText(await findByTestId('ai-availability-input'), 'Monday after 13:00');
-    fireEvent.press(await findByTestId('ai-availability-submit'));
-
-    expect(
-      await findByText(
-        'The planning assistant is not set up on this device. You can still plan manually.',
-      ),
-    ).toBeOnTheScreen();
+    // Spec §0.6: without a relay the assistant is not offered at all, not offered and then failing.
+    expect(await findByTestId('manual-availability-save')).toBeOnTheScreen();
+    expect(queryByTestId('ai-availability-input')).toBeNull();
+    expect(queryByTestId('ai-availability-submit')).toBeNull();
   });
 
   it('creates recurring availability manually without an AI relay', async () => {

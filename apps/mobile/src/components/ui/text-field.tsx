@@ -10,10 +10,14 @@ export type TextFieldProps = {
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
+  /** Short explanation under the field; hidden while an error is shown. */
+  hint?: string;
   error?: string;
   secureTextEntry?: boolean;
   editable?: boolean;
   keyboardType?: TextInputProps['keyboardType'];
+  /** Typing replaces a suggested value instead of appending to it ("45" → "4530"). */
+  selectTextOnFocus?: boolean;
   multiline?: boolean;
   numberOfLines?: number;
   testID?: string;
@@ -24,10 +28,12 @@ export function TextField({
   value,
   onChangeText,
   placeholder,
+  hint,
   error,
   secureTextEntry = false,
   editable = true,
   keyboardType,
+  selectTextOnFocus,
   multiline = false,
   numberOfLines,
   testID,
@@ -62,6 +68,7 @@ export function TextField({
         secureTextEntry={secureTextEntry}
         editable={editable}
         keyboardType={keyboardType}
+        selectTextOnFocus={selectTextOnFocus}
         multiline={multiline}
         numberOfLines={numberOfLines}
         textAlignVertical={multiline ? 'top' : 'center'}
@@ -89,6 +96,10 @@ export function TextField({
           style={styles.label}
           accessibilityLiveRegion="polite">
           {systemMessage(error)}
+        </ThemedText>
+      ) : hint ? (
+        <ThemedText variant="small" color="textSecondary" style={styles.label}>
+          {hint}
         </ThemedText>
       ) : null}
     </View>

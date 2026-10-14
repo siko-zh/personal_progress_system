@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
@@ -70,6 +70,14 @@ export function DataSettingsScreen() {
     cancel(); await refresh(); router.replace('/onboarding');
   });
   const warning = importFile || deleting;
+  // React Native Web activates Space for button roles, but not checkbox roles.
+  const checkboxKeyboardProps = Platform.OS === 'web' ? {
+    onKeyDown: (event: { key: string; repeat?: boolean; preventDefault: () => void }) => {
+      if (event.key !== ' ' && event.key !== 'Spacebar') return;
+      event.preventDefault();
+      if (!busy && !event.repeat) setConfirmed((value) => !value);
+    },
+  } : {};
 
   return <Screen><ScrollView contentContainerStyle={styles.content}>
     <Button title={t('Back')} variant="ghost" onPress={() => router.back()} disabled={busy} />
@@ -79,7 +87,7 @@ export function DataSettingsScreen() {
     {!warning ? <>
       <View style={styles.section}>
         <ThemedText variant="subtitle">{t('Keep a copy')}</ThemedText>
-        <ThemedText variant="small" color="textSecondary">{t('Includes your profile, settings, goals, habits, tasks, availability and tracking history. No keys or temporary caches.')}</ThemedText>
+        <ThemedText variant="small" color="textSecondary">{t('Includes your profile, settings, tracks, habits, tasks, availability and tracking history. No keys or temporary caches.')}</ThemedText>
         <Button title={t('Export backup')} onPress={() => void exporting()} disabled={busy} testID="backup-export" />
       </View>
       <View style={styles.section}>
@@ -98,13 +106,15 @@ export function DataSettingsScreen() {
         <ThemedText variant="small">{importFile.name}</ThemedText>
         <ThemedText variant="small">{t('Exported: {{0}}', new Date(importFile.preview.document.exported_at).toLocaleString(importFile.preview.document.workspace.record.locale))}</ThemedText>
         <ThemedText variant="small">{t('Records: {{0}}', importFile.preview.totalRecords)}</ThemedText>
-        <ThemedText variant="small">{t('Goals: {{0}} · habits: {{1}} · tasks: {{2}}', importFile.preview.counts.local_goals, importFile.preview.counts.local_habits, importFile.preview.counts.local_tasks)}</ThemedText>
+        <ThemedText variant="small">{t('Tracks: {{0}} · habits: {{1}} · tasks: {{2}}', importFile.preview.counts.local_goals, importFile.preview.counts.local_habits, importFile.preview.counts.local_tasks)}</ThemedText>
         <ThemedText variant="small">{t('Sessions: {{0}} · habit entries: {{1}} · revisions: {{2}}', importFile.preview.counts.local_work_sessions, importFile.preview.counts.local_habit_entries, importFile.preview.counts.local_habit_revisions)}</ThemedText>
         <ThemedText variant="small">{t('Areas: {{0}} · availability rules: {{1}} · fixed commitments: {{2}}', importFile.preview.counts.local_areas, importFile.preview.counts.local_availability_rules, importFile.preview.counts.local_fixed_commitments)}</ThemedText>
         <ThemedText variant="small">{t('Timezone: {{0}} · language: {{1}}', importFile.preview.document.workspace.record.timezone, importFile.preview.document.workspace.record.locale)}</ThemedText>
       </> : null}
       <ThemedText color="textSecondary">{t(importFile ? 'This replaces ALL current local data. It does not merge plans. Export a copy first if you want to keep your current data.' : 'Your current plan, profile and history will be deleted. This cannot be undone without a saved backup.')}</ThemedText>
-      <Pressable accessibilityRole="checkbox" accessibilityLabel={t('I understand that my current local data will be replaced or deleted.')} accessibilityState={{ checked: confirmed, disabled: busy }}
+      <Pressable accessibilityRole="checkbox" accessibilityLabel={t('I understand that my current local data will be replaced or deleted.')}
+        aria-checked={confirmed} aria-disabled={busy}
+        {...checkboxKeyboardProps}
         disabled={busy} onPress={() => setConfirmed(!confirmed)} testID="backup-understand" style={styles.confirm}>
         <ThemedText color="accentPrimary">{confirmed ? '☑' : '☐'}</ThemedText>
         <ThemedText style={styles.confirmText}>{t('I understand that my current local data will be replaced or deleted.')}</ThemedText>

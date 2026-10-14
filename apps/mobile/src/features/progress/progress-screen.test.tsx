@@ -87,7 +87,7 @@ describe('ProgressScreen', () => {
     const { findByText } = await renderWithClient(<ProgressScreen />);
 
     expect(await findByText('Your history starts with one action.')).toBeOnTheScreen();
-    expect(await findByText('Goals in progress')).toBeOnTheScreen();
+    expect(await findByText('Tracks in progress')).toBeOnTheScreen();
   });
 
   it('switches history range over local evidence', async () => {

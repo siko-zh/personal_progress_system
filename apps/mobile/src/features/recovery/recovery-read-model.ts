@@ -2,7 +2,7 @@ import type { LocalDataContext } from '@/local-data/bootstrap';
 import { newestFirst } from '@/local-data/ordering';
 import { isActiveDay } from '@/local-data/progress/activity';
 import { personalBaseline } from '@/local-data/progress/analytics';
-import { activeGoalCount, loadEvidence, localToday } from '@/local-data/progress/evidence';
+import { activeGoalIds, loadEvidence, localToday } from '@/local-data/progress/evidence';
 import { MOMENTUM_ALGORITHM, momentumForDate } from '@/local-data/progress/momentum';
 import { addDays, localDateOf } from '@/local-data/time';
 import type { RecoveryPlanDto, RecoveryStatusDto } from './use-recovery';
@@ -39,7 +39,7 @@ export async function loadRecoveryStatus(context: LocalDataContext): Promise<Rec
   const activeDays30 = [...evidence.activity]
     .filter(([date, daily]) => date >= addDays(today, -29) && isActiveDay(daily))
     .length;
-  const activeGoals = activeGoalCount(evidence.goals);
+  const activeGoals = activeGoalIds(evidence.goals);
   const lowMomentum =
     activeDays30 >= RECOVERY_RULES.minActiveDays &&
     Array.from({ length: RECOVERY_RULES.windowDays }, (_, offset) =>

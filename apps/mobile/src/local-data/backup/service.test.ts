@@ -82,6 +82,11 @@ describe('LocalBackupService / real SQLite', () => {
     ['unknown row columns', (doc: BackupDocument) => { Object.assign(doc.domain_data.local_goals[0], { token: 'secret' }); }],
     ['foreign workspace', (doc: BackupDocument) => { doc.domain_data.local_goals[0].workspace_id = 'other'; }],
     ['dangling link', (doc: BackupDocument) => { doc.domain_data.local_areas[0].goal_id = 'missing'; }],
+    ['task track outside its area', (doc: BackupDocument) => {
+      const other = { ...doc.domain_data.local_goals[0], id: 'other-track' };
+      doc.domain_data.local_goals.push(other);
+      doc.domain_data.local_tasks[0].goal_id = other.id;
+    }],
     ['duplicate id', (doc: BackupDocument) => { doc.domain_data.local_goals.push({ ...doc.domain_data.local_goals[0] }); }],
     ['duplicate daily entry', (doc: BackupDocument) => { doc.domain_data.local_habit_entries.push({ ...doc.domain_data.local_habit_entries[0], id: 'duplicate' }); }],
     ['invalid date', (doc: BackupDocument) => { doc.domain_data.local_goals[0].target_date = '2026-02-30'; }],
@@ -97,6 +102,34 @@ describe('LocalBackupService / real SQLite', () => {
     await expect(service(data).preview(bad)).rejects.toBeInstanceOf(Error);
     await expect(service(data).restore(bad, true)).rejects.toBeInstanceOf(Error);
     expect(await service(data).export('1.0.0', 'system')).toBe(good);
+  });
+
+  it('restores a verified database-schema-4 backup, linking tasks to the track of their legacy area', async () => {
+    const original = await populatedData();
+    const target = await createTestLocalData();
+    const current = await service(original).export('1.0.0', 'system');
+    // A file written before migration 5: no task track link, schema 4.
+    const legacy = await changedBackup(current, (doc) => {
+      doc.database_schema_version = 4;
+      for (const task of doc.domain_data.local_tasks) delete (task as Record<string, unknown>).goal_id;
+    });
+
+    const preview = await service(target).preview(legacy);
+    expect(preview.document.database_schema_version).toBe(5);
+    const [area] = preview.document.domain_data.local_areas;
+    expect(preview.document.domain_data.local_tasks[0].goal_id).toBe(area.goal_id);
+
+    await service(target).restore(legacy, true);
+    const [task] = await target.repositories.planning.listTasks();
+    expect(task.goalId).toBe(area.goal_id);
+    expect(await target.database.all('PRAGMA foreign_key_check')).toEqual([]);
+  });
+
+  it('rejects a schema-4 file that already carries schema-5 task links', async () => {
+    const data = await populatedData();
+    const current = await service(data).export('1.0.0', 'system');
+    const mixed = await changedBackup(current, (doc) => { doc.database_schema_version = 4; });
+    await expect(service(data).preview(mixed)).rejects.toMatchObject({ code: 'invalid_backup' });
   });
 
   it('rejects damaged JSON, changed payloads and inaccurate counts without a write', async () => {

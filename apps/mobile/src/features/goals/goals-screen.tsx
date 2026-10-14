@@ -6,18 +6,25 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/design';
-import { EmptyView, ErrorView } from '@/components/ui/states';
+import { ErrorView } from '@/components/ui/states';
 import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
-import { useAreas, useAreaTasks, useGoals, useToggleTask } from './use-goals';
-import { useAreaHabits, useGoalHabits } from '@/features/habits/use-habits';
+import {
+  useArchiveGoal,
+  useGoals,
+  useGoalTasks,
+  useRestoreGoal,
+  useToggleTask,
+} from './use-goals';
+import { aiAssistantAvailable } from '@/features/ai/availability';
+import { useGoalHabits } from '@/features/habits/use-habits';
 import type { AreaHistoryDto } from '@/features/progress/use-history';
 import { useHistory } from '@/features/progress/use-history';
 import type { HabitDto } from '@/features/habits/types';
-import type { AreaDto, GoalDto, GoalTaskDto } from './types';
+import type { GoalDto, GoalTaskDto } from './types';
 import { useSessions } from '@/features/history/use-history';
 import type { WorkSessionListItemDto } from '@/features/history/types';
 import { GoalEditFields } from './goal-edit-fields';
@@ -115,21 +122,13 @@ function HabitRow({ habit }: { habit: HabitDto }) {
   );
 }
 
-function AreaBlock({ area, evidence }: { area: AreaDto; evidence?: AreaHistoryDto }) {
+/** One level under the track (spec §0.6): its tasks, upcoming planned work first. */
+function TrackTasks({ goalId }: { goalId: string }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const router = useRouter();
   const [renderedAt] = useState(() => Date.now());
-  const tasks = useAreaTasks(area.id);
-  const habits = useAreaHabits(area.id);
-
-  const evidenceLine = evidence
-    ? t("{{0}} · {{1}} sessions · {{2}} tasks", formatMinutes(evidence.workMinutes), evidence.sessions, evidence.tasksCompleted)
-    : null;
-  const countsLine =
-    !evidence && tasks.data && habits.data
-      ? t("{{0}} {{1}} · {{2}} {{3}}", tasks.data.length, tasks.data.length === 1 ? 'task' : 'tasks', habits.data.length, habits.data.length === 1 ? 'habit' : 'habits')
-      : null;
+  const tasks = useGoalTasks(goalId);
   const taskList = tasks.data ?? [];
   const upcomingTasks = taskList
     .filter((task) => task.scheduledStart && ['TODO', 'IN_PROGRESS'].includes(task.status)
@@ -138,39 +137,28 @@ function AreaBlock({ area, evidence }: { area: AreaDto; evidence?: AreaHistoryDt
   const otherTasks = taskList.filter((task) => !upcomingTasks.some((upcoming) => upcoming.id === task.id));
 
   return (
-    <View style={styles.area}>
-      <ThemedText variant="subtitle">{area.title}</ThemedText>
-      {evidenceLine ? (
-        <ThemedText variant="small" color="textSecondary" testID={`area-evidence-${area.id}`}>
-          {evidenceLine}
-        </ThemedText>
-      ) : countsLine ? (
-        <ThemedText variant="small" color="textTertiary">
-          {countsLine}
-        </ThemedText>
-      ) : null}
-      {habits.data && habits.data.length > 0
-        ? habits.data.map((habit) => <HabitRow key={habit.id} habit={habit} />)
-        : null}
-      <Button
-        title={t("+ Add habit")}
-        variant="ghost"
-        size="sm"
-        onPress={() =>
-          router.push(`/habits/new?${new URLSearchParams({ areaId: area.id }).toString()}`)
-        }
-        testID={`add-habit-${area.id}`}
-      />
+    <View style={styles.area} testID={`track-tasks-${goalId}`}>
+      <SectionLabel>{t("Tasks")}</SectionLabel>
       {tasks.isPending ? (
         <ThemedText variant="small" color="textTertiary">{t("Loading tasks…")}</ThemedText>
       ) : (
         <>
-          {upcomingTasks.length > 0 ? <SectionLabel>{t("Upcoming planned work")}</SectionLabel> : null}
+          {upcomingTasks.length > 0 ? (
+            <ThemedText variant="small" color="textTertiary">{t("Upcoming planned work")}</ThemedText>
+          ) : null}
           {upcomingTasks.map((task) => <TaskRow key={task.id} task={task} />)}
-          {otherTasks.length > 0 ? <SectionLabel>{t("Other tasks")}</SectionLabel> : null}
+          {upcomingTasks.length > 0 && otherTasks.length > 0 ? (
+            <ThemedText variant="small" color="textTertiary">{t("Other tasks")}</ThemedText>
+          ) : null}
           {otherTasks.map((task) => <TaskRow key={task.id} task={task} />)}
         </>
       )}
+      <Button
+        title={t("+ Add task")}
+        variant="ghost"
+        onPress={() => router.push(`/tasks/new?${new URLSearchParams({ goalId }).toString()}`)}
+        testID={`add-goal-task-${goalId}`}
+      />
     </View>
   );
 }
@@ -202,8 +190,6 @@ function GoalCard({
   goal,
   expanded,
   onToggle,
-  evidenceByArea,
-  historyReady,
   evidence,
   recentSessions,
   sessionsPending,
@@ -212,8 +198,6 @@ function GoalCard({
   goal: GoalDto;
   expanded: boolean;
   onToggle: () => void;
-  evidenceByArea: Map<string | null, AreaHistoryDto>;
-  historyReady: boolean;
   evidence: AreaHistoryDto[];
   recentSessions: WorkSessionListItemDto[];
   sessionsPending: boolean;
@@ -223,8 +207,9 @@ function GoalCard({
   useTranslation();
   const theme = useTheme();
   const router = useRouter();
-  const areas = useAreas(expanded ? goal.id : null);
   const [editing, setEditing] = useState(false);
+  const [confirmingArchive, setConfirmingArchive] = useState(false);
+  const archiveGoal = useArchiveGoal();
   const goalHabits = useGoalHabits(expanded ? goal.id : null);
   const workMinutes = evidence.reduce((total, item) => total + item.workMinutes, 0);
   const sessions = evidence.reduce((total, item) => total + item.sessions, 0);
@@ -259,9 +244,11 @@ function GoalCard({
           </View>
           <View style={styles.taskInfo}>
             <ThemedText variant="title" numberOfLines={2}>{goal.title}</ThemedText>
-            <ThemedText variant="small" color="textTertiary" numberOfLines={2}>
-              {goal.description ?? t("A direction built through repeated effort")}
-            </ThemedText>
+            {goal.description ? (
+              <ThemedText variant="small" color="textTertiary" numberOfLines={2}>
+                {goal.description}
+              </ThemedText>
+            ) : null}
           </View>
           <Ionicons
             name={expanded ? 'chevron-up' : 'chevron-down'}
@@ -293,13 +280,15 @@ function GoalCard({
       )}
       {expanded ? (
         <View style={styles.areas}>
-          {editing ? <GoalEditFields goal={goal} onClose={() => setEditing(false)} /> : <Button title={t('Edit goal')} variant="ghost" onPress={() => setEditing(true)} testID={`edit-goal-${goal.id}`} />}
-          <View style={styles.area}>
-            <SectionLabel>{t("Why this matters")}</SectionLabel>
-            <ThemedText variant="body" color="textSecondary">
-              {goal.description ?? t("A direction built through repeated effort")}
-            </ThemedText>
-          </View>
+          {editing ? <GoalEditFields goal={goal} onClose={() => setEditing(false)} /> : <Button title={t('Edit track')} variant="ghost" onPress={() => setEditing(true)} testID={`edit-goal-${goal.id}`} />}
+          {goal.description ? (
+            <View style={styles.area}>
+              <SectionLabel>{t("Why this matters")}</SectionLabel>
+              <ThemedText variant="body" color="textSecondary">
+                {goal.description}
+              </ThemedText>
+            </View>
+          ) : null}
           <View style={styles.area}>
             <SectionLabel>{t("Habits")}</SectionLabel>
             {(goalHabits.data ?? []).map((habit) => (
@@ -313,32 +302,19 @@ function GoalCard({
               }
               testID={`add-goal-habit-${goal.id}`}
             />
-            <Button
-              title={t("Describe in words")}
-              variant="ghost"
-              onPress={() =>
-                router.push(`/ai-habit?${new URLSearchParams({ goalId: goal.id }).toString()}`)
-              }
-              testID={`ai-goal-habit-${goal.id}`}
-            />
+            {aiAssistantAvailable() ? (
+              <Button
+                title={t("Describe in words")}
+                variant="ghost"
+                onPress={() =>
+                  router.push(`/ai-habit?${new URLSearchParams({ goalId: goal.id }).toString()}`)
+                }
+                testID={`ai-goal-habit-${goal.id}`}
+              />
+            ) : null}
           </View>
 
-          {historyReady ? <SectionLabel>{t("Last 3 months")}</SectionLabel> : null}
-          {areas.isPending ? (
-            <ThemedText variant="small" color="textSecondary">{t("Loading areas…")}</ThemedText>
-          ) : areas.data?.length ? (
-            <View style={styles.areas}>
-              {areas.data.map((area) => (
-                <AreaBlock key={area.id} area={area} evidence={evidenceByArea.get(area.id)} />
-              ))}
-            </View>
-          ) : (
-            <EmptyView
-              inline
-              title={t("No areas yet")}
-              hint={t("Areas are optional — habits can attach directly to this goal")}
-            />
-          )}
+          <TrackTasks goalId={goal.id} />
 
           <View style={styles.area}>
             <SectionLabel>{t("Recent activity")}</SectionLabel>
@@ -349,11 +325,82 @@ function GoalCard({
             ) : recentSessions.length > 0 ? (
               recentSessions.map((session) => <GoalSessionRow key={session.id} session={session} />)
             ) : (
-              <ThemedText variant="small" color="textTertiary">{t("No goal-linked sessions yet.")}</ThemedText>
+              <ThemedText variant="small" color="textTertiary">{t("No sessions in this track yet.")}</ThemedText>
             )}
           </View>
+
+          {confirmingArchive ? (
+            <View
+              style={[
+                styles.confirm,
+                { borderColor: theme.colors.statusError, borderRadius: theme.radius.md },
+              ]}
+              testID={`archive-goal-confirm-${goal.id}`}>
+              <ThemedText variant="subtitle">{t("Archive “{{0}}”?", goal.title)}</ThemedText>
+              <ThemedText variant="small" color="textSecondary">
+                {goalHabits.data?.length
+                  ? `${t("Its active habits ({{0}}) leave Today with it.", goalHabits.data.length)} `
+                  : ''}
+                {t("Sessions and results stay in your history, and you can restore the track from the archive.")}
+              </ThemedText>
+              {archiveGoal.error ? (
+                <ThemedText variant="small" color="statusError" accessibilityRole="alert">
+                  {errorMessage(archiveGoal.error)}
+                </ThemedText>
+              ) : null}
+              <Button
+                title={t("Archive track")}
+                variant="danger"
+                fullWidth
+                loading={archiveGoal.isPending}
+                onPress={() => archiveGoal.mutate(goal.id)}
+                testID={`archive-goal-confirm-button-${goal.id}`}
+              />
+              <Button
+                title={t("Cancel")}
+                variant="ghost"
+                fullWidth
+                disabled={archiveGoal.isPending}
+                onPress={() => setConfirmingArchive(false)}
+              />
+            </View>
+          ) : (
+            <Button
+              title={t("Archive track")}
+              variant="dangerGhost"
+              onPress={() => setConfirmingArchive(true)}
+              testID={`archive-goal-${goal.id}`}
+            />
+          )}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+function ArchivedGoalRow({ goal }: { goal: GoalDto }) {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
+  const restoreGoal = useRestoreGoal();
+
+  return (
+    <View style={styles.taskRow} testID={`archived-goal-${goal.id}`}>
+      <View style={styles.taskInfo}>
+        <ThemedText variant="body" color="textSecondary">{goal.title}</ThemedText>
+        {restoreGoal.error ? (
+          <ThemedText variant="small" color="statusError" accessibilityRole="alert">
+            {errorMessage(restoreGoal.error)}
+          </ThemedText>
+        ) : null}
+      </View>
+      <Button
+        title={t("Restore")}
+        variant="ghost"
+        size="sm"
+        loading={restoreGoal.isPending}
+        onPress={() => restoreGoal.mutate(goal.id)}
+        testID={`restore-goal-${goal.id}`}
+      />
     </View>
   );
 }
@@ -388,18 +435,17 @@ export function GoalsScreen() {
     );
   }
 
-  const evidenceByArea = new Map(
-    (history.data?.byArea ?? []).map((area) => [area.areaId, area]),
-  );
+  const activeGoals = goals.data.filter((goal) => goal.status !== 'ARCHIVED');
+  const archivedGoals = goals.data.filter((goal) => goal.status === 'ARCHIVED');
 
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.list}>
         <View style={styles.header}>
           <View style={styles.headerCopy}>
-            <ThemedText variant="section" color="accentPrimary">{t("Goals")}</ThemedText>
+            <ThemedText variant="section" color="accentPrimary">{t("Tracks")}</ThemedText>
             <ThemedText variant="feature">{t("Where you are going")}</ThemedText>
-            <ThemedText variant="small" color="textTertiary">{t("Destinations made real by habits, tasks and focused work.")}</ThemedText>
+            <ThemedText variant="small" color="textTertiary">{t("Long-term directions built by habits, tasks and focused work.")}</ThemedText>
           </View>
           <Button
             title={t("Create")}
@@ -408,13 +454,13 @@ export function GoalsScreen() {
             testID="create-goal"
           />
         </View>
-        {goals.data.length === 0 ? (
+        {activeGoals.length === 0 ? (
           <EmptyState
               headline={t('Name the direction you want to build.')}
               body={t('Habits, tasks and every focused session will gather beneath it.')}
             actions={
               <Button
-                title={t("Create your first goal")}
+                title={t("Create your first track")}
                 onPress={() => router.push('/goals/new')}
                 testID="create-first-goal"
                 fullWidth
@@ -422,14 +468,12 @@ export function GoalsScreen() {
             }
           />
         ) : (
-          goals.data.map((goal) => (
+          activeGoals.map((goal) => (
             <GoalCard
               key={goal.id}
               goal={goal}
               expanded={expandedGoalId === goal.id}
               onToggle={() => setExpandedGoalId(expandedGoalId === goal.id ? null : goal.id)}
-              evidenceByArea={evidenceByArea}
-              historyReady={!history.isPending && !history.isError}
               evidence={(history.data?.byArea ?? []).filter((area) => area.goalId === goal.id)}
               recentSessions={(sessions.data ?? [])
                 .filter((session) => session.goalId === goal.id && session.status === 'COMPLETED')
@@ -439,6 +483,14 @@ export function GoalsScreen() {
             />
           ))
         )}
+        {archivedGoals.length > 0 ? (
+          <View style={styles.area} testID="archived-goals">
+            <SectionLabel>{t("Archive")}</SectionLabel>
+            {archivedGoals.map((goal) => (
+              <ArchivedGoalRow key={goal.id} goal={goal} />
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
     </Screen>
   );
@@ -512,4 +564,5 @@ const styles = StyleSheet.create({
     textDecorationLine: 'line-through',
   },
   sessionRow: { flexDirection: 'row', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  confirm: { gap: 10, padding: 16, borderWidth: StyleSheet.hairlineWidth },
 });

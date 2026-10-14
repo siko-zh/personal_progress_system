@@ -14,6 +14,7 @@ import { localDateToday } from '@/lib/date';
 import { localDateOf, localTimeOf } from '@/local-data/time';
 import { useLocaleStore, localeTag } from '@/store/locale';
 import type { StartSessionTarget } from '@/features/today/use-today';
+import { aiAssistantAvailable } from '@/features/ai/availability';
 import { getPlanningCopy } from './copy';
 import { formatPlanningTime, planningMinutes } from './time';
 import { ProposalCard } from './proposal-card';
@@ -282,7 +283,7 @@ export function PlanningView({
 
   return <View style={styles.container}>
     <View style={styles.actions}>
-      {!compact ? <Button
+      {!compact && aiAssistantAvailable() ? <Button
         title={copy.planWithAi}
         size="sm"
         onPress={() => router.push({

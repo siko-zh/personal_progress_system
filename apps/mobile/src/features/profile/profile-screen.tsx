@@ -13,6 +13,7 @@ import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSelection } from '@/lib/haptics';
+import { aiAssistantAvailable } from '@/features/ai/availability';
 import { useGoals } from '@/features/goals/use-goals';
 import { useAllHabits } from '@/features/tracking/use-tracking';
 import { useLocaleStore } from '@/store/locale';
@@ -103,9 +104,10 @@ export function ProfileScreen() {
 
   if (!profile.data) return <Screen><LoadingSkeleton /></Screen>;
 
-  const goalCount = (goals.data ?? []).length;
+  const goalCount = (goals.data ?? []).filter((goal) => goal.status !== 'ARCHIVED').length;
   const habitCount = (habits.data ?? []).length;
   const name = profile.data.displayName ?? t("My system");
+  const initial = profile.data.displayName?.trim().charAt(0).toLocaleUpperCase() ?? '';
 
   return (
     <Screen>
@@ -119,8 +121,12 @@ export function ProfileScreen() {
               borderRadius: theme.radius.xl,
             },
           ]}>
-          <View style={[styles.identityMark, { borderColor: theme.colors.accentPrimary }]}>
-            <ThemedText variant="title" color="accentPrimary">P</ThemedText>
+          <View style={[styles.identityMark, { borderColor: theme.colors.accentPrimary }]} testID="profile-initial">
+            {initial ? (
+              <ThemedText variant="title" color="accentPrimary">{initial}</ThemedText>
+            ) : (
+              <Ionicons name="person-outline" size={22} color={theme.colors.accentPrimary} />
+            )}
           </View>
           <View style={styles.identityCopy}>
             <ThemedText variant="section" color="accentPrimary">{t("My personal system")}</ThemedText>
@@ -132,7 +138,7 @@ export function ProfileScreen() {
             </ThemedText>
           </View>
           <View style={[styles.stats, { borderTopColor: theme.colors.separator }]}>
-            <View style={styles.stat}><ThemedText variant="metric">{goalCount}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Goals")}</ThemedText></View>
+            <View style={styles.stat}><ThemedText variant="metric">{goalCount}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Tracks")}</ThemedText></View>
             <View style={styles.stat}><ThemedText variant="metric">{habitCount}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Habits")}</ThemedText></View>
           </View>
         </View>
@@ -144,7 +150,11 @@ export function ProfileScreen() {
           <SystemRow
             icon="calendar-outline"
             label={t("Availability")}
-            value={t("Describe your real free time in your own words")}
+            value={
+              aiAssistantAvailable()
+                ? t("Describe your real free time in your own words")
+                : t("Set when you can work during the week")
+            }
             onPress={() => router.push('/ai-availability')}
             testID="open-availability"
           />
@@ -158,6 +168,9 @@ export function ProfileScreen() {
             label={t("Feedback style")}
             value={profile.data.preferredFeedbackStyle ? enumLabel(profile.data.preferredFeedbackStyle) : t("Not set yet")}
           />
+          <ThemedText variant="small" color="textTertiary">
+            {t("Planning mode and feedback style are saved for future suggestions and do not change the app yet.")}
+          </ThemedText>
         </View>
 
         <View style={styles.section}>

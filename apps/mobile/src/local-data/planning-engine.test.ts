@@ -50,6 +50,7 @@ function task(id: string, scheduledStart: string | null, scheduledEnd: string | 
   return {
     id,
     workspaceId: 'workspace-1',
+    goalId: null,
     areaId: null,
     habitId: null,
     title: id,

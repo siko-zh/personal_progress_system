@@ -48,8 +48,8 @@ export function GoalCreateScreen() {
         contentContainerStyle={styles.container}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled">
-        <SectionLabel>{t("New goal")}</SectionLabel>
-        <ThemedText variant="title">{t("What are you moving toward?")}</ThemedText>
+        <SectionLabel>{t("New track")}</SectionLabel>
+        <ThemedText variant="title">{t("What do you want to build over time?")}</ThemedText>
         <Controller
           control={control}
           name="title"
@@ -58,7 +58,7 @@ export function GoalCreateScreen() {
               label={t("Title")}
               value={value}
               onChangeText={onChange}
-              placeholder={t("Junior Java Backend Developer")}
+              placeholder={t("For example: Java, Diploma, English")}
               error={errors.title?.message}
               testID="goal-title"
             />
@@ -84,7 +84,7 @@ export function GoalCreateScreen() {
           </ThemedText>
         ) : null}
         <Button
-          title={t("Create goal")}
+          title={t("Create track")}
           onPress={handleSubmit(onSubmit)}
           loading={createGoal.isPending}
           testID="goal-submit"

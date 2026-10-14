@@ -75,6 +75,35 @@ describe('GoalsScreen', () => {
     mockPush.mockClear();
   });
 
+  it('archives a goal with its habits after confirmation and restores both', async () => {
+    const data = await seedGoal({ withArea: false });
+    const { planning } = data.repositories;
+    data.useIds('habit-1');
+    await planning.createHabit({
+      title: 'Spring Boot',
+      goalId: 'goal-1',
+      measurementType: 'TIME',
+      frequencyType: 'DAILY',
+      normalTarget: 60,
+      targetUnit: 'MINUTES',
+    });
+    const screen = await renderWithClient(<GoalsScreen />);
+
+    await fireEvent.press(await screen.findByTestId('goal-goal-1'));
+    await fireEvent.press(await screen.findByTestId('archive-goal-goal-1'));
+    expect(await screen.findByText(/Its active habits \(1\) leave Today/)).toBeOnTheScreen();
+    expect((await planning.getGoal('goal-1'))?.status).toBe('ACTIVE');
+
+    await fireEvent.press(screen.getByTestId('archive-goal-confirm-button-goal-1'));
+    expect(await screen.findByTestId('archived-goal-goal-1')).toBeOnTheScreen();
+    expect((await planning.getGoal('goal-1'))?.status).toBe('ARCHIVED');
+    expect((await planning.getHabit('habit-1'))?.active).toBe(false);
+
+    await fireEvent.press(screen.getByTestId('restore-goal-goal-1'));
+    await waitFor(async () => expect((await planning.getGoal('goal-1'))?.status).toBe('ACTIVE'));
+    expect((await planning.getHabit('habit-1'))?.active).toBe(true);
+  });
+
   it('opens the create-goal screen', async () => {
     await seedGoal();
     const { findByTestId } = await renderWithClient(<GoalsScreen />);
@@ -104,21 +133,32 @@ describe('GoalsScreen', () => {
 
     expect(await findByText('Java Backend')).toBeOnTheScreen();
     fireEvent.press(await findByText('Java Backend'));
-    expect(await findByText('Spring')).toBeOnTheScreen();
+    // The legacy area task is listed directly under its track (migration 5).
+    expect(await findByTestId('track-tasks-goal-1')).toBeOnTheScreen();
     expect(await findByTestId('task-task-1')).toBeOnTheScreen();
     expect(await findByText('Upcoming planned work')).toBeOnTheScreen();
     expect(await findByText(/Consumer retry policy shipped/)).toBeOnTheScreen();
   });
 
-  it('shows last-3-months evidence per area', async () => {
+  it('shows the 3-month effort of a track, including work through legacy areas', async () => {
     const data = await seedGoal();
     await addEvidence(data);
+    const { findByText, queryByText } = await renderWithClient(<GoalsScreen />);
+
+    // 45 + 60 + 95 minutes over three sessions; three completed tasks.
+    expect(await findByText('3h 20m')).toBeOnTheScreen();
+    fireEvent.press(await findByText('Java Backend'));
+    expect(queryByText('Spring')).toBeNull();
+  });
+
+  it('adds a task directly to the track', async () => {
+    await seedGoal({ withArea: false });
     const { findByText, findByTestId } = await renderWithClient(<GoalsScreen />);
 
     fireEvent.press(await findByText('Java Backend'));
+    fireEvent.press(await findByTestId('add-goal-task-goal-1'));
 
-    expect(await findByTestId('area-evidence-area-1')).toBeOnTheScreen();
-    expect(await findByText('3h 20m · 3 sessions · 3 tasks')).toBeOnTheScreen();
+    expect(mockPush).toHaveBeenCalledWith('/tasks/new?goalId=goal-1');
   });
 
   it('toggles task completion locally', async () => {
@@ -144,13 +184,16 @@ describe('GoalsScreen', () => {
     expect(await findByText('Name the direction you want to build.')).toBeOnTheScreen();
   });
 
-  it('shows an empty state for goals without areas', async () => {
+  it('shows a track without legacy areas as one level, without placeholder copy', async () => {
     await seedGoal({ withArea: false });
 
-    const { findByText } = await renderWithClient(<GoalsScreen />);
+    const { findByText, findByTestId, queryByText } = await renderWithClient(<GoalsScreen />);
 
     fireEvent.press(await findByText('Java Backend'));
-    expect(await findByText('No areas yet')).toBeOnTheScreen();
+    expect(await findByTestId('add-goal-habit-goal-1')).toBeOnTheScreen();
+    // No empty area block and no invented "why this matters" text (spec §0.6).
+    expect(queryByText('Last 3 months')).toBeNull();
+    expect(queryByText('Why this matters')).toBeNull();
   });
 
   it('shows an error with retry when the local database fails', async () => {
