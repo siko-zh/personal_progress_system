@@ -20,7 +20,7 @@ import { RecoveryCard } from '@/features/recovery/recovery-card';
 import { PlanningView } from '@/features/planning/planning-view';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticCommit, hapticSuccess } from '@/lib/haptics';
-import { useLogHabitEntry } from '@/features/habits/use-habits';
+import { useLogHabitEntry, useUndoHabitEntry } from '@/features/habits/use-habits';
 import { useProfile } from '@/features/profile/use-profile';
 import {
   useStartSession,
@@ -241,16 +241,20 @@ function TodayHabitItem({
   onMarkDone,
   onMarkMinimum,
   onSkip,
+  onUndoSkip,
   starting,
   marking,
+  undoing,
 }: {
   habit: TodayHabitDto;
   onStart: (habitId: string) => void;
   onMarkDone: (habit: TodayHabitDto) => void;
   onMarkMinimum: (habit: TodayHabitDto) => void;
   onSkip: (habitId: string) => void;
+  onUndoSkip: (habitId: string) => void;
   starting: boolean;
   marking: boolean;
+  undoing: boolean;
 }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
@@ -271,7 +275,20 @@ function TodayHabitItem({
       status={habitStatus(habit)}
       statusLabel={habitStatusLabel(habit)}
       actions={
-        settled ? null : (
+        settled ? (
+          habit.entryStatus === 'SKIPPED' ? (
+            <View style={styles.habitActions}>
+              <Button
+                title={t("Undo skip")}
+                variant="ghost"
+                size="sm"
+                onPress={() => onUndoSkip(habit.id)}
+                loading={undoing}
+                testID={`habit-undo-skip-${habit.id}`}
+              />
+            </View>
+          ) : null
+        ) : (
           <View style={styles.habitActions}>
             {isBoolean || canDone ? (
               <Button
@@ -329,6 +346,7 @@ export function TodayScreen() {
   const profile = useProfile();
   const startSession = useStartSession();
   const logEntry = useLogHabitEntry();
+  const undoEntry = useUndoHabitEntry();
   const router = useRouter();
   const theme = useTheme();
 
@@ -425,6 +443,11 @@ export function TodayScreen() {
       },
       { onSuccess: () => void hapticSuccess() },
     );
+  };
+
+  const onUndoSkip = (habitId: string) => {
+    void hapticCommit();
+    undoEntry.mutate({ habitId, localDate: data.date });
   };
 
   const completeParams = session
@@ -612,6 +635,8 @@ export function TodayScreen() {
                 onMarkDone={onMarkDone}
                 onMarkMinimum={onMarkMinimum}
                 onSkip={onSkipHabit}
+                onUndoSkip={onUndoSkip}
+                undoing={undoEntry.isPending}
                 starting={startSession.isPending}
                 marking={logEntry.isPending}
               />
@@ -694,7 +719,7 @@ export function TodayScreen() {
         ) : null}
 
         {!isEmptySystem && !hasFocal && openHabits.length === 0 ? (
-          <ThemedText variant="body" color="textSecondary">{t("All caught up for today.")}</ThemedText>
+          <ThemedText variant="body" color="textSecondary">{t("Nothing else planned for today.")}</ThemedText>
         ) : null}
 
         <MomentumCard

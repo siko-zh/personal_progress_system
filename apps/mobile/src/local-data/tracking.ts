@@ -117,6 +117,8 @@ export interface LocalTrackingRepository {
   /** Entries of every habit with `localDate` in [from, to], oldest first. */
   listAllHabitEntries(range: Required<LocalHabitEntryRange>): Promise<LocalHabitEntry[]>;
   upsertHabitEntry(input: UpsertLocalHabitEntry): Promise<LocalHabitEntry>;
+  /** Removes the day's entry (e.g. undoing a skip); recorded sessions stay. */
+  deleteHabitEntry(habitId: string, localDate: string): Promise<void>;
 }
 
 export type LocalTodayProvider = (timezone: string, now: string) => string;

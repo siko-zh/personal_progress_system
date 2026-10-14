@@ -271,7 +271,7 @@ export const ru: Record<string, string> = {
   'Its active habits ({{0}}) leave Today with it.': 'Активные привычки трека ({{0}}) уйдут с «Сегодня» вместе с ним.',
   'Sessions and results stay in your history, and you can restore the track from the archive.':
     'Сессии и результаты останутся в истории, а трек можно вернуть из архива.',
-  'Add habit': 'Добавить привычку', 'All caught up for today.': 'На сегодня всё сделано.', 'Capacity · building baseline': 'Ресурс · определяем ваш обычный уровень',
+  'Add habit': 'Добавить привычку', 'Nothing else planned for today.': 'На сегодня дел больше нет.', 'Undo skip': 'Отменить пропуск', 'Do the minimum · {{0}} min': 'Сделать минимум · {{0}} мин', 'Capacity · building baseline': 'Ресурс · определяем ваш обычный уровень',
   'Log work': 'Записать работу', 'Loading options…': 'Загружаем варианты…', 'What did you work on?': 'Над чем вы работали?',
   'No active habits': 'Нет активных привычек', 'Task': 'Задача', 'No tasks': 'Нет задач', 'Duration (minutes)': 'Длительность (минуты)',
   'Result (optional)': 'Результат (необязательно)', 'Enter a whole number': 'Введите целое число', 'Between 1 and 1440': 'От 1 до 1440',

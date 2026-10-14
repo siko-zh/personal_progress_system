@@ -36,11 +36,15 @@ import {
   assertSessionConfiguration,
   assertValidTimestamp,
   completeLocalSession,
+  isValidLocalDate,
   localDateInTimezone,
   normalizedSessionTitle,
   pauseLocalSession,
+  reconcileHabitEntry,
+  recordedHabitProgress,
   resumeLocalSession,
 } from '../tracking-state';
+import { addDays, startOfLocalDay } from '../time';
 import { LocalWorkspaceNotFoundError } from '../workspace';
 
 type WorkspaceRow = { id: string; timezone: string };
@@ -366,6 +370,9 @@ export class SqliteLocalTrackingRepository implements LocalTrackingRepository {
           throw new LocalTrackingEntityNotFoundError('Task', updated.taskId);
         }
       }
+      if (updated.habitId) {
+        await this.reconcileHabitDay(transaction, updated.habitId, updated.startedAt);
+      }
       completed = updated;
     });
     if (!completed) throw new InvalidLocalTrackingDataError('Session could not be completed.');
@@ -436,6 +443,9 @@ export class SqliteLocalTrackingRepository implements LocalTrackingRepository {
         updatedAt: now,
       };
       await this.insertSession(transaction, session);
+      if (session.habitId) {
+        await this.reconcileHabitDay(transaction, session.habitId, session.startedAt);
+      }
       created = session;
     });
     if (!created) throw new InvalidLocalTrackingDataError('Manual session could not be created.');
@@ -480,6 +490,15 @@ export class SqliteLocalTrackingRepository implements LocalTrackingRepository {
       const habit = await this.requireHabit(transaction, workspace.id, input.habitId);
       const now = this.clock();
       assertHabitEntry(habit, input, this.today(workspace.timezone, now));
+      // A skip never hides work that already reached a target that day.
+      const kept =
+        input.status === 'SKIPPED'
+          ? reconcileHabitEntry(
+              habit,
+              null,
+              await this.recordedForDay(transaction, workspace, habit, input.localDate),
+            )
+          : null;
       const existing = await transaction.first<HabitEntryRow>(
         `SELECT * FROM local_habit_entries
          WHERE workspace_id = ? AND habit_id = ? AND local_date = ?`,
@@ -490,10 +509,10 @@ export class SqliteLocalTrackingRepository implements LocalTrackingRepository {
         workspaceId: workspace.id,
         habitId: input.habitId,
         localDate: input.localDate,
-        status: input.status,
-        value: input.value ?? null,
+        status: kept?.status ?? input.status,
+        value: kept?.value ?? input.value ?? null,
         note: input.note ?? null,
-        skipReason: input.skipReason ?? null,
+        skipReason: kept ? null : (input.skipReason ?? null),
         createdAt: existing?.created_at ?? now,
         updatedAt: now,
       };
@@ -535,6 +554,79 @@ export class SqliteLocalTrackingRepository implements LocalTrackingRepository {
     });
     if (!saved) throw new InvalidLocalTrackingDataError('Habit entry could not be saved.');
     return saved;
+  }
+
+  async deleteHabitEntry(habitId: string, localDate: string): Promise<void> {
+    if (!isValidLocalDate(localDate)) {
+      throw new InvalidLocalTrackingDataError('Entry date must use a valid YYYY-MM-DD value.');
+    }
+    const workspace = await this.workspace(this.database);
+    await this.requireHabit(this.database, workspace.id, habitId);
+    await this.database.run(
+      'DELETE FROM local_habit_entries WHERE workspace_id = ? AND habit_id = ? AND local_date = ?',
+      [workspace.id, habitId, localDate],
+    );
+  }
+
+  /** Keeps the day's habit entry in line with the work recorded for it. */
+  private async reconcileHabitDay(
+    executor: LocalSqlExecutor,
+    habitId: string,
+    startedAt: string,
+  ): Promise<void> {
+    const workspace = await this.workspace(executor);
+    const habit = await this.requireHabit(executor, workspace.id, habitId);
+    const localDate = localDateInTimezone(workspace.timezone, startedAt);
+    const recorded = await this.recordedForDay(executor, workspace, habit, localDate);
+    const existing = await executor.first<HabitEntryRow>(
+      'SELECT * FROM local_habit_entries WHERE workspace_id = ? AND habit_id = ? AND local_date = ?',
+      [workspace.id, habitId, localDate],
+    );
+    const reconciled = reconcileHabitEntry(
+      habit,
+      existing ? { status: existing.status, value: existing.value } : null,
+      recorded,
+    );
+    if (!reconciled) return;
+    const now = this.clock();
+    if (existing) {
+      await executor.run(
+        `UPDATE local_habit_entries SET status = ?, value = ?, skip_reason = NULL, updated_at = ?
+         WHERE id = ? AND workspace_id = ?`,
+        [reconciled.status, reconciled.value, now, existing.id, workspace.id],
+      );
+    } else {
+      await executor.run(
+        `INSERT INTO local_habit_entries (
+          id, workspace_id, habit_id, local_date, status, value, note,
+          skip_reason, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)`,
+        [this.idFactory(), workspace.id, habitId, localDate, reconciled.status, reconciled.value, now, now],
+      );
+    }
+  }
+
+  /** Minutes (TIME) or sessions (COUNT) recorded for a habit on a local date. */
+  private async recordedForDay(
+    executor: LocalSqlExecutor,
+    workspace: WorkspaceRow,
+    habit: LocalHabit,
+    localDate: string,
+  ): Promise<number | null> {
+    const rows = await executor.all<Pick<WorkSessionRow, 'completion_status' | 'duration_minutes'>>(
+      `SELECT completion_status, duration_minutes FROM local_work_sessions
+       WHERE workspace_id = ? AND habit_id = ? AND started_at >= ? AND started_at < ?`,
+      [
+        workspace.id,
+        habit.id,
+        startOfLocalDay(localDate, workspace.timezone),
+        startOfLocalDay(addDays(localDate, 1), workspace.timezone),
+      ],
+    );
+    return recordedHabitProgress(
+      habit,
+      rows.map((row) => ({ status: row.completion_status, durationMinutes: row.duration_minutes })),
+    );
   }
 
   private async updateSession(

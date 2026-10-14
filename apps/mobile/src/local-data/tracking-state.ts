@@ -2,6 +2,7 @@ import type { LocalHabit } from './planning';
 import {
   InvalidLocalTrackingDataError,
   LocalSessionNotActiveError,
+  type LocalHabitEntry,
   type LocalHabitEntryStatus,
   type LocalSkipReason,
   type LocalTodayProvider,
@@ -263,4 +264,40 @@ export function validSkipReasons(): readonly LocalSkipReason[] {
 
 export function validHabitEntryStatuses(): readonly LocalHabitEntryStatus[] {
   return ['DONE', 'MINIMUM', 'SKIPPED'];
+}
+
+/** Work a habit's targets are measured in: minutes for TIME, sessions for COUNT. */
+export function recordedHabitProgress(
+  habit: Pick<LocalHabit, 'measurementType'>,
+  sessions: readonly Pick<LocalWorkSession, 'status' | 'durationMinutes'>[],
+): number | null {
+  const completed = sessions.filter((session) => session.status === 'COMPLETED');
+  if (habit.measurementType === 'TIME') {
+    return completed.reduce((sum, session) => sum + (session.durationMinutes ?? 0), 0);
+  }
+  if (habit.measurementType === 'COUNT') return completed.length;
+  return null;
+}
+
+/**
+ * Entry implied by recorded work (spec §6, UX audit): reaching the minimum or
+ * normal target marks the day, a skip never hides work that was done, and an
+ * existing level is never lowered. `null` means the stored entry stays as is.
+ */
+export function reconcileHabitEntry(
+  habit: Pick<LocalHabit, 'measurementType' | 'normalTarget' | 'minimumTarget'>,
+  existing: Pick<LocalHabitEntry, 'status' | 'value'> | null,
+  recorded: number | null,
+): { status: Exclude<LocalHabitEntryStatus, 'SKIPPED'>; value: number } | null {
+  if (recorded === null || recorded <= 0) return null;
+  const reached =
+    habit.normalTarget !== null && recorded >= habit.normalTarget
+      ? 'DONE'
+      : habit.minimumTarget !== null && recorded >= habit.minimumTarget
+        ? 'MINIMUM'
+        : null;
+  if (reached === null || existing?.status === 'DONE') return null;
+  if (existing?.status === 'MINIMUM' && reached === 'MINIMUM') return null;
+  const kept = existing && existing.status !== 'SKIPPED' ? (existing.value ?? 0) : 0;
+  return { status: reached, value: Math.max(recorded, kept) };
 }

@@ -1,4 +1,4 @@
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 
 import {
   failLocalData,
@@ -190,7 +190,7 @@ describe('TodayScreen', () => {
     expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('habitTitle=Study+Spring+Boot'));
   });
 
-  it('marks a habit done once recorded minutes reach the target', async () => {
+  it('records Done by itself once logged minutes reach the target', async () => {
     const data = await seedToday({ scheduledTask: false });
     await data.repositories.tracking.createManualSession({
       habitId: 'habit-1',
@@ -198,16 +198,83 @@ describe('TodayScreen', () => {
       durationMinutes: 62,
     });
 
-    const { findByTestId, findByText } = await renderWithClient(<TodayScreen />);
+    const { findByText, queryByTestId } = await renderWithClient(<TodayScreen />);
 
     expect(await findByText('62 / 60 min')).toBeOnTheScreen();
-    fireEvent.press(await findByTestId('habit-done-habit-1'));
-
     expect(await findByText('Done today')).toBeOnTheScreen();
-    const entries = await data.repositories.tracking.listHabitEntries('habit-1');
-    expect(entries).toEqual([
+    expect(queryByTestId('habit-done-habit-1')).toBeNull();
+    expect(await data.repositories.tracking.listHabitEntries('habit-1')).toEqual([
       expect.objectContaining({ localDate: '2026-09-22', status: 'DONE', value: 62 }),
     ]);
+  });
+
+  it('lets work done after a skip replace it with the minimum', async () => {
+    const data = await seedToday({ scheduledTask: false });
+    const { tracking } = data.repositories;
+    await tracking.upsertHabitEntry({
+      habitId: 'habit-1',
+      localDate: '2026-09-22',
+      status: 'SKIPPED',
+      skipReason: 'TIRED',
+    });
+    await tracking.createManualSession({
+      habitId: 'habit-1',
+      startedAt: '2026-09-22T08:00:00.000Z',
+      durationMinutes: 31,
+    });
+
+    const { findByText, queryByText } = await renderWithClient(<TodayScreen />);
+
+    expect(await findByText('31 / 60 min')).toBeOnTheScreen();
+    expect(await findByText('Minimum kept the pace')).toBeOnTheScreen();
+    expect(queryByText(/history intact/)).toBeNull();
+    expect(await tracking.listHabitEntries('habit-1')).toEqual([
+      expect.objectContaining({ status: 'MINIMUM', value: 31, skipReason: null }),
+    ]);
+  });
+
+  it('undoes a skip from the habit row without touching recorded work', async () => {
+    const data = await seedToday({ scheduledTask: false });
+    const { tracking } = data.repositories;
+    await tracking.createManualSession({
+      habitId: 'habit-1',
+      startedAt: '2026-09-22T08:00:00.000Z',
+      durationMinutes: 10,
+    });
+    await tracking.upsertHabitEntry({
+      habitId: 'habit-1',
+      localDate: '2026-09-22',
+      status: 'SKIPPED',
+      skipReason: 'NO_TIME',
+    });
+
+    const { findByTestId, findByText } = await renderWithClient(<TodayScreen />);
+
+    expect(await findByText(/history intact/)).toBeOnTheScreen();
+    const undo = await findByTestId('habit-undo-skip-habit-1');
+    await act(async () => fireEvent.press(undo));
+
+    await waitFor(async () =>
+      expect(await tracking.listHabitEntries('habit-1')).toEqual([]),
+    );
+    expect(await findByTestId('current-action')).toBeOnTheScreen();
+    expect(await tracking.listSessions()).toHaveLength(1);
+  });
+
+  it('says nothing else is planned once every habit is settled', async () => {
+    useLocaleStore.setState({ locale: 'ru' });
+    const data = await seedToday({ scheduledTask: false });
+    await data.repositories.tracking.upsertHabitEntry({
+      habitId: 'habit-1',
+      localDate: '2026-09-22',
+      status: 'SKIPPED',
+      skipReason: 'OTHER',
+    });
+
+    const { findByText, queryByText } = await renderWithClient(<TodayScreen />);
+
+    expect(await findByText('На сегодня дел больше нет.')).toBeOnTheScreen();
+    expect(queryByText('На сегодня всё сделано.')).toBeNull();
   });
 
   it('lists multiple habits with states and keeps anytime tasks quiet', async () => {

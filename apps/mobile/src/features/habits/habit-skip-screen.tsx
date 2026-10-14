@@ -13,6 +13,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { hapticCommit } from '@/lib/haptics';
 import { spacing } from '@/theme/spacing';
 import { useSkipReasons } from '@/features/goals/use-goals';
+import { useStartSession } from '@/features/today/use-today';
 import type { LocalSkipReason } from '@/local-data/tracking';
 import { useHabit, useLogHabitEntry } from './use-habits';
 
@@ -24,6 +25,7 @@ export function HabitSkipScreen() {
   const habit = useHabit(id ?? null);
   const reasons = useSkipReasons();
   const logEntry = useLogHabitEntry();
+  const startSession = useStartSession();
   const theme = useTheme();
   const [reason, setReason] = useState<LocalSkipReason | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -70,12 +72,40 @@ export function HabitSkipScreen() {
     );
   };
 
+  // §6: a smaller version keeps the pace; offer it before recording a skip.
+  const minimumMinutes =
+    habit.data.measurementType === 'TIME' ? habit.data.minimumTarget : null;
+  const onDoMinimum = () => {
+    if (!id || minimumMinutes === null) return;
+    setServerError(null);
+    startSession.mutate(
+      { habitId: id, plannedMinutes: minimumMinutes },
+      {
+        onSuccess: () => {
+          void hapticCommit();
+          router.replace('/session');
+        },
+        onError: (error) => setServerError(error instanceof Error ? errorMessage(error) : t("Request failed")),
+      },
+    );
+  };
+
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.list}>
         <SectionLabel>{t("Skip habit")}</SectionLabel>
         <ThemedText variant="title">{habit.data.title}</ThemedText>
         <ThemedText variant="body">{t("Skipped today. Your previous progress is still intact. Momentum may dip slightly, but you can restore the pace tomorrow.")}</ThemedText>
+        {minimumMinutes !== null ? (
+          <Button
+            title={t("Do the minimum · {{0}} min", minimumMinutes)}
+            variant="secondary"
+            onPress={onDoMinimum}
+            loading={startSession.isPending}
+            disabled={logEntry.isPending}
+            testID="habit-skip-do-minimum"
+          />
+        ) : null}
         <View style={styles.group}>
           {(reasons.data ?? []).map((option) => {
             const selected = reason === option.code;

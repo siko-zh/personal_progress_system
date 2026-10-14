@@ -29,9 +29,12 @@ import {
   assertSessionConfiguration,
   assertValidTimestamp,
   completeLocalSession,
+  isValidLocalDate,
   localDateInTimezone,
   normalizedSessionTitle,
   pauseLocalSession,
+  reconcileHabitEntry,
+  recordedHabitProgress,
   resumeLocalSession,
 } from './tracking-state';
 
@@ -194,6 +197,7 @@ export class InMemoryLocalTrackingRepository implements LocalTrackingRepository 
       await this.planning.updateTask(updated.taskId, { status: 'COMPLETED' });
     }
     this.sessions.set(id, updated);
+    if (updated.habitId) await this.reconcileHabitDay(updated.habitId, updated.startedAt);
     return copy(updated);
   }
 
@@ -253,6 +257,7 @@ export class InMemoryLocalTrackingRepository implements LocalTrackingRepository 
       updatedAt: now,
     };
     this.sessions.set(session.id, session);
+    if (session.habitId) await this.reconcileHabitDay(session.habitId, session.startedAt);
     return copy(session);
   }
 
@@ -292,6 +297,10 @@ export class InMemoryLocalTrackingRepository implements LocalTrackingRepository 
     const now = this.clock();
     const today = this.today(this.timezone, now);
     assertHabitEntry(habit, input, today);
+    const kept =
+      input.status === 'SKIPPED'
+        ? reconcileHabitEntry(habit, null, this.recordedForDay(habit, input.localDate))
+        : null;
     const key = `${input.habitId}:${input.localDate}`;
     const existing = this.entries.get(key);
     const entry: LocalHabitEntry = {
@@ -299,15 +308,56 @@ export class InMemoryLocalTrackingRepository implements LocalTrackingRepository 
       workspaceId: this.workspaceId,
       habitId: input.habitId,
       localDate: input.localDate,
-      status: input.status,
-      value: input.value ?? null,
+      status: kept?.status ?? input.status,
+      value: kept?.value ?? input.value ?? null,
       note: input.note ?? null,
-      skipReason: input.skipReason ?? null,
+      skipReason: kept ? null : (input.skipReason ?? null),
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     };
     this.entries.set(key, entry);
     return copy(entry);
+  }
+
+  async deleteHabitEntry(habitId: string, localDate: string): Promise<void> {
+    if (!isValidLocalDate(localDate)) {
+      throw new InvalidLocalTrackingDataError('Entry date must use a valid YYYY-MM-DD value.');
+    }
+    await this.requireHabit(habitId);
+    this.entries.delete(`${habitId}:${localDate}`);
+  }
+
+  private async reconcileHabitDay(habitId: string, startedAt: string): Promise<void> {
+    const habit = await this.requireHabit(habitId);
+    const localDate = localDateInTimezone(this.timezone, startedAt);
+    const key = `${habitId}:${localDate}`;
+    const existing = this.entries.get(key) ?? null;
+    const reconciled = reconcileHabitEntry(habit, existing, this.recordedForDay(habit, localDate));
+    if (!reconciled) return;
+    const now = this.clock();
+    this.entries.set(key, {
+      id: existing?.id ?? this.idFactory(),
+      workspaceId: this.workspaceId,
+      habitId,
+      localDate,
+      status: reconciled.status,
+      value: reconciled.value,
+      note: existing?.note ?? null,
+      skipReason: null,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    });
+  }
+
+  private recordedForDay(habit: LocalHabit, localDate: string): number | null {
+    return recordedHabitProgress(
+      habit,
+      [...this.sessions.values()].filter(
+        (session) =>
+          session.habitId === habit.id &&
+          localDateInTimezone(this.timezone, session.startedAt) === localDate,
+      ),
+    );
   }
 
   private async replaceSession(

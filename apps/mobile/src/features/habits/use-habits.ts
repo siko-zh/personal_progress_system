@@ -76,6 +76,21 @@ export function useUpdateHabit() {
   });
 }
 
+/** Undoes a day's entry (e.g. a skip); recorded sessions are untouched. */
+export function useUndoHabitEntry() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ habitId, localDate }: { habitId: string; localDate?: string }) =>
+      withLocalData(async (context) =>
+        context.repositories.tracking.deleteHabitEntry(
+          habitId,
+          localDate ?? (await localToday(context)),
+        ),
+      ),
+    onSuccess: () => invalidateLocalQueries(queryClient),
+  });
+}
+
 export function useLogHabitEntry() {
   const queryClient = useQueryClient();
   return useMutation({

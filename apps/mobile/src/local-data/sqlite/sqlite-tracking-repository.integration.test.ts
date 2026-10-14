@@ -82,3 +82,70 @@ describe('SqliteLocalTrackingRepository integration', () => {
     ).rejects.toThrow('Skip reason is not supported');
   });
 });
+
+describe('habit entries follow recorded work', () => {
+  async function seedTimeHabit() {
+    const data = await createTestLocalData({ now: '2026-09-22T20:00:00.000Z', timezone: 'Europe/Prague' });
+    data.useIds('habit-1');
+    await data.repositories.planning.createHabit({
+      title: 'Java',
+      measurementType: 'TIME',
+      frequencyType: 'DAILY',
+      normalTarget: 60,
+      minimumTarget: 20,
+      targetUnit: 'MINUTES',
+    });
+    return data;
+  }
+
+  it('marks the minimum, then done, on the local day of the work and never lowers it', async () => {
+    const data = await seedTimeHabit();
+    const { tracking } = data.repositories;
+
+    // 23:30 Prague on 21 September is 21:30 UTC.
+    await tracking.createManualSession({ habitId: 'habit-1', startedAt: '2026-09-21T21:30:00.000Z', durationMinutes: 25 });
+    expect(await tracking.listHabitEntries('habit-1')).toEqual([
+      expect.objectContaining({ localDate: '2026-09-21', status: 'MINIMUM', value: 25 }),
+    ]);
+
+    await tracking.createManualSession({ habitId: 'habit-1', startedAt: '2026-09-21T08:00:00.000Z', durationMinutes: 40 });
+    expect(await tracking.listHabitEntries('habit-1')).toEqual([
+      expect.objectContaining({ localDate: '2026-09-21', status: 'DONE', value: 65 }),
+    ]);
+
+    // Five minutes today reach no target, so no entry is invented for the 22nd.
+    const session = await tracking.startSession({ habitId: 'habit-1' });
+    data.advanceMinutes(5);
+    await tracking.completeSession(session.id);
+    expect(await tracking.listHabitEntries('habit-1')).toEqual([
+      expect.objectContaining({ localDate: '2026-09-21', status: 'DONE', value: 65 }),
+    ]);
+  });
+
+  it('keeps a skip only while no target was reached, and can undo it', async () => {
+    const data = await seedTimeHabit();
+    const { tracking } = data.repositories;
+    await tracking.createManualSession({ habitId: 'habit-1', startedAt: '2026-09-22T08:00:00.000Z', durationMinutes: 10 });
+
+    await tracking.upsertHabitEntry({ habitId: 'habit-1', localDate: '2026-09-22', status: 'SKIPPED', skipReason: 'TIRED' });
+    expect(await tracking.listHabitEntries('habit-1')).toEqual([
+      expect.objectContaining({ status: 'SKIPPED', skipReason: 'TIRED', value: null }),
+    ]);
+
+    await tracking.createManualSession({ habitId: 'habit-1', startedAt: '2026-09-22T09:00:00.000Z', durationMinutes: 15 });
+    expect(await tracking.listHabitEntries('habit-1')).toEqual([
+      expect.objectContaining({ status: 'MINIMUM', value: 25, skipReason: null }),
+    ]);
+
+    // A later skip cannot hide the minimum that is already done.
+    await tracking.upsertHabitEntry({ habitId: 'habit-1', localDate: '2026-09-22', status: 'SKIPPED', skipReason: 'OTHER' });
+    expect(await tracking.listHabitEntries('habit-1')).toEqual([
+      expect.objectContaining({ status: 'MINIMUM', value: 25, skipReason: null }),
+    ]);
+
+    await tracking.deleteHabitEntry('habit-1', '2026-09-22');
+    expect(await tracking.listHabitEntries('habit-1')).toEqual([]);
+    expect(await tracking.listSessions()).toHaveLength(2);
+    await expect(tracking.deleteHabitEntry('habit-1', '22.09.2026')).rejects.toThrow('YYYY-MM-DD');
+  });
+});
