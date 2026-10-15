@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
-import { OptionRow } from '@/components/option-row';
+import { Chip } from '@/components/design';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
@@ -12,11 +12,48 @@ import { SheetScreen } from '@/components/ui/sheet';
 import { ErrorView, LoadingView } from '@/components/ui/states';
 import { TextField } from '@/components/ui/text-field';
 import { enumLabel, errorMessage, t, useTranslation } from '@/lib/i18n';
+import { useTheme } from '@/hooks/use-theme';
 import { useLocaleStore } from '@/store/locale';
 import { spacing } from '@/theme/spacing';
 import type { LocalWorkspace } from '@/local-data/workspace';
 import { personalizationDefaults, personalizationSchema, type PersonalizationForm } from './personalization';
+import { TimezonePicker } from './timezone-picker';
 import { usePersonalization, useUpdateWorkspace, useWorkspace } from './use-profile';
+
+/** One line on what each answer means; the screen already says they do not change the app yet. */
+const CHOICE_HINTS: Record<string, string> = {
+  MANUAL: 'I prefer to arrange my time myself',
+  ASSISTED: 'Suggestions on when to work would help me',
+  SUPPORTIVE: 'An encouraging tone',
+  DIRECT: 'Short and to the point',
+  NEUTRAL: 'Just the facts',
+};
+
+const ONBOARDING_STEPS = 2;
+
+function StepIndicator({ step }: { step: number }) {
+  "use no memo"; // Copy follows the current locale.
+  useTranslation();
+  const theme = useTheme();
+  return (
+    <View style={styles.steps} testID="personalization-step">
+      <View style={styles.stepBars}>
+        {Array.from({ length: ONBOARDING_STEPS }, (_, index) => (
+          <View
+            key={index}
+            style={[
+              styles.stepBar,
+              { backgroundColor: index <= step ? theme.colors.accentPrimary : theme.colors.progressTrack },
+            ]}
+          />
+        ))}
+      </View>
+      <ThemedText variant="caption" color="textSecondary">
+        {t('Step {{0}} of {{1}}', step + 1, ONBOARDING_STEPS)}
+      </ThemedText>
+    </View>
+  );
+}
 
 export function PersonalizationScreen({ initial = false }: { initial?: boolean }) {
   const workspace = useWorkspace();
@@ -43,7 +80,7 @@ function PersonalizationFormView({ workspace, initial }: { workspace: LocalWorks
   const finish = (values?: PersonalizationForm, skip = false) => {
     save.mutate({ values, complete: initial, skip }, { onSuccess: () => { if (!initial) router.back(); } });
   };
-  const field = (name: 'displayName' | 'goalTitle' | 'defaultSessionMinutes' | 'minimumSessionMinutes' | 'timezone', label: string, numeric = false, hint?: string) => (
+  const field = (name: 'displayName' | 'goalTitle' | 'defaultSessionMinutes' | 'minimumSessionMinutes', label: string, numeric = false, hint?: string) => (
     <Controller key={name} control={control} name={name} render={({ field: { value, onChange, ref } }) =>
       <TextField ref={ref} value={value} onChangeText={onChange} label={t(label)} editable={!busy} hint={hint ? t(hint) : undefined}
         error={errors[name]?.message} keyboardType={numeric ? 'number-pad' : undefined} testID={`personalization-${name}`} />
@@ -60,6 +97,7 @@ function PersonalizationFormView({ workspace, initial }: { workspace: LocalWorks
       {initial ? <Button title={t('Skip questions')} variant="ghost" disabled={busy} fullWidth testID="personalization-skip" onPress={() => finish(undefined, true)} /> : <Button title={t('Cancel')} variant="ghost" disabled={busy} fullWidth onPress={() => router.back()} />}
       {initial && step === 1 ? <Button title={t('Back')} variant="ghost" disabled={busy} fullWidth onPress={() => setStep(0)} /> : null}
     </>}>
+    {initial ? <StepIndicator step={step} /> : null}
     <View style={styles.languages}>
       <Button title="Русский" variant={locale === 'ru' ? 'secondary' : 'ghost'} disabled={busy} onPress={() => updateWorkspace.mutate({ locale: 'ru' })} testID="personalization-language-ru" />
       <Button title="English" variant={locale === 'en' ? 'secondary' : 'ghost'} disabled={busy} onPress={() => updateWorkspace.mutate({ locale: 'en' })} testID="personalization-language-en" />
@@ -72,11 +110,19 @@ function PersonalizationFormView({ workspace, initial }: { workspace: LocalWorks
       {field('defaultSessionMinutes', 'Usual session, minutes (optional)', true)}
       {field('minimumSessionMinutes', 'Small minimum, minutes (optional)', true)}
       <ThemedText variant="small" color="textSecondary">{t('Planning mode')}</ThemedText>
-      {(['', 'MANUAL', 'ASSISTED'] as const).map((value) => <OptionRow key={value} title={value ? enumLabel(value) : t('Not set yet')} selected={planningMode === value} onSelect={() => { if (!busy) setValue('planningMode', value); }} testID={`personalization-planning-${value || 'unset'}`} />)}
+      <View style={styles.chips}>
+        {(['', 'MANUAL', 'ASSISTED'] as const).map((value) => <Chip key={value} label={value ? enumLabel(value) : t('Not set yet')} selected={planningMode === value} tone={planningMode === value ? 'accent' : 'neutral'} disabled={busy} onPress={() => setValue('planningMode', value)} testID={`personalization-planning-${value || 'unset'}`} />)}
+      </View>
+      {planningMode ? <ThemedText variant="caption" color="textTertiary">{t(CHOICE_HINTS[planningMode])}</ThemedText> : null}
       <ThemedText variant="small" color="textSecondary">{t('Feedback style')}</ThemedText>
-      {(['', 'SUPPORTIVE', 'DIRECT', 'NEUTRAL'] as const).map((value) => <OptionRow key={value} title={value ? enumLabel(value) : t('Not set yet')} selected={feedbackStyle === value} onSelect={() => { if (!busy) setValue('preferredFeedbackStyle', value); }} testID={`personalization-feedback-${value || 'unset'}`} />)}
+      <View style={styles.chips}>
+        {(['', 'SUPPORTIVE', 'DIRECT', 'NEUTRAL'] as const).map((value) => <Chip key={value} label={value ? enumLabel(value) : t('Not set yet')} selected={feedbackStyle === value} tone={feedbackStyle === value ? 'accent' : 'neutral'} disabled={busy} onPress={() => setValue('preferredFeedbackStyle', value)} testID={`personalization-feedback-${value || 'unset'}`} />)}
+      </View>
+      {feedbackStyle ? <ThemedText variant="caption" color="textTertiary">{t(CHOICE_HINTS[feedbackStyle])}</ThemedText> : null}
       <ThemedText variant="small" color="textTertiary">{t('Planning mode and feedback style are saved for future suggestions and do not change the app yet.')}</ThemedText>
-      {field('timezone', 'Timezone')}
+      <Controller control={control} name="timezone" render={({ field: { value, onChange } }) =>
+        <TimezonePicker value={value} onChange={onChange} error={errors.timezone?.message} disabled={busy} />
+      } />
       {!initial ? <Button title={t('Edit tracks')} variant="ghost" onPress={() => router.push('/goals')} disabled={busy} /> : null}
     </>}
     <ThemedText variant="small" color="textSecondary">{t('Your answers stay on this device. No connection is needed.')}</ThemedText>
@@ -85,5 +131,9 @@ function PersonalizationFormView({ workspace, initial }: { workspace: LocalWorks
 }
 
 const styles = StyleSheet.create({
+  steps: { gap: 6 },
+  stepBars: { flexDirection: 'row', gap: 6 },
+  stepBar: { flex: 1, height: 4, borderRadius: 2 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   languages: { flexDirection: 'row', gap: spacing.sm },
 });

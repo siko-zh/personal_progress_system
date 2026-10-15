@@ -40,6 +40,30 @@ describe('personalization screen', () => {
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
+  it('shows the step, explains a choice and picks the timezone from a searchable list', async () => {
+    const data = await setupTestLocalData({ onboarded: false, timezone: 'UTC' });
+    const screen = await renderWithClient(<PersonalizationScreen initial />);
+    expect(await screen.findByTestId('personalization-step')).toHaveTextContent('Step 1 of 2');
+    await fireEvent.press(screen.getByTestId('personalization-submit'));
+    expect(await screen.findByTestId('personalization-step')).toHaveTextContent('Step 2 of 2');
+
+    await fireEvent.press(screen.getByTestId('personalization-feedback-DIRECT'));
+    expect(await screen.findByText('Short and to the point')).toBeOnTheScreen();
+
+    expect(screen.getByTestId('personalization-timezone')).toHaveTextContent('UTC');
+    await fireEvent.press(screen.getByTestId('personalization-timezone-change'));
+    await fireEvent.changeText(await screen.findByTestId('personalization-timezone-search'), 'tashk');
+    await fireEvent.press(await screen.findByTestId('timezone-option-Asia/Tashkent'));
+    expect(await screen.findByTestId('personalization-timezone')).toHaveTextContent('Tashkent');
+    await fireEvent.press(screen.getByTestId('personalization-submit'));
+
+    await waitFor(async () => expect((await data.repositories.workspace.get())?.onboardingCompletedAt).not.toBeNull());
+    expect(await data.repositories.workspace.get()).toMatchObject({
+      timezone: 'Asia/Tashkent',
+      profile: { preferredFeedbackStyle: 'DIRECT' },
+    });
+  });
+
   it('validates minimum, then edits without restarting onboarding or reseeding goals', async () => {
     const data = await setupTestLocalData();
     const completedAt = (await data.repositories.workspace.get())?.onboardingCompletedAt;

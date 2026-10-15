@@ -308,4 +308,10 @@ export const ru: Record<string, string> = {
   'Time that is already taken, like work or classes': 'Уже занятое время: работа, учёба',
   'When you are usually free to work': 'Когда вы обычно свободны',
   'Recording effort · {{0}}': 'Идёт работа · {{0}}', 'Paused · {{0}}': 'На паузе · {{0}}',
+  // Onboarding (UIX005)
+  'Step {{0}} of {{1}}': 'Шаг {{0}} из {{1}}', 'Change': 'Изменить', 'City or timezone': 'Город или часовой пояс',
+  'For example: Almaty': 'Например: Алматы', 'No timezone matches this search': 'Такой часовой пояс не найден',
+  'I prefer to arrange my time myself': 'Предпочитаю распределять время самостоятельно',
+  'Suggestions on when to work would help me': 'Мне помогут подсказки, когда работать',
+  'An encouraging tone': 'Ободряющий тон', 'Short and to the point': 'Коротко и по делу', 'Just the facts': 'Только факты',
 };
