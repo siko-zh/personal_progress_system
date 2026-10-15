@@ -49,7 +49,7 @@ describe('local progress read models', () => {
 
     const momentum = await loadMomentumDetail(data);
 
-    // Spec example inputs (150 min, 1 of 3 goals, 5 of 7 active days), but the
+    // Spec example inputs (150 min, 1 of 3 tracks this week, 5 of 7 active days), but the
     // 20th and 21st were missed → recovery 10 − 2 × 2 = 6.
     expect(momentum.breakdown.workScore).toBeCloseTo(31.25, 2);
     expect(momentum.breakdown.goalScore).toBeCloseTo(8.33, 2);
@@ -58,7 +58,7 @@ describe('local progress read models', () => {
     expect(momentum.score).toBe(56);
     expect(momentum.streak).toBe(1);
     expect(momentum.minimumDayMaintained).toBe(true);
-    expect(momentum.algorithmVersion).toBe('1.0');
+    expect(momentum.algorithmVersion).toBe('1.1');
   });
 
   it('rejects inverted and oversized heatmap ranges', async () => {

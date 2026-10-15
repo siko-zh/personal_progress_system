@@ -2,11 +2,12 @@ import { addDays } from '../time';
 import { isActiveDay, type DailyActivity } from './activity';
 
 /**
- * Momentum algorithm v1.0 — defined only by docs/analytics/momentum-spec.md.
- * Any change of weights, caps or thresholds requires a new version.
+ * Momentum algorithm v1.1 — defined only by docs/analytics/momentum-spec.md
+ * (§2–§9; §10 changes GoalScore to track coverage over seven days). Any change
+ * of weights, caps, windows or thresholds requires a new version.
  */
 export const MOMENTUM_ALGORITHM = Object.freeze({
-  version: '1.0',
+  version: '1.1',
   workWeight: 50,
   goalWeight: 25,
   consistencyWeight: 15,
@@ -14,6 +15,8 @@ export const MOMENTUM_ALGORITHM = Object.freeze({
   workCapMinutes: 240,
   minimumDayMinutes: 60,
   recoveryPenaltyPerDay: 2,
+  /** §10: tracks touched over this many calendar days, today included, cover GoalScore. */
+  goalCoverageDays: 7,
   /** Inactive days inspected before a date (recovery reaches 0 after five). */
   inactiveLookbackDays: 29,
   streakLookbackDays: 366,
@@ -21,7 +24,8 @@ export const MOMENTUM_ALGORITHM = Object.freeze({
 
 export type DailyMomentumInput = {
   workMinutes: number;
-  goalsTouched: number;
+  /** Distinct active tracks with activity over the last seven days, today included (§10). */
+  goalsTouchedLast7: number;
   activeGoals: number;
   activeDaysLast7: number;
   inactiveStreakBefore: number;
@@ -46,9 +50,10 @@ export function calculateDailyMomentum(input: DailyMomentumInput): DailyMomentum
   const inactiveStreak = Math.max(0, input.inactiveStreakBefore);
 
   const workScore = algorithm.workWeight * Math.min(1, workMinutes / algorithm.workCapMinutes);
+  // §10: coverage counts only on an active day, like recovery.
   const goalScore =
-    input.activeGoals > 0
-      ? algorithm.goalWeight * Math.min(1, Math.max(0, input.goalsTouched) / input.activeGoals)
+    input.activeToday && input.activeGoals > 0
+      ? algorithm.goalWeight * Math.min(1, Math.max(0, input.goalsTouchedLast7) / input.activeGoals)
       : 0;
   const consistencyScore = algorithm.consistencyWeight * (activeDays / 7);
   const recoveryScore = input.activeToday
@@ -77,8 +82,9 @@ export function trendAverage(scores: readonly number[], window: number): number 
 
 /**
  * Momentum of one date from activity that covers the preceding 29 days.
- * Goal coverage counts only goals that are active now: archived goals leave
- * both the numerator and the denominator.
+ * Track coverage (§10) is the union of tracks touched over the last seven
+ * days and counts only tracks active now: archived ones leave both the
+ * numerator and the denominator.
  */
 export function momentumForDate(
   activity: ReadonlyMap<string, DailyActivity>,
@@ -86,9 +92,11 @@ export function momentumForDate(
   activeGoalIds: ReadonlySet<string>,
 ): DailyMomentum {
   const today = activity.get(date);
-  let goalsTouched = 0;
-  for (const goalId of today?.goals ?? []) {
-    if (activeGoalIds.has(goalId)) goalsTouched += 1;
+  const touched = new Set<string>();
+  for (let offset = 0; offset < MOMENTUM_ALGORITHM.goalCoverageDays; offset += 1) {
+    for (const goalId of activity.get(addDays(date, -offset))?.goals ?? []) {
+      if (activeGoalIds.has(goalId)) touched.add(goalId);
+    }
   }
   let activeDaysLast7 = 0;
   for (let offset = 0; offset < 7; offset += 1) {
@@ -101,7 +109,7 @@ export function momentumForDate(
   }
   return calculateDailyMomentum({
     workMinutes: today?.workMinutes ?? 0,
-    goalsTouched,
+    goalsTouchedLast7: touched.size,
     activeGoals: activeGoalIds.size,
     activeDaysLast7,
     inactiveStreakBefore,

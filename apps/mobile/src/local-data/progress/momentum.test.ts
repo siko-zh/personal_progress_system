@@ -10,7 +10,7 @@ import {
 
 const base: DailyMomentumInput = {
   workMinutes: 0,
-  goalsTouched: 0,
+  goalsTouchedLast7: 0,
   activeGoals: 0,
   activeDaysLast7: 0,
   inactiveStreakBefore: 0,
@@ -24,12 +24,12 @@ function activityOf(entries: Record<string, Partial<DailyActivity>>): Map<string
   );
 }
 
-describe('Momentum v1.0 (docs/analytics/momentum-spec.md)', () => {
-  it('reproduces the specification example: 150 min, 1 of 3 goals, 5/7 days → 60', () => {
+describe('Momentum v1.1 (docs/analytics/momentum-spec.md)', () => {
+  it('reproduces the §6 example: 150 min, 1 of 3 tracks this week, 5/7 days → 60', () => {
     const momentum = calculateDailyMomentum({
       ...base,
       workMinutes: 150,
-      goalsTouched: 1,
+      goalsTouchedLast7: 1,
       activeGoals: 3,
       activeDaysLast7: 5,
       inactiveStreakBefore: 0,
@@ -42,14 +42,14 @@ describe('Momentum v1.0 (docs/analytics/momentum-spec.md)', () => {
     expect(momentum.recoveryScore).toBe(10);
     expect(momentum.score).toBe(60);
     expect(momentum.minimumDayMaintained).toBe(true);
-    expect(momentum.algorithmVersion).toBe('1.0');
+    expect(momentum.algorithmVersion).toBe('1.1');
   });
 
   it('caps work at 240 minutes and goal coverage at all active goals', () => {
     const momentum = calculateDailyMomentum({
       ...base,
       workMinutes: 600,
-      goalsTouched: 5,
+      goalsTouchedLast7: 5,
       activeGoals: 2,
       activeDaysLast7: 9,
       activeToday: true,
@@ -110,6 +110,47 @@ describe('Momentum v1.0 (docs/analytics/momentum-spec.md)', () => {
     expect(streakEndingOn(activity, '2026-09-19')).toBe(1);
     expect(streakEndingOn(activity, '2026-09-17')).toBe(3);
     expect(streakEndingOn(activity, '2026-09-18')).toBe(0);
+  });
+
+  it('reproduces the §10 example: one track today, three this week → 56 instead of 39', () => {
+    // 3 active tracks: Java on Monday, Diploma on Tuesday, English on Wednesday,
+    // only Diploma for 60 minutes on Thursday; Monday–Thursday active.
+    const activity = activityOf({
+      '2026-09-14': { workMinutes: 45, goals: new Set(['java']) },
+      '2026-09-15': { workMinutes: 30, goals: new Set(['diploma']) },
+      '2026-09-16': { workMinutes: 30, goals: new Set(['english']) },
+      '2026-09-17': { workMinutes: 60, goals: new Set(['diploma']) },
+    });
+
+    const momentum = momentumForDate(activity, '2026-09-17', new Set(['java', 'diploma', 'english']));
+
+    expect(momentum.workScore).toBe(12.5);
+    expect(momentum.goalScore).toBe(25);
+    expect(momentum.consistencyScore).toBeCloseTo((15 * 4) / 7, 5);
+    expect(momentum.recoveryScore).toBe(10);
+    expect(momentum.score).toBe(56);
+  });
+
+  it('gives no track coverage on an inactive day, even after a full week', () => {
+    const activity = activityOf({
+      '2026-09-14': { workMinutes: 45, goals: new Set(['java']) },
+      '2026-09-15': { workMinutes: 30, goals: new Set(['diploma']) },
+    });
+
+    expect(momentumForDate(activity, '2026-09-16', new Set(['java', 'diploma'])).goalScore).toBe(0);
+    expect(calculateDailyMomentum({ ...base, goalsTouchedLast7: 2, activeGoals: 2 }).goalScore).toBe(0);
+  });
+
+  it('counts tracks over exactly seven calendar days, today included', () => {
+    const activity = activityOf({
+      '2026-09-10': { workMinutes: 30, goals: new Set(['java']) },
+      '2026-09-11': { workMinutes: 30, goals: new Set(['english']) },
+      '2026-09-17': { workMinutes: 30, goals: new Set(['diploma']) },
+    });
+    const tracks = new Set(['java', 'diploma', 'english']);
+
+    // On the 17th the window is 11th–17th: English and Diploma, not Java from the 10th.
+    expect(momentumForDate(activity, '2026-09-17', tracks).goalScore).toBeCloseTo((25 * 2) / 3, 5);
   });
 
   it('ignores archived goals in both coverage numerator and denominator', () => {
