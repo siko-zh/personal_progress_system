@@ -48,7 +48,8 @@ export const lightColors: ThemeColors = {
   statusWarning: '#A65F00',
   statusError: '#C4324B',
   momentumLow: '#667085',
-  momentumMedium: '#6F9CF5',
+  // The score and pace label are drawn in band colors, so each must read as text.
+  momentumMedium: '#3A6BCB',
   momentumHigh: '#265CC7',
   heatmapEmpty: '#E3E8EF',
   heatmapLow: '#BCD2FB',
@@ -75,7 +76,7 @@ export const darkColors: ThemeColors = {
   statusSuccess: '#41C98E',
   statusWarning: '#F4B860',
   statusError: '#FF6B78',
-  momentumLow: '#667085',
+  momentumLow: '#828DA0',
   momentumMedium: '#84ADFF',
   momentumHigh: '#4D8DFF',
   heatmapEmpty: '#1C2230',

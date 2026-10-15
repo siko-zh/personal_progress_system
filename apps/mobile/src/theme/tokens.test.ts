@@ -134,7 +134,16 @@ describe('design tokens', () => {
     }
   });
 
-  it('momentum high matches the accent family for a coherent system', () => {
+  it('draws the Momentum score and pace label in readable band colors', () => {
+    for (const colors of [lightColors, darkColors]) {
+      for (const band of [colors.momentumLow, colors.momentumMedium, colors.momentumHigh]) {
+        expect(contrastRatio(band, colors.backgroundElevated)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(band, colors.backgroundPrimary)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+    it('momentum high matches the accent family for a coherent system', () => {
     for (const colors of [lightColors, darkColors]) {
       expect(colors.momentumHigh).toBe(colors.accentPrimary);
     }
