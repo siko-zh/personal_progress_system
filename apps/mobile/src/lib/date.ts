@@ -1,4 +1,22 @@
-import { t } from '@/lib/i18n';
+import { currentLocaleTag, t } from '@/lib/i18n';
+
+/**
+ * A local calendar date (YYYY-MM-DD) for reading: «13 октября», «Вторник,
+ * 13 октября», "Tuesday, October 13". Only the first letter is capitalized.
+ */
+export function formatLocalDate(
+  isoDate: string,
+  options: { weekday?: 'long' | 'short'; month?: 'long' | 'short' } = {},
+): string {
+  // Noon UTC formatted in UTC keeps the calendar date whatever the device timezone.
+  const text = new Date(`${isoDate}T12:00:00Z`).toLocaleDateString(currentLocaleTag(), {
+    ...(options.weekday ? { weekday: options.weekday } : {}),
+    day: 'numeric',
+    month: options.month ?? 'long',
+    timeZone: 'UTC',
+  });
+  return text.charAt(0).toLocaleUpperCase(currentLocaleTag()) + text.slice(1);
+}
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 

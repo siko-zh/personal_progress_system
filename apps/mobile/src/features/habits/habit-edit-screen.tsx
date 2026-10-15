@@ -113,6 +113,8 @@ function HabitSummary({ habit, entries }: { habit: HabitDto; entries: HabitEntry
   const skipCount = entries.filter((entry) => entry.status === 'SKIPPED').length;
   const totalValue = entries.reduce((total, entry) => total + (entry.value ?? 0), 0);
   const unit = unitLabel(habit.targetUnit);
+  const measured = habit.measurementType !== 'BOOLEAN';
+  const amount = (value: number | null) => (value == null ? '—' : `${value} ${unit}`);
 
   return (
     <View
@@ -140,21 +142,26 @@ function HabitSummary({ habit, entries }: { habit: HabitDto; entries: HabitEntry
         <ThemedText variant="small" color="textTertiary">{t("Not in a track yet")}</ThemedText>
       )}
 
-      <View style={styles.accumulated}>
-        <ThemedText variant="hero" color="accentPrimary">{totalValue}</ThemedText>
-        <ThemedText variant="small" color="textSecondary">{unit}{" "}{t("accumulated in recorded entries")}</ThemedText>
-      </View>
+      {/* Yes/no habits record no amounts, so there is nothing to accumulate or target. */}
+      {measured ? (
+        <>
+          <View style={styles.accumulated}>
+            <ThemedText variant="hero" color="accentPrimary">{totalValue}</ThemedText>
+            <ThemedText variant="small" color="textSecondary">{unit}{" "}{t("accumulated in recorded entries")}</ThemedText>
+          </View>
 
-      <View style={[styles.targetRow, { borderTopColor: theme.colors.separator }]}>
-        <View style={styles.targetMetric}>
-          <ThemedText variant="caption" color="textTertiary">{t("Normal target")}</ThemedText>
-          <ThemedText variant="subtitle" testID="habit-target">{habit.normalTarget ?? '—'} {unit}</ThemedText>
-        </View>
-        <View style={styles.targetMetric}>
-          <ThemedText variant="caption" color="textTertiary">{t("Minimum step")}</ThemedText>
-          <ThemedText variant="subtitle">{habit.minimumTarget ?? '—'} {unit}</ThemedText>
-        </View>
-      </View>
+          <View style={[styles.targetRow, { borderTopColor: theme.colors.separator }]}>
+            <View style={styles.targetMetric}>
+              <ThemedText variant="caption" color="textTertiary">{t("Normal target")}</ThemedText>
+              <ThemedText variant="subtitle" testID="habit-target">{amount(habit.normalTarget)}</ThemedText>
+            </View>
+            <View style={styles.targetMetric}>
+              <ThemedText variant="caption" color="textTertiary">{t("Minimum step")}</ThemedText>
+              <ThemedText variant="subtitle">{amount(habit.minimumTarget)}</ThemedText>
+            </View>
+          </View>
+        </>
+      ) : null}
 
       <View style={styles.statsRow}>
         <View style={styles.stat}>

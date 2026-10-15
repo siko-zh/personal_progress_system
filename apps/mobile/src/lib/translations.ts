@@ -298,4 +298,6 @@ export const ru: Record<string, string> = {
   'Choose at least one day': 'Выберите хотя бы один день',
   // Logging work afterwards (UXA010)
   'Day': 'День', 'Yesterday': 'Вчера', 'Correct the time': 'Исправить время',
+  // Counts and dates read naturally (UIX001)
+  'Usually {{0}}': 'Обычно {{0}}', 'minimum {{0}}': 'минимум {{0}}',
 };

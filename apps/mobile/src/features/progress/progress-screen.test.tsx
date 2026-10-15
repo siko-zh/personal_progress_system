@@ -76,9 +76,25 @@ describe('ProgressScreen', () => {
     expect(heatmapDay).toHaveProp('hitSlop', 14);
     fireEvent.press(heatmapDay);
 
-    expect(await findByText('2026-09-16')).toBeOnTheScreen();
+    expect(await findByText('Wednesday, September 16')).toBeOnTheScreen();
     expect(await findByText('Focused')).toBeOnTheScreen();
     expect(await findByText('1h 30m')).toBeOnTheScreen();
+  });
+
+  it('agrees counts with their nouns and reads dates in Russian', async () => {
+    const data = await setupTestLocalData({ now: NOW });
+    await data.repositories.tracking.createManualSession({
+      startedAt: '2026-09-21T09:00:00.000Z',
+      durationMinutes: 30,
+      resultNote: 'First step',
+    });
+    useLocaleStore.setState({ locale: 'ru' });
+
+    const { findByText, findByTestId } = await renderWithClient(<ProgressScreen />);
+
+    expect(await findByText('1 сессия · 0 задач · 0 привычек · 1 результат')).toBeOnTheScreen();
+    fireEvent.press(await findByTestId('heatmap-day-2026-09-21'));
+    expect(await findByText('Понедельник, 21 сентября')).toBeOnTheScreen();
   });
 
   it('shows a growth state for an empty history', async () => {

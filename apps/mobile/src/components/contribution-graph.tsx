@@ -1,3 +1,4 @@
+import { formatLocalDate } from '@/lib/date';
 import { t, useTranslation } from '@/lib/i18n';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -127,7 +128,7 @@ export function ContributionGraph({
       <ThemedText variant="caption" color="textSecondary">{t("Intensity: Momentum (0–100)")}</ThemedText>
       {selected ? (
         <View style={styles.details}>
-          <ThemedText variant="subtitle">{selected.date}</ThemedText>
+          <ThemedText variant="subtitle">{formatLocalDate(selected.date, { weekday: 'long' })}</ThemedText>
           <DetailRow label={t("Momentum")} value={selected.momentumScore?.toString() ?? '—'} />
           <DetailRow label={t("Focused")} value={formatMinutes(selected.workMinutes)} />
           <DetailRow label={t("Tasks")} value={selected.completedTasks.toString()} />

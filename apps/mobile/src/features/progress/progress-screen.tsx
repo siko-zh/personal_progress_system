@@ -1,4 +1,4 @@
-import { t, useTranslation, errorMessage, currentLocaleTag } from '@/lib/i18n';
+import { t, useTranslation, errorMessage, countOf, currentLocaleTag } from '@/lib/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -174,7 +174,7 @@ function MilestoneRow({ session }: { session: WorkSessionListItemDto }) {
     <View style={[styles.milestone, { borderLeftColor: theme.colors.accentPrimary }]}>
       <ThemedText variant="body">{session.resultNote}</ThemedText>
       <ThemedText variant="caption" color="textTertiary">
-        {session.goalTitle} · {date} · {formatMinutes(session.durationMinutes ?? 0)}
+        {[session.goalTitle, date, formatMinutes(session.durationMinutes ?? 0)].filter(Boolean).join(' · ')}
       </ThemedText>
     </View>
   );
@@ -306,8 +306,13 @@ export function ProgressScreen() {
             {formatMinutes(historyData.workMinutes)}
           </ThemedText>
           <ThemedText variant="small" color="textSecondary">
-            {historyData.sessions}{" "}{t("sessions ·")}{" "}{historyData.tasksCompleted}{" "}{t("tasks ·")}{' '}
-            {historyData.habitsLogged}{" "}{t("habits ·")}{" "}{historyData.resultsRecorded}{t("results")}</ThemedText>
+            {[
+              countOf(historyData.sessions, 'session'),
+              countOf(historyData.tasksCompleted, 'task'),
+              countOf(historyData.habitsLogged, 'habit'),
+              countOf(historyData.resultsRecorded, 'result'),
+            ].join(' · ')}
+          </ThemedText>
           <EffortRhythm days={heatmapData.days} />
           {baselineDelta !== 0 ? (
             <ThemedText variant="caption" color="textTertiary">{t("Average productive day")}{" "}{formatMinutes(historyData.baseline.thenAvgMinutes)} →{' '}

@@ -1,4 +1,4 @@
-import { t, useTranslation, errorMessage, currentLocaleTag } from '@/lib/i18n';
+import { t, useTranslation, errorMessage, currentLocaleTag, plural } from '@/lib/i18n';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -268,11 +268,11 @@ function GoalCard({
           </View>
           <View style={styles.evidenceStat}>
             <ThemedText variant="subtitle">{sessions}</ThemedText>
-            <ThemedText variant="caption" color="textTertiary">{t("sessions")}</ThemedText>
+            <ThemedText variant="caption" color="textTertiary">{plural(sessions, 'session')}</ThemedText>
           </View>
           <View style={styles.evidenceStat}>
             <ThemedText variant="subtitle">{completedTasks}</ThemedText>
-            <ThemedText variant="caption" color="textTertiary">{t("tasks")}</ThemedText>
+            <ThemedText variant="caption" color="textTertiary">{plural(completedTasks, 'task')}</ThemedText>
           </View>
         </View>
       ) : (

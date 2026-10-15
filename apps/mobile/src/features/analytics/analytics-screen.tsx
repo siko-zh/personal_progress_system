@@ -1,4 +1,4 @@
-import { t, useTranslation, enumLabel, systemMessage, errorMessage, currentLocaleTag } from '@/lib/i18n';
+import { t, useTranslation, enumLabel, systemMessage, errorMessage, currentLocaleTag, plural } from '@/lib/i18n';
 import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -182,7 +182,7 @@ export function AnalyticsScreen() {
             <View style={styles.section}>
               <SectionLabel>{t("Weekly output")}</SectionLabel>
               <View style={[styles.outputStats, { borderColor: theme.colors.separator, borderRadius: theme.radius.lg }]}>
-                <View style={[styles.stat, styles.metricStat]}><ThemedText variant="title">{report.totals.sessions}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("sessions")}</ThemedText></View>
+                <View style={[styles.stat, styles.metricStat]}><ThemedText variant="title">{report.totals.sessions}</ThemedText><ThemedText variant="caption" color="textTertiary">{plural(report.totals.sessions, 'session')}</ThemedText></View>
                 <View style={[styles.stat, styles.metricStat]}><ThemedText variant="title">{report.totals.tasksCompleted}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Completed tasks")}</ThemedText></View>
                 <View style={[styles.stat, styles.metricStat]}><ThemedText variant="title">{report.totals.habitsLogged}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Habits logged")}</ThemedText></View>
               </View>

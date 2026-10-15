@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react-native';
 import { TextField } from '@/components/ui/text-field';
 import { InvalidLocalPlanningDataError } from '@/local-data/planning';
 import { useLocaleStore } from '@/store/locale';
-import { errorMessage, systemMessage } from './i18n';
+import { countOf, errorMessage, plural, systemMessage } from './i18n';
 
 describe('Russian localization boundaries', () => {
   beforeEach(() => useLocaleStore.setState({ locale: 'ru' }));
@@ -25,5 +25,23 @@ describe('Russian localization boundaries', () => {
   it('keeps counts and names in system planning messages', () => {
     expect(systemMessage('Only 2 of 4 planned sessions fit the availability')).toContain('2 из 4');
     expect(systemMessage("Area 'Spring Boot' was not found; the habit can be created without an area")).toContain('«Spring Boot»');
+  });
+});
+
+describe('plural', () => {
+  afterEach(() => useLocaleStore.setState({ locale: 'en' }));
+
+  it('agrees Russian nouns with one, few and many', () => {
+    useLocaleStore.setState({ locale: 'ru' });
+    expect([0, 1, 2, 4, 5, 11, 12, 14, 21, 22, 25, 101, 111, 112].map((n) => countOf(n, 'session'))).toEqual([
+      '0 сессий', '1 сессия', '2 сессии', '4 сессии', '5 сессий', '11 сессий', '12 сессий',
+      '14 сессий', '21 сессия', '22 сессии', '25 сессий', '101 сессия', '111 сессий', '112 сессий',
+    ]);
+    expect(plural(3, 'result')).toBe('результата');
+    expect(plural(1, 'day')).toBe('день');
+  });
+
+  it('uses singular only for exactly one in English', () => {
+    expect([0, 1, 2, 21].map((n) => countOf(n, 'task'))).toEqual(['0 tasks', '1 task', '2 tasks', '21 tasks']);
   });
 });

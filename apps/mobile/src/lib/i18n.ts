@@ -20,6 +20,43 @@ export function currentLocaleTag(): string {
   return localeTag(useLocaleStore.getState().locale);
 }
 
+/** Noun forms: English [one, other], Russian [one, few, many] («1 сессия», «2 сессии», «5 сессий»). */
+const pluralNouns = {
+  session: { en: ['session', 'sessions'], ru: ['сессия', 'сессии', 'сессий'] },
+  task: { en: ['task', 'tasks'], ru: ['задача', 'задачи', 'задач'] },
+  habit: { en: ['habit', 'habits'], ru: ['привычка', 'привычки', 'привычек'] },
+  result: { en: ['result', 'results'], ru: ['результат', 'результата', 'результатов'] },
+  day: { en: ['day', 'days'], ru: ['день', 'дня', 'дней'] },
+} as const satisfies Record<string, { en: readonly [string, string]; ru: readonly [string, string, string] }>;
+
+export type PluralNoun = keyof typeof pluralNouns;
+
+/**
+ * CLDR plural rules for the two app languages, written out because Hermes
+ * does not guarantee `Intl.PluralRules`; counts in the app are whole numbers.
+ */
+function pluralIndex(count: number, locale: 'en' | 'ru'): number {
+  const whole = Math.abs(Math.trunc(count));
+  if (locale === 'en') return whole === 1 && Number.isInteger(count) ? 0 : 1;
+  if (!Number.isInteger(count)) return 1;
+  const lastDigit = whole % 10;
+  const lastTwo = whole % 100;
+  if (lastDigit === 1 && lastTwo !== 11) return 0;
+  if (lastDigit >= 2 && lastDigit <= 4 && (lastTwo < 12 || lastTwo > 14)) return 1;
+  return 2;
+}
+
+/** The noun in the form that agrees with `count`, in the current language. */
+export function plural(count: number, noun: PluralNoun): string {
+  const locale = useLocaleStore.getState().locale === 'ru' ? 'ru' : 'en';
+  return pluralNouns[noun][locale][pluralIndex(count, locale)];
+}
+
+/** «1 сессия», «3 задачи», «12 results». */
+export function countOf(count: number, noun: PluralNoun): string {
+  return `${count} ${plural(count, noun)}`;
+}
+
 const labels: Record<string, [string, string]> = {
   NO_TIME: ['No time', 'Нет времени'], TIRED: ['Tired', 'Усталость'], TOO_HARD: ['Too hard', 'Слишком сложно'],
   DID_NOT_KNOW_WHAT_TO_DO: ['Did not know what to do', 'Не было понятно, что делать'],

@@ -10,7 +10,7 @@ import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { SectionHeader } from '@/components/design';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
-import { localDateToday } from '@/lib/date';
+import { formatLocalDate, localDateToday } from '@/lib/date';
 import { localDateOf, localTimeOf } from '@/local-data/time';
 import { useLocaleStore, localeTag } from '@/store/locale';
 import type { StartSessionTarget } from '@/features/today/use-today';
@@ -31,8 +31,28 @@ function dayLabel(date: string, locale: string): string {
   return new Date(`${date}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric' });
 }
 
-function fullDayLabel(date: string, locale: string): string {
-  return new Date(`${date}T12:00:00`).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+
+/** «Обычно 60 мин · минимум 20 мин»; yes/no habits have no targets to show. */
+function habitTargetSummary(habit: {
+  normalTarget: number | null;
+  minimumTarget: number | null;
+  targetUnit: string | null;
+}): string {
+  const unit =
+    habit.targetUnit === 'MINUTES'
+      ? t('min')
+      : habit.targetUnit === 'TIMES'
+        ? t('times')
+        : habit.targetUnit
+          ? enumLabel(habit.targetUnit)
+          : '';
+  const amount = (value: number) => (unit ? `${value} ${unit}` : String(value));
+  return [
+    habit.normalTarget != null ? t('Usually {{0}}', amount(habit.normalTarget)) : null,
+    habit.minimumTarget != null ? t('minimum {{0}}', amount(habit.minimumTarget)) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 type TimelineItem = {
@@ -259,7 +279,6 @@ export function PlanningView({
   const router = useRouter();
   const locale = useLocaleStore((state) => state.locale);
   const copy = getPlanningCopy(locale);
-  const dateLocale = localeTag(locale);
   const localToday = usePlanningToday();
   const today = localToday.data ?? localDateToday();
   const to = addDays(today, compact ? 0 : 6);
@@ -367,7 +386,7 @@ export function PlanningView({
             disabled={selectedIndex <= 0}
             onPress={() => setSelected(data.days[selectedIndex - 1].date)}
           />
-          <ThemedText variant="subtitle" style={styles.dayNavigationTitle}>{fullDayLabel(day.date, dateLocale)}</ThemedText>
+          <ThemedText variant="subtitle" style={styles.dayNavigationTitle}>{formatLocalDate(day.date, { weekday: 'long' })}</ThemedText>
           <Button
             title={copy.nextDay}
             size="sm"
@@ -392,14 +411,16 @@ export function PlanningView({
         <View key={habit.id} style={styles.unscheduled}>
           <View style={styles.itemCopy}>
             <ThemedText variant="body">{habit.title}</ThemedText>
-            <ThemedText variant="caption" color="textTertiary">{copy.normal} {habit.normalTarget ?? '—'} · {copy.minimum} {habit.minimumTarget ?? '—'} {habit.targetUnit ? enumLabel(habit.targetUnit) : ''}</ThemedText>
+            {habitTargetSummary(habit) ? (
+              <ThemedText variant="caption" color="textTertiary">{habitTargetSummary(habit)}</ThemedText>
+            ) : null}
           </View>
           <Button title={copy.schedule} size="sm" variant="secondary" onPress={() => router.push({ pathname: '/planner/schedule', params: { habitId: habit.id, date: day.date } } as unknown as Href)} />
         </View>
       ))}
       {data.unscheduledTasks.map((task) => (
         <View key={task.id} style={styles.unscheduled}>
-          <View style={styles.itemCopy}><ThemedText variant="body">{task.title}</ThemedText><ThemedText variant="caption" color="textTertiary">{task.estimatedMinutes ?? '—'}{" "}{t("min")}</ThemedText></View>
+          <View style={styles.itemCopy}><ThemedText variant="body">{task.title}</ThemedText>{task.estimatedMinutes != null ? <ThemedText variant="caption" color="textTertiary">{t("{{0}} min", task.estimatedMinutes)}</ThemedText> : null}</View>
           <Button title={copy.schedule} size="sm" variant="secondary" onPress={() => router.push({ pathname: '/planner/schedule', params: { taskId: task.id, date: day.date } } as unknown as Href)} />
         </View>
       ))}
@@ -420,7 +441,7 @@ const styles = StyleSheet.create({
   itemCopy: { flex: 1, gap: 2 }, actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   unscheduled: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
   dayNavigation: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  dayNavigationTitle: { flex: 1, textAlign: 'center', textTransform: 'capitalize' },
+  dayNavigationTitle: { flex: 1, textAlign: 'center' },
   dayAxis: { position: 'relative', overflow: 'hidden' },
   hourLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth },
   hourLabel: { width: 52, marginTop: -8 },
