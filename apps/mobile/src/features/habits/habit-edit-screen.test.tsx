@@ -1,4 +1,4 @@
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 
 import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import { useLocaleStore } from '@/store/locale';
@@ -39,6 +39,13 @@ async function seedHabit() {
     value: 25,
   });
   return data;
+}
+
+/** Presses outside the query so React flushes the update before the next lookup. */
+async function press(element: Parameters<typeof fireEvent.press>[0]) {
+  await act(async () => {
+    fireEvent.press(element);
+  });
 }
 
 describe('HabitEditScreen', () => {
@@ -133,4 +140,29 @@ describe('HabitEditScreen', () => {
     expect(mockBack).not.toHaveBeenCalled();
     expect(await data.repositories.planning.getHabit('habit-1')).toMatchObject({ normalTarget: 75 });
   });
+
+  it('moves a daily habit to chosen weekdays and records the revision', async () => {
+    const data = await seedHabit();
+    const { findByTestId, findByText } = await renderWithClient(<HabitEditScreen />);
+
+    await press(await findByTestId('habit-advanced-toggle'));
+    await press(await findByTestId('habit-cadence-weekdays'));
+    await press(await findByTestId('habit-weekday-2'));
+    await press(await findByTestId('habit-weekday-4'));
+    await press(await findByText('Save'));
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    const { planning, tracking } = data.repositories;
+    expect(await planning.getHabit('habit-1')).toMatchObject({
+      measurementType: 'TIME',
+      normalTarget: 60,
+      frequencyType: 'TIMES_PER_WEEK',
+      frequencyConfig: '{"times":2,"days":[2,4]}',
+    });
+    expect(await planning.listHabitRevisions('habit-1')).toEqual([
+      expect.objectContaining({ changedFields: ['frequencyType', 'frequencyConfig'] }),
+    ]);
+    expect(await tracking.listHabitEntries('habit-1')).toHaveLength(2);
+  });
+
 });

@@ -17,7 +17,8 @@ import { useProfile } from '@/features/profile/use-profile';
 import { hapticSuccess } from '@/lib/haptics';
 import { spacing } from '@/theme/spacing';
 import { useCreateHabit } from './use-habits';
-import { habitSchema, type HabitForm } from './validation';
+import { HabitAdvancedFields, HabitTargetFields } from './habit-settings-fields';
+import { habitFieldsFromForm, habitFormDefaults, habitSchema, type HabitForm } from './validation';
 
 export function HabitCreateScreen() {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
@@ -53,11 +54,11 @@ function HabitCreateForm({ defaults }: { defaults: { normal: number; minimum: nu
     formState: { errors },
   } = useForm<HabitForm>({
     resolver: zodResolver(habitSchema),
-    defaultValues: {
-      title: title ?? '',
-      normalMinutes: normal ?? String(defaults.normal),
-      minimumMinutes: minimum ?? String(defaults.minimum),
-    },
+    defaultValues: habitFormDefaults({
+      title,
+      normal: normal ?? String(defaults.normal),
+      minimum: minimum ?? String(defaults.minimum),
+    }),
   });
 
   const onSubmit = (values: HabitForm) => {
@@ -67,11 +68,7 @@ function HabitCreateForm({ defaults }: { defaults: { normal: number; minimum: nu
         title: values.title,
         goalId: goalId || undefined,
         areaId: areaId || undefined,
-        measurementType: 'TIME',
-        frequencyType: 'DAILY',
-        normalTarget: Number(values.normalMinutes),
-        minimumTarget: Number(values.minimumMinutes),
-        targetUnit: 'MINUTES',
+        ...habitFieldsFromForm(values),
       },
       {
         onSuccess: () => {
@@ -106,38 +103,12 @@ function HabitCreateForm({ defaults }: { defaults: { normal: number; minimum: nu
             />
           )}
         />
-        <Controller
+        <HabitTargetFields
           control={control}
-          name="normalMinutes"
-          render={({ field: { value, onChange } }) => (
-            <TextField
-              label={t("Normal day (minutes)")}
-              value={value}
-              onChangeText={onChange}
-              placeholder={String(defaults.normal)}
-              keyboardType="numeric"
-              selectTextOnFocus
-              error={errors.normalMinutes?.message}
-              testID="habit-normal"
-            />
-          )}
+          errors={errors}
+          placeholders={{ normal: String(defaults.normal), minimum: String(defaults.minimum) }}
         />
-        <Controller
-          control={control}
-          name="minimumMinutes"
-          render={({ field: { value, onChange } }) => (
-            <TextField
-              label={t("Minimum day (minutes)")}
-              value={value}
-              onChangeText={onChange}
-              placeholder={String(defaults.minimum)}
-              keyboardType="numeric"
-              selectTextOnFocus
-              error={errors.minimumMinutes?.message}
-              testID="habit-minimum"
-            />
-          )}
-        />
+        <HabitAdvancedFields control={control} errors={errors} />
         {serverError ? (
           <ThemedText variant="small" color="statusError">
             {serverError}

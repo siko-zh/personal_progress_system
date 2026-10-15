@@ -1,6 +1,7 @@
 import type { LocalDataContext } from '@/local-data/bootstrap';
 import type { LocalArea, LocalGoal, LocalHabit, LocalTask } from '@/local-data/planning';
-import { habitGoalId } from '@/local-data/progress/activity';
+import { habitDueOn } from '@/local-data/habit-frequency';
+import { countsAsHabitProgress, habitGoalId } from '@/local-data/progress/activity';
 import { newestFirst } from '@/local-data/ordering';
 import { loadEvidence, momentumWindow, summarizeMomentum, localToday } from '@/local-data/progress/evidence';
 import { localDateOf } from '@/local-data/time';
@@ -48,6 +49,8 @@ function todayHabits(
   areas: readonly LocalArea[],
   todaysSessions: readonly LocalWorkSession[],
   todaysEntries: readonly LocalHabitEntry[],
+  today: string,
+  recentEntries: readonly LocalHabitEntry[],
 ): TodayHabitDto[] {
   const goalTitles = new Map(goals.map((goal) => [goal.id, goal.title]));
   const areasById = new Map(areas.map((area) => [area.id, area]));
@@ -63,8 +66,19 @@ function todayHabits(
     );
   }
   const entriesByHabit = new Map(todaysEntries.map((entry) => [entry.habitId, entry]));
+  const settledByHabit = new Map<string, Set<string>>();
+  for (const entry of recentEntries) {
+    if (!countsAsHabitProgress(entry)) continue;
+    const dates = settledByHabit.get(entry.habitId) ?? new Set<string>();
+    dates.add(entry.localDate);
+    settledByHabit.set(entry.habitId, dates);
+  }
+  // A habit shows on the days its frequency asks for, or whenever today has an entry.
+  const due = (habit: LocalHabit) =>
+    entriesByHabit.has(habit.id) ||
+    habitDueOn(habit, today, settledByHabit.get(habit.id) ?? new Set());
 
-  return newestFirst(habits.filter((habit) => habit.active)).map((habit) => {
+  return newestFirst(habits.filter((habit) => habit.active && due(habit))).map((habit) => {
     const area = habit.areaId ? areasById.get(habit.areaId) : undefined;
     const goalId = habitGoalId(habit, areaGoals);
     const entry = entriesByHabit.get(habit.id);
@@ -139,7 +153,15 @@ export async function loadTodayDashboard(context: LocalDataContext): Promise<Das
       trend7d: momentum.trend7d,
     },
     todayTasks: newestFirst(sources.tasks.filter((task) => isTodayTask(task, today, timezone))),
-    todayHabits: todayHabits(sources.habits, goals, sources.areas, todaysSessions, todaysEntries),
+    todayHabits: todayHabits(
+      sources.habits,
+      goals,
+      sources.areas,
+      todaysSessions,
+      todaysEntries,
+      today,
+      sources.entries,
+    ),
     activeGoals: goals
       .filter((goal) => goal.status === 'ACTIVE')
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))

@@ -277,6 +277,56 @@ describe('TodayScreen', () => {
     expect(queryByText('На сегодня всё сделано.')).toBeNull();
   });
 
+  it('shows habits only on the days their frequency asks for', async () => {
+    // NOW is Tuesday 22 September.
+    const data = await seedToday({ scheduledTask: false });
+    const { planning, tracking } = data.repositories;
+    data.useIds('habit-pinned', 'habit-weekly');
+    await planning.createHabit({
+      title: 'Gym',
+      measurementType: 'BOOLEAN',
+      frequencyType: 'TIMES_PER_WEEK',
+      frequencyConfig: JSON.stringify({ times: 2, days: [1, 4] }),
+    });
+    await planning.createHabit({
+      title: 'Weekly review',
+      measurementType: 'BOOLEAN',
+      frequencyType: 'TIMES_PER_WEEK',
+      frequencyConfig: JSON.stringify({ times: 1 }),
+    });
+    await tracking.upsertHabitEntry({ habitId: 'habit-weekly', localDate: '2026-09-21', status: 'DONE' });
+
+    const { findByText, queryByText } = await renderWithClient(<TodayScreen />);
+
+    expect(await findByText('Study Spring Boot')).toBeOnTheScreen();
+    expect(queryByText('Gym')).toBeNull();
+    expect(queryByText('Weekly review')).toBeNull();
+  });
+
+  it('marks a count habit without a timer and counts it in times', async () => {
+    const data = await seedToday({ habit: false, scheduledTask: false });
+    data.useIds('habit-count');
+    await data.repositories.planning.createHabit({
+      title: 'LeetCode',
+      measurementType: 'COUNT',
+      frequencyType: 'DAILY',
+      normalTarget: 2,
+      minimumTarget: 1,
+      targetUnit: 'TIMES',
+    });
+
+    const { findByTestId, findByText } = await renderWithClient(<TodayScreen />);
+
+    expect(await findByText('0 / 2 times')).toBeOnTheScreen();
+    const done = await findByTestId('habit-done-habit-count');
+    await act(async () => fireEvent.press(done));
+
+    expect(await findByText('2 / 2 times')).toBeOnTheScreen();
+    expect(await data.repositories.tracking.listHabitEntries('habit-count')).toEqual([
+      expect.objectContaining({ status: 'DONE', value: 2 }),
+    ]);
+  });
+
   it('lists multiple habits with states and keeps anytime tasks quiet', async () => {
     const data = await seedToday({ scheduledTask: false });
     const { planning, tracking } = data.repositories;

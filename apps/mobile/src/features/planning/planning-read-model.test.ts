@@ -262,3 +262,31 @@ describe('local planning read model', () => {
     await expect(createPlanProposal(data, { habitId: 'habit-java', date: '2026-09-21', horizonDays: 31 })).rejects.toThrow('between 1 and 7');
   });
 });
+
+describe('pinned weekdays in planning', () => {
+  it('proposes slots and asks for time only on the habit days', async () => {
+    // Monday 21 September 2026, 08:00 UTC.
+    const data = await createTestLocalData({ now: '2026-09-21T08:00:00.000Z' });
+    const { planning } = data.repositories;
+    for (const dayOfWeek of [1, 2, 3, 4, 5, 6, 7]) {
+      await planning.createAvailabilityRule({ dayOfWeek, startTime: '09:00', endTime: '12:00', kind: 'AVAILABLE' });
+    }
+    data.useIds('habit-english');
+    await planning.createHabit({
+      title: 'English',
+      measurementType: 'TIME',
+      frequencyType: 'TIMES_PER_WEEK',
+      frequencyConfig: JSON.stringify({ times: 2, days: [2, 4] }),
+      normalTarget: 30,
+      targetUnit: 'MINUTES',
+    });
+
+    const proposal = await createPlanProposal(data, { habitId: 'habit-english', date: '2026-09-21', horizonDays: 7 });
+    const monday = await loadPlanningCalendar(data, '2026-09-21', '2026-09-21');
+    const tuesday = await loadPlanningCalendar(data, '2026-09-22', '2026-09-22');
+
+    expect(proposal.candidates.map((slot) => slot.date)).toEqual(['2026-09-22', '2026-09-24']);
+    expect(monday.unscheduledHabits).toEqual([]);
+    expect(tuesday.unscheduledHabits.map((habit) => habit.id)).toEqual(['habit-english']);
+  });
+});

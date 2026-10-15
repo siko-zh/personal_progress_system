@@ -24,7 +24,8 @@ import {
 } from '@/local-data/planning-engine';
 import { requireWorkspace } from '@/local-data/progress/evidence';
 import { countsAsHabitProgress } from '@/local-data/progress/activity';
-import { addDays, daysBetween, localDateOf, localTimeOf, minutesOfDay, zonedDateTimeToUtc } from '@/local-data/time';
+import { pinnedWeekdays } from '@/local-data/habit-frequency';
+import { addDays, daysBetween, isoDayOfWeek, localDateOf, localTimeOf, minutesOfDay, zonedDateTimeToUtc } from '@/local-data/time';
 import type { LocalHabitEntry } from '@/local-data/tracking';
 import { loadRecoveryStatus } from '@/features/recovery/recovery-read-model';
 import type {
@@ -60,7 +61,16 @@ export function planningHorizon(days: number): number {
   return days;
 }
 
-function requestedSessions(habit: LocalHabit, horizonDays: number): number {
+/** Sessions a habit asks for in [from, from + days): pinned weekdays count only when they occur. */
+function requestedSessions(habit: LocalHabit, from: string, horizonDays: number): number {
+  const weekdays = pinnedWeekdays(habit);
+  if (weekdays) {
+    let occurrences = 0;
+    for (let offset = 0; offset < horizonDays; offset += 1) {
+      if (weekdays.includes(isoDayOfWeek(addDays(from, offset)))) occurrences += 1;
+    }
+    return occurrences;
+  }
   return Math.min(sessionsNeeded(habit), horizonDays);
 }
 
@@ -177,7 +187,7 @@ export async function loadPlanningCalendar(
       .filter(
         (habit) =>
           occurrenceDates(habit.id, from, to, constraints, entries).size <
-          requestedSessions(habit, span + 1),
+          requestedSessions(habit, from, span + 1),
       )
       .map(toUnscheduledHabit),
   };
@@ -294,8 +304,9 @@ export async function createPlanProposal(
   const entries = await context.repositories.tracking.listAllHabitEntries({ from: request.date, to });
   const existingDates = occurrenceDates(habit.id, request.date, to, constraints, entries);
   const targetSessions = recovery
-    ? Math.min(requestedSessions(habit, horizonDays), 3)
-    : requestedSessions(habit, horizonDays);
+    ? Math.min(requestedSessions(habit, request.date, horizonDays), 3)
+    : requestedSessions(habit, request.date, horizonDays);
+  const weekdays = pinnedWeekdays(habit);
   const needed = Math.max(0, targetSessions - existingDates.size);
   const now = context.clock();
   const currentDate = localDateOf(now, constraints.timezone);
@@ -305,6 +316,7 @@ export async function createPlanProposal(
     carveSeeds(request.date, horizonDays, slotDuration, constraints).filter(
       (seed) =>
         !existingDates.has(seed.date) &&
+        (!weekdays || weekdays.includes(isoDayOfWeek(seed.date))) &&
         (seed.date > currentDate || (seed.date === currentDate && seed.start >= currentMinute)),
     );
 

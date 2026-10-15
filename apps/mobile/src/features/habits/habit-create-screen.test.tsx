@@ -1,4 +1,4 @@
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 
 import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import { useLocaleStore } from '@/store/locale';
@@ -17,6 +17,13 @@ async function seedArea() {
   await data.repositories.planning.createGoal({ title: 'Java Backend' });
   await data.repositories.planning.createArea({ goalId: 'goal-1', title: 'Spring' });
   return data;
+}
+
+/** Presses outside the query so React flushes the update before the next lookup. */
+async function press(element: Parameters<typeof fireEvent.press>[0]) {
+  await act(async () => {
+    fireEvent.press(element);
+  });
 }
 
 describe('HabitCreateScreen', () => {
@@ -74,4 +81,62 @@ describe('HabitCreateScreen', () => {
     expect(await findByText('Minimum must not exceed normal')).toBeOnTheScreen();
     expect(await data.repositories.planning.listHabits()).toEqual([]);
   });
+
+  it('creates a count habit for a number of days a week from the Advanced block', async () => {
+    const data = await seedArea();
+    const { findByTestId, findByText } = await renderWithClient(<HabitCreateScreen />);
+
+    fireEvent.changeText(await findByTestId('habit-title'), 'LeetCode');
+    await press(await findByTestId('habit-advanced-toggle'));
+    await press(await findByTestId('habit-kind-count'));
+    await press(await findByTestId('habit-cadence-weekly_times'));
+    expect(await findByText('Normal day (times)')).toBeOnTheScreen();
+    fireEvent.changeText(await findByTestId('habit-normal'), '2');
+    fireEvent.changeText(await findByTestId('habit-minimum'), '1');
+    fireEvent.changeText(await findByTestId('habit-times-per-week'), '4');
+    await press(await findByText('Create habit'));
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await data.repositories.planning.listHabits()).toEqual([
+      expect.objectContaining({
+        title: 'LeetCode',
+        measurementType: 'COUNT',
+        targetUnit: 'TIMES',
+        normalTarget: 2,
+        minimumTarget: 1,
+        frequencyType: 'TIMES_PER_WEEK',
+        frequencyConfig: '{"times":4}',
+      }),
+    ]);
+  });
+
+  it('creates a yes/no habit pinned to chosen weekdays without targets', async () => {
+    const data = await seedArea();
+    const { findByTestId, findByText, queryByTestId } = await renderWithClient(<HabitCreateScreen />);
+
+    fireEvent.changeText(await findByTestId('habit-title'), 'English club');
+    await press(await findByTestId('habit-advanced-toggle'));
+    await press(await findByTestId('habit-kind-boolean'));
+    expect(queryByTestId('habit-normal')).toBeNull();
+    await press(await findByTestId('habit-cadence-weekdays'));
+    await press(await findByText('Create habit'));
+    expect(await findByText('Choose at least one day')).toBeOnTheScreen();
+
+    await press(await findByTestId('habit-weekday-3'));
+    await press(await findByTestId('habit-weekday-1'));
+    await press(await findByText('Create habit'));
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await data.repositories.planning.listHabits()).toEqual([
+      expect.objectContaining({
+        measurementType: 'BOOLEAN',
+        normalTarget: null,
+        minimumTarget: null,
+        targetUnit: null,
+        frequencyType: 'TIMES_PER_WEEK',
+        frequencyConfig: '{"times":2,"days":[1,3]}',
+      }),
+    ]);
+  });
+
 });

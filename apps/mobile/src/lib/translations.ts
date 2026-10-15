@@ -286,4 +286,14 @@ export const ru: Record<string, string> = {
   '{{0}}% of focus in tracks · {{1}} sessions · {{2}} tasks': '{{0}}% работы в треках · сессий: {{1}} · задач: {{2}}',
   'Capacity · {{0}}': 'Ресурс · {{0}}',
   '{{0}}, momentum {{1}}': '{{0}}, темп {{1}}',
+  // Habit type and frequency (UXA009)
+  'times': 'раз', 'Times': 'Разы', 'Yes / no': 'Да / нет', 'Minutes': 'Минуты',
+  'Every day': 'Каждый день', 'Days a week': 'Дней в неделю', 'Chosen days': 'По дням недели',
+  'Days a month': 'Дней в месяц', '{{0}} days a week': '{{0}} дн. в неделю',
+  '{{0}} days a month': '{{0}} дн. в месяц', 'Advanced': 'Дополнительно',
+  'How to count it': 'Как учитывать', 'How often': 'Как часто', 'Days per week': 'Дней в неделю',
+  'Days per month': 'Дней в месяц', 'Normal day (times)': 'Обычный день (раз)',
+  'Minimum day (times)': 'Минимальный день (раз)', 'Enter a number': 'Введите число',
+  'Enter 1 to 7 days': 'Укажите от 1 до 7 дней', 'Enter 1 to 31 days': 'Укажите от 1 до 31 дня',
+  'Choose at least one day': 'Выберите хотя бы один день',
 };

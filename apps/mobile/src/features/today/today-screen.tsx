@@ -85,7 +85,7 @@ function unitLabel(unit: string | null): string {
     case 'TASKS':
       return enumLabel('TASKS');
     case 'TIMES':
-      return '×';
+      return t("times");
     default:
       return (unit ?? t("min")).toLowerCase();
   }
@@ -97,22 +97,18 @@ function habitRatio(habit: TodayHabitDto): number {
   return habit.todayValue / target;
 }
 
+/** Counts are recorded by marking them; time is recorded by focus sessions. */
 function habitCanDone(habit: TodayHabitDto): boolean {
-  const isTime = habit.measurementType === 'TIME' || habit.measurementType === 'COUNT';
-  return (
-    habit.entryStatus == null &&
-    isTime &&
-    habit.normalTarget != null &&
-    habit.todayValue >= habit.normalTarget
-  );
+  if (habit.entryStatus != null || habit.normalTarget == null) return false;
+  if (habit.measurementType === 'COUNT') return true;
+  return habit.measurementType === 'TIME' && habit.todayValue >= habit.normalTarget;
 }
 
 function habitCanMinimum(habit: TodayHabitDto): boolean {
-  const isTime = habit.measurementType === 'TIME' || habit.measurementType === 'COUNT';
+  if (habit.entryStatus != null || habit.minimumTarget == null) return false;
+  if (habit.measurementType === 'COUNT') return true;
   return (
-    habit.entryStatus == null &&
-    isTime &&
-    habit.minimumTarget != null &&
+    habit.measurementType === 'TIME' &&
     habit.todayValue >= habit.minimumTarget &&
     !habitCanDone(habit)
   );

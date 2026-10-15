@@ -9,17 +9,21 @@ export type CreateHabitPayload = {
   areaId?: string;
   measurementType: 'TIME' | 'COUNT' | 'BOOLEAN' | 'OPTIONAL_RESULT';
   frequencyType: 'DAILY' | 'WEEKLY' | 'TIMES_PER_WEEK' | 'TIMES_PER_MONTH';
-  frequencyConfig?: string;
-  normalTarget?: number;
-  minimumTarget?: number;
-  targetUnit?: 'MINUTES' | 'HOURS' | 'TASKS' | 'TIMES';
+  frequencyConfig?: string | null;
+  normalTarget?: number | null;
+  minimumTarget?: number | null;
+  targetUnit?: 'MINUTES' | 'HOURS' | 'TASKS' | 'TIMES' | null;
 };
 
 export type UpdateHabitPayload = {
   title?: string;
   goalId?: string;
-  normalTarget?: number;
-  minimumTarget?: number;
+  measurementType?: CreateHabitPayload['measurementType'];
+  frequencyType?: CreateHabitPayload['frequencyType'];
+  frequencyConfig?: string | null;
+  normalTarget?: number | null;
+  minimumTarget?: number | null;
+  targetUnit?: CreateHabitPayload['targetUnit'];
   active?: boolean;
 };
 

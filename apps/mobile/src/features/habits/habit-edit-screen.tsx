@@ -24,7 +24,8 @@ import { useGoals } from '@/features/goals/use-goals';
 import { aiAssistantAvailable } from '@/features/ai/availability';
 import { ProposalFields } from '@/features/ai/proposal-fields';
 import { useHabit, useHabitEntries, useUpdateHabit } from './use-habits';
-import { habitSchema, type HabitForm } from './validation';
+import { HabitAdvancedFields, HabitTargetFields } from './habit-settings-fields';
+import { habitFieldsFromForm, habitFormFromHabit, habitSchema, type HabitForm } from './validation';
 import type { HabitDto, HabitEntryDto } from './types';
 
 function SectionHeading({ children }: { children: string }) {
@@ -173,12 +174,7 @@ function HabitSummary({ habit, entries }: { habit: HabitDto; entries: HabitEntry
   );
 }
 
-function HabitEditForm({ habitId, title, normalTarget, minimumTarget }: {
-  habitId: string;
-  title: string;
-  normalTarget: number | null;
-  minimumTarget: number | null;
-}) {
+function HabitEditForm({ habit }: { habit: HabitDto }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const router = useRouter();
@@ -190,22 +186,17 @@ function HabitEditForm({ habitId, title, normalTarget, minimumTarget }: {
     formState: { errors },
   } = useForm<HabitForm>({
     resolver: zodResolver(habitSchema),
-    defaultValues: {
-      title,
-      normalMinutes: String(normalTarget ?? 60),
-      minimumMinutes: String(minimumTarget ?? 20),
-    },
+    defaultValues: habitFormFromHabit(habit),
   });
 
   const save = (values: HabitForm, active?: boolean) => {
     setServerError(null);
     updateHabit.mutate(
       {
-        habitId,
+        habitId: habit.id,
         payload: {
           title: values.title,
-          normalTarget: Number(values.normalMinutes),
-          minimumTarget: Number(values.minimumMinutes),
+          ...habitFieldsFromForm(values),
           ...(active === undefined ? {} : { active }),
         },
       },
@@ -233,34 +224,8 @@ function HabitEditForm({ habitId, title, normalTarget, minimumTarget }: {
           />
         )}
       />
-      <Controller
-        control={control}
-        name="normalMinutes"
-        render={({ field: { value, onChange } }) => (
-          <TextField
-            label={t("Normal day (minutes)")}
-            value={value}
-            onChangeText={onChange}
-            keyboardType="numeric"
-            error={errors.normalMinutes?.message}
-            testID="habit-normal"
-          />
-        )}
-      />
-      <Controller
-        control={control}
-        name="minimumMinutes"
-        render={({ field: { value, onChange } }) => (
-          <TextField
-            label={t("Minimum day (minutes)")}
-            value={value}
-            onChangeText={onChange}
-            keyboardType="numeric"
-            error={errors.minimumMinutes?.message}
-            testID="habit-minimum"
-          />
-        )}
-      />
+      <HabitTargetFields control={control} errors={errors} />
+      <HabitAdvancedFields control={control} errors={errors} />
       {serverError ? (
         <ThemedText variant="small" color="statusError">
           {serverError}
@@ -339,12 +304,7 @@ export function HabitEditScreen() {
           <ThemedText variant="body" color="textSecondary">{t("History stays intact. Momentum may dip — recovery suggests a small step back.")}</ThemedText>
         </View>
 
-        <HabitEditForm
-          habitId={habit.data.id}
-          title={habit.data.title}
-          normalTarget={habit.data.normalTarget}
-          minimumTarget={habit.data.minimumTarget}
-        />
+        <HabitEditForm habit={habit.data} />
 
         {aiAssistantAvailable() ? <NaturalLanguageChange habitId={habit.data.id} /> : null}
       </ScrollView>
