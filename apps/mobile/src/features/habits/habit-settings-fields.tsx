@@ -7,19 +7,12 @@ import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { TextField } from '@/components/ui/text-field';
-import { currentLocaleTag, systemMessage, t, useTranslation } from '@/lib/i18n';
+import { isoWeekdayShort } from '@/lib/date';
+import { systemMessage, t, useTranslation } from '@/lib/i18n';
 import { spacing } from '@/theme/spacing';
 import type { HabitCadenceKind, HabitForm, HabitKind } from './validation';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
-
-function weekdayShort(day: number): string {
-  // 1 January 2024 was a Monday, so day N of that week is ISO weekday N.
-  return new Date(Date.UTC(2024, 0, day)).toLocaleDateString(currentLocaleTag(), {
-    weekday: 'short',
-    timeZone: 'UTC',
-  });
-}
 
 function kindLabel(kind: HabitKind): string {
   if (kind === 'COUNT') return t('Times');
@@ -32,7 +25,7 @@ function cadenceSummary(values: Pick<HabitForm, 'cadence' | 'timesPerWeek' | 'ti
     case 'WEEKLY_TIMES':
       return t('{{0}} days a week', values.timesPerWeek);
     case 'WEEKDAYS':
-      return values.weekdays.map(weekdayShort).join(', ') || t('Chosen days');
+      return values.weekdays.map(isoWeekdayShort).join(', ') || t('Chosen days');
     case 'MONTHLY_TIMES':
       return t('{{0}} days a month', values.timesPerMonth);
     default:
@@ -206,7 +199,7 @@ export function HabitAdvancedFields({
                     return (
                       <Chip
                         key={day}
-                        label={weekdayShort(day)}
+                        label={isoWeekdayShort(day)}
                         selected={selected}
                         tone={selected ? 'accent' : 'neutral'}
                         onPress={() =>

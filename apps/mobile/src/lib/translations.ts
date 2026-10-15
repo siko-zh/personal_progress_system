@@ -300,4 +300,6 @@ export const ru: Record<string, string> = {
   'Day': 'День', 'Yesterday': 'Вчера', 'Correct the time': 'Исправить время',
   // Counts and dates read naturally (UIX001)
   'Usually {{0}}': 'Обычно {{0}}', 'minimum {{0}}': 'минимум {{0}}',
+  // Contribution map (UIX002)
+  'Less': 'Меньше', 'More': 'Больше',
 };

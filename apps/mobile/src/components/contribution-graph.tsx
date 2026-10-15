@@ -1,5 +1,6 @@
-import { formatLocalDate } from '@/lib/date';
+import { formatLocalDate, isoWeekdayShort, monthShort } from '@/lib/date';
 import { t, useTranslation } from '@/lib/i18n';
+import { useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { EmptyView } from '@/components/ui/states';
@@ -10,6 +11,10 @@ import type { HeatmapDayDto } from '@/features/progress/use-history';
 
 const CELL_SIZE = 16;
 const CELL_GAP = 4;
+const LABEL_HEIGHT = 16;
+const WEEKDAY_LABEL_WIDTH = 24;
+/** Rows labelled like a paper calendar margin: Monday, Wednesday, Friday. */
+const LABELLED_ROWS = new Set([0, 2, 4]);
 
 function formatMinutes(minutes: number): string {
   if (minutes < 60) return t("{{0}}m", Math.round(minutes));
@@ -19,11 +24,14 @@ function formatMinutes(minutes: number): string {
 }
 
 function cellColor(value: number, theme: ReturnType<typeof useTheme>): string {
-  if (value <= 0) return theme.colors.backgroundSecondary;
-  if (value < 40) return theme.colors.momentumLow;
-  if (value < 70) return theme.colors.momentumMedium;
-  return theme.colors.momentumHigh;
+  if (value <= 0) return theme.colors.heatmapEmpty;
+  if (value < 40) return theme.colors.heatmapLow;
+  if (value < 70) return theme.colors.heatmapMedium;
+  return theme.colors.heatmapHigh;
 }
+
+/** Legend steps in the order the scale grows. */
+const LEGEND_VALUES = [0, 20, 55, 85];
 
 type WeekColumn = (HeatmapDayDto | null)[];
 
@@ -47,6 +55,26 @@ function groupByWeeks(days: HeatmapDayDto[]): WeekColumn[] {
     weeks.push(current);
   }
   return weeks;
+}
+
+/** Columns a month name needs before the next one, so short names never overlap. */
+const MONTH_LABEL_COLUMNS = 3;
+
+/**
+ * A month is named above the first week that starts in it. When two names
+ * would collide, the later one wins: it marks a month that really begins
+ * there, while the earlier one is usually a leftover partial month.
+ */
+function monthLabelsFor(weeks: WeekColumn[]): (string | null)[] {
+  const firstDays = weeks.map((week) => week.find((day) => day !== null)?.date ?? null);
+  const starts = firstDays.flatMap((date, index) =>
+    date && (index === 0 || firstDays[index - 1]?.slice(0, 7) !== date.slice(0, 7)) ? [index] : [],
+  );
+  const kept = starts.filter(
+    (index, position) =>
+      position === starts.length - 1 || starts[position + 1] - index >= MONTH_LABEL_COLUMNS,
+  );
+  return firstDays.map((date, index) => (date && kept.includes(index) ? monthShort(date) : null));
 }
 
 function DetailRow({ label, value }: { label: string; value: string }) {
@@ -74,6 +102,8 @@ export function ContributionGraph({
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const theme = useTheme();
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollToLatest = () => scrollRef.current?.scrollToEnd({ animated: false });
 
   if (days.length === 0 || days.every((day) => day.value === 0)) {
     return (
@@ -86,46 +116,90 @@ export function ContributionGraph({
   }
 
   const weeks = groupByWeeks(days);
+  const monthLabels = monthLabelsFor(weeks);
 
   return (
     <View style={styles.container}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={styles.weeks}>
-          {weeks.map((week, weekIndex) => (
-            <View key={weekIndex} style={styles.week}>
-              {week.map((day, dayIndex) =>
-                day === null ? (
-                  <View
-                    key={dayIndex}
-                    style={[styles.cell, { width: CELL_SIZE, height: CELL_SIZE }]}
-                  />
-                ) : (
-                  <Pressable
-                    key={day.date}
-                    testID={`heatmap-day-${day.date}`}
-                    accessibilityRole="button"
-                    accessibilityLabel={t("{{0}}, momentum {{1}}", day.date, day.momentumScore ?? '—')}
-                    hitSlop={14}
-                    onPress={() => onSelect(day)}
-                    style={[
-                      styles.cell,
-                      {
-                        width: CELL_SIZE,
-                        height: CELL_SIZE,
-                        backgroundColor: cellColor(day.value, theme),
-                        borderRadius: theme.radius.sm,
-                        borderWidth: selected?.date === day.date ? 2 : 0,
-                        borderColor: theme.colors.accentPrimary,
-                      },
-                    ]}
-                  />
-                ),
-              )}
-            </View>
+      <View style={styles.map}>
+        <View style={styles.weekdayLabels}>
+          {Array.from({ length: 7 }, (_, row) => (
+            <ThemedText key={row} variant="caption" color="textTertiary" style={styles.weekdayLabel}>
+              {LABELLED_ROWS.has(row) ? isoWeekdayShort(row + 1) : ''}
+            </ThemedText>
           ))}
         </View>
-      </ScrollView>
-      <ThemedText variant="caption" color="textSecondary">{t("Intensity: Momentum (0–100)")}</ThemedText>
+        {/* The newest week is the one people look for, so the map opens scrolled to it,
+            also when the map itself settles narrower than its weeks after they were laid out. */}
+        <ScrollView
+          ref={scrollRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          onContentSizeChange={scrollToLatest}
+          onLayout={scrollToLatest}
+          testID="heatmap-scroll">
+          <View style={styles.weeks}>
+            {weeks.map((week, weekIndex) => (
+              <View key={weekIndex} style={styles.week}>
+                <View style={styles.monthCell}>
+                  {monthLabels[weekIndex] ? (
+                    <ThemedText variant="caption" color="textTertiary" numberOfLines={1} style={styles.monthLabel}>
+                      {monthLabels[weekIndex]}
+                    </ThemedText>
+                  ) : null}
+                </View>
+                {week.map((day, dayIndex) =>
+                  day === null ? (
+                    <View
+                      key={dayIndex}
+                      style={[styles.cell, { width: CELL_SIZE, height: CELL_SIZE }]}
+                    />
+                  ) : (
+                    <Pressable
+                      key={day.date}
+                      testID={`heatmap-day-${day.date}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={t("{{0}}, momentum {{1}}", formatLocalDate(day.date, { weekday: 'long' }), day.momentumScore ?? '—')}
+                      hitSlop={14}
+                      onPress={() => onSelect(day)}
+                      style={[
+                        styles.cell,
+                        {
+                          width: CELL_SIZE,
+                          height: CELL_SIZE,
+                          backgroundColor: cellColor(day.value, theme),
+                          borderRadius: theme.radius.sm,
+                          borderWidth: selected?.date === day.date ? 2 : 0,
+                          borderColor: theme.colors.accentPrimary,
+                        },
+                      ]}
+                    />
+                  ),
+                )}
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+      </View>
+      <View style={styles.legend} testID="heatmap-legend">
+        <ThemedText variant="caption" color="textSecondary" style={styles.legendTitle}>
+          {t("Intensity: Momentum (0–100)")}
+        </ThemedText>
+        <View style={styles.legendScale}>
+          <ThemedText variant="caption" color="textTertiary">{t("Less")}</ThemedText>
+          {LEGEND_VALUES.map((value) => (
+            <View
+              key={value}
+              style={{
+                width: CELL_SIZE,
+                height: CELL_SIZE,
+                borderRadius: theme.radius.sm,
+                backgroundColor: cellColor(value, theme),
+              }}
+            />
+          ))}
+          <ThemedText variant="caption" color="textTertiary">{t("More")}</ThemedText>
+        </View>
+      </View>
       {selected ? (
         <View style={styles.details}>
           <ThemedText variant="subtitle">{formatLocalDate(selected.date, { weekday: 'long' })}</ThemedText>
@@ -142,6 +216,47 @@ export function ContributionGraph({
 const styles = StyleSheet.create({
   container: {
     gap: spacing.sm,
+  },
+  map: {
+    flexDirection: 'row',
+  },
+  weekdayLabels: {
+    width: WEEKDAY_LABEL_WIDTH,
+    paddingTop: LABEL_HEIGHT + CELL_GAP,
+    gap: CELL_GAP,
+  },
+  weekdayLabel: {
+    height: CELL_SIZE,
+    lineHeight: CELL_SIZE,
+    fontSize: 10,
+  },
+  monthCell: {
+    width: CELL_SIZE,
+    height: LABEL_HEIGHT,
+    overflow: 'visible',
+  },
+  // Wider than its week column: a name like «сент.» runs over the next empty columns.
+  monthLabel: {
+    position: 'absolute',
+    left: 0,
+    width: 44,
+    fontSize: 10,
+    lineHeight: LABEL_HEIGHT,
+  },
+  legend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  legendTitle: {
+    flexShrink: 1,
+  },
+  legendScale: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: CELL_GAP,
   },
   weeks: {
     flexDirection: 'row',

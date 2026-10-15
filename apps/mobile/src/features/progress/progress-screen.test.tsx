@@ -42,7 +42,7 @@ describe('ProgressScreen', () => {
   it('renders totals, goal trajectory, milestones, momentum and heatmap from local data', async () => {
     await seedProgress();
 
-    const { findByText, findByTestId } = await renderWithClient(<ProgressScreen />);
+    const { findAllByText, findByText, findByTestId } = await renderWithClient(<ProgressScreen />);
 
     expect(await findByText('What you have built')).toBeOnTheScreen();
     expect(await findByTestId('total-effort')).toHaveTextContent('5h');
@@ -52,6 +52,11 @@ describe('ProgressScreen', () => {
     expect(await findByText('JWT flow implemented')).toBeOnTheScreen();
     expect(await findByText('Contribution history')).toBeOnTheScreen();
     expect(await findByTestId('heatmap-day-2026-09-21')).toBeOnTheScreen();
+    // The map is labelled like a calendar and explains its scale.
+    expect(await findByText('Mon')).toBeOnTheScreen();
+    expect(await findByText('Wed')).toBeOnTheScreen();
+    expect((await findAllByText('Sep')).length).toBeGreaterThan(0);
+    expect(await findByTestId('heatmap-legend')).toHaveTextContent(/Less.*More/);
     expect(await findByTestId('momentum-score')).toBeOnTheScreen();
   });
 

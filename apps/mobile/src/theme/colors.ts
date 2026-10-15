@@ -19,6 +19,11 @@ export type ThemeColors = {
   momentumLow: string;
   momentumMedium: string;
   momentumHigh: string;
+  /** Contribution map: empty days stay visible, and the blue steps grow with Momentum. */
+  heatmapEmpty: string;
+  heatmapLow: string;
+  heatmapMedium: string;
+  heatmapHigh: string;
 };
 
 /** Cool daylight companion to the dark-first system. */
@@ -43,6 +48,10 @@ export const lightColors: ThemeColors = {
   momentumLow: '#667085',
   momentumMedium: '#6F9CF5',
   momentumHigh: '#2E6CE6',
+  heatmapEmpty: '#E3E8EF',
+  heatmapLow: '#BCD2FB',
+  heatmapMedium: '#6F9CF5',
+  heatmapHigh: '#2E5FCC',
 };
 
 /** Near-black + one clear blue light source — dark-first PPS identity. */
@@ -67,4 +76,8 @@ export const darkColors: ThemeColors = {
   momentumLow: '#667085',
   momentumMedium: '#84ADFF',
   momentumHigh: '#4D8DFF',
+  heatmapEmpty: '#1C2230',
+  heatmapLow: '#1F3D73',
+  heatmapMedium: '#3170D9',
+  heatmapHigh: '#7DB0FF',
 };

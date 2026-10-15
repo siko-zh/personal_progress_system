@@ -20,6 +20,23 @@ export function formatLocalDate(
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+/** Short weekday name of ISO weekday 1 (Monday) … 7 (Sunday): «пн», "Mon". */
+export function isoWeekdayShort(day: number): string {
+  // 1 January 2024 was a Monday, so day N of that week is ISO weekday N.
+  return new Date(Date.UTC(2024, 0, day)).toLocaleDateString(currentLocaleTag(), {
+    weekday: 'short',
+    timeZone: 'UTC',
+  });
+}
+
+/** Short month name of a local calendar date: «окт.», "Oct". */
+export function monthShort(isoDate: string): string {
+  return new Date(`${isoDate}T12:00:00Z`).toLocaleDateString(currentLocaleTag(), {
+    month: 'short',
+    timeZone: 'UTC',
+  });
+}
+
 export function weekdayName(isoDate: string): string {
   return t(WEEKDAYS[new Date(`${isoDate}T00:00:00`).getDay()]);
 }
