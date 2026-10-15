@@ -18,7 +18,9 @@ import {
 } from '@/components/design';
 import { RecoveryCard } from '@/features/recovery/recovery-card';
 import { PlanningView } from '@/features/planning/planning-view';
+import { SecondaryActionRow, TodayPlanningActions } from '@/features/planning/today-planning-actions';
 import { useTheme } from '@/hooks/use-theme';
+import { formatElapsed, useElapsedSeconds } from '@/lib/elapsed';
 import { hapticCommit, hapticSuccess } from '@/lib/haptics';
 import { useLogHabitEntry, useUndoHabitEntry } from '@/features/habits/use-habits';
 import { useProfile } from '@/features/profile/use-profile';
@@ -27,7 +29,49 @@ import {
   useTodayDashboard,
   type StartSessionTarget,
 } from './use-today';
-import type { TaskDto, TodayHabitDto } from './types';
+import type { ActiveSessionDto, TaskDto, TodayHabitDto } from './types';
+
+/** The running session as Today's one primary action, with its focus time ticking. */
+function RunningSessionCard({ session, completeParams }: { session: NonNullable<ActiveSessionDto>; completeParams: string }) {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
+  const router = useRouter();
+  const paused = Boolean(session.pausedAt);
+  const segmentSeconds = useElapsedSeconds(session.phaseStartedAt ?? session.startedAt);
+  // Same count as the timer screen: breaks and pauses are not focus time.
+  const focused =
+    (session.focusedSeconds ?? 0) +
+    (!paused && (session.currentPhase ?? 'FOCUS') === 'FOCUS' ? segmentSeconds : 0);
+  return (
+    <CurrentActionCard
+      eyebrow={t("In progress")}
+      title={session.title ?? session.habitTitle ?? session.taskTitle ?? t("Session")}
+      contribution={session.goalTitle ? `→ ${session.goalTitle}` : null}
+      onContributionPress={
+        session.goalId ? () => router.push(`/goals?goalId=${session.goalId}` as Href) : undefined
+      }
+      meta={paused ? t("Paused · {{0}}", formatElapsed(focused)) : t("Recording effort · {{0}}", formatElapsed(focused))}
+      action={
+        <Button
+          title={t("Continue")}
+          onPress={() => router.push('/session')}
+          testID="open-session-timer"
+          fullWidth
+        />
+      }
+      secondaryAction={
+        <Button
+          title={t("Finish & record result")}
+          variant="ghost"
+          size="sm"
+          onPress={() => router.push(`/complete?${completeParams}`)}
+          testID="stop-session"
+        />
+      }
+      testID="session-goal-block"
+    />
+  );
+}
 
 function greeting(name?: string | null): string {
   const base = timeOfDayGreeting();
@@ -485,35 +529,7 @@ export function TodayScreen() {
           </Pressable>
         </View>
 
-        {session ? (
-          <CurrentActionCard
-            eyebrow={t("In progress")}
-            title={session.title ?? session.habitTitle ?? session.taskTitle ?? t("Session")}
-            contribution={session.goalTitle ? `→ ${session.goalTitle}` : null}
-            onContributionPress={
-              session.goalId ? () => router.push(`/goals?goalId=${session.goalId}` as Href) : undefined
-            }
-            meta={t("Recording effort")}
-            action={
-              <Button
-                title={t("Continue")}
-                onPress={() => router.push('/session')}
-                testID="open-session-timer"
-                fullWidth
-              />
-            }
-            secondaryAction={
-              <Button
-                title={t("Finish & record result")}
-                variant="ghost"
-                size="sm"
-                onPress={() => router.push(`/complete?${completeParams}`)}
-                testID="stop-session"
-              />
-            }
-            testID="session-goal-block"
-          />
-        ) : null}
+        {session ? <RunningSessionCard session={session} completeParams={completeParams} /> : null}
 
         {!session && focusTask ? (
           <CurrentActionCard
@@ -725,20 +741,24 @@ export function TodayScreen() {
           trend7d={data.momentum.trend7d}
         />
 
-        <View style={styles.footer}>
-          <ThemedText variant="caption" color="textTertiary">
-            {data.capacity.level === 'UNKNOWN'
-              ? t("Capacity · building baseline")
-              : t("Capacity · {{0}}", systemMessage(data.capacity.note))}
-          </ThemedText>
-          <Button
+        <View style={styles.group} testID="today-secondary-actions">
+          <SectionHeader title={t("Plan and log")} />
+          <TodayPlanningActions />
+          <SecondaryActionRow
             title={t("Log work")}
-            variant="ghost"
-            size="sm"
+            description={t("Add work you did without the timer")}
+            icon="create-outline"
             onPress={() => router.push('/log')}
             testID="log-work"
           />
         </View>
+
+        {/* Capacity needs a few weeks of history; until then it would only say "not yet". */}
+        {data.capacity.level === 'UNKNOWN' ? null : (
+          <ThemedText variant="caption" color="textTertiary" testID="today-capacity">
+            {t("Capacity · {{0}}", systemMessage(data.capacity.note))}
+          </ThemedText>
+        )}
       </ScrollView>
     </Screen>
   );
@@ -796,13 +816,5 @@ const styles = StyleSheet.create({
   },
   completedTitle: {
     textDecorationLine: 'line-through',
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingTop: 8,
-    marginTop: 4,
   },
 });

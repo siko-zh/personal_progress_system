@@ -302,8 +302,9 @@ export function PlanningView({
 
   const needsAvailability = !data.hasAvailability;
 
+  // On Today (compact) only the timeline shows; its actions are rows in TodayPlanningActions.
   return <View style={styles.container}>
-    {needsAvailability && data.unscheduledHabits.length > 0 ? (
+    {!compact && needsAvailability && data.unscheduledHabits.length > 0 ? (
       <View style={styles.section} testID="planning-needs-availability">
         <ThemedText variant="subtitle">{copy.availabilityFirst}</ThemedText>
         <ThemedText variant="small" color="textSecondary">{copy.availabilityFirstHint}</ThemedText>
@@ -311,14 +312,14 @@ export function PlanningView({
           <Button
             title={copy.setFreeTime}
             size="sm"
-            variant={compact ? 'primary' : 'secondary'}
+            variant="secondary"
             onPress={() => router.push('/ai-availability')}
             testID="planning-set-availability"
           />
         </View>
       </View>
     ) : null}
-    {needsAvailability ? null : <View style={styles.actions}>
+    {compact || needsAvailability ? null : <View style={styles.actions}>
       {!compact && aiAssistantAvailable() ? <Button
         title={copy.planWithAi}
         size="sm"
@@ -331,12 +332,12 @@ export function PlanningView({
       <Button
         title={dayPlanning ? copy.planMyDay : copy.buildMyWeek}
         size="sm"
-        variant={compact ? 'primary' : 'secondary'}
+        variant="secondary"
         loading={buildPlan.isPending}
         disabled={data.unscheduledHabits.length === 0}
         onPress={() => buildPlan.mutate({
           habitIds: data.unscheduledHabits.map((habit) => habit.id),
-          date: compact ? today : day.date,
+          date: day.date,
           horizonDays: dayPlanning ? 1 : 7,
         }, { onSuccess: setProposals })}
         testID={dayPlanning ? 'plan-my-day' : 'build-my-week'}
@@ -427,10 +428,10 @@ export function PlanningView({
       {data.unscheduledHabits.length === 0 && data.unscheduledTasks.length === 0 ? <ThemedText variant="small" color="textSecondary">{copy.allScheduled}</ThemedText> : null}
     </View> : null}
 
-    <View style={styles.actions}>
+    {compact ? null : <View style={styles.actions}>
       <Button title={copy.addCommitment} variant="secondary" size="sm" onPress={() => router.push({ pathname: '/planner/commitment', params: { date: day.date } } as unknown as Href)} />
       <Button title={copy.setAvailability} variant="ghost" size="sm" onPress={() => router.push('/ai-availability')} />
-    </View>
+    </View>}
   </View>;
 }
 

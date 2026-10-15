@@ -65,7 +65,7 @@ describe('TodayScreen', () => {
       durationMinutes: 150,
     });
 
-    const { findByText, findByTestId } = await renderWithClient(<TodayScreen />);
+    const { findByText, findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
 
     // Yesterday was active, today not yet: consistency 15 × 1/7 → 2, week change +2.
     expect(await findByTestId('momentum-score')).toHaveTextContent('2');
@@ -74,7 +74,33 @@ describe('TodayScreen', () => {
     expect(await findByText('Junior Java Backend Developer')).toBeOnTheScreen();
     expect(await findByTestId('current-action')).toBeOnTheScreen();
     expect(await findByText('Kafka consumer')).toBeOnTheScreen();
-    expect(await findByText('Capacity · building baseline')).toBeOnTheScreen();
+    // Everything else is a quiet row under one heading; capacity waits for a baseline.
+    expect(await findByTestId('today-secondary-actions')).toBeOnTheScreen();
+    expect(await findByTestId('planning-needs-availability')).toBeOnTheScreen();
+    expect(await findByTestId('planning-set-availability')).toBeOnTheScreen();
+    expect(await findByTestId('planning-add-commitment')).toBeOnTheScreen();
+    expect(await findByTestId('log-work')).toBeOnTheScreen();
+    expect(queryByTestId('plan-my-day')).toBeNull();
+    expect(queryByTestId('today-capacity')).toBeNull();
+  });
+
+  it('plans the day from a secondary row once free time is known', async () => {
+    const data = await seedToday({ scheduledTask: false });
+    await data.repositories.planning.createAvailabilityRule({
+      dayOfWeek: 2,
+      startTime: '13:00',
+      endTime: '18:00',
+      kind: 'AVAILABLE',
+    });
+
+    const { findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+
+    expect(queryByTestId('planning-needs-availability')).toBeNull();
+    expect(await findByTestId('planning-availability')).toBeOnTheScreen();
+    await act(async () => {
+      fireEvent.press(await findByTestId('plan-my-day'));
+    });
+    expect(await findByTestId(/^proposal-apply-selected-/)).toBeOnTheScreen();
   });
 
   it('localizes actions and momentum but never user-authored titles', async () => {
@@ -179,10 +205,17 @@ describe('TodayScreen', () => {
   it('opens the finish screen with contribution context on stop', async () => {
     const data = await seedToday();
     const session = await data.repositories.tracking.startSession({ habitId: 'habit-1' });
+    // The card ticks with the device clock: 12 min 5 s after the 09:30 start.
+    const now = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-22T09:42:05.000Z'));
 
-    const { findByText } = await renderWithClient(<TodayScreen />);
+    try {
+      const { findByText, findByTestId } = await renderWithClient(<TodayScreen />);
 
-    fireEvent.press(await findByText('Finish & record result'));
+      expect(await findByTestId('session-goal-block')).toHaveTextContent(/Recording effort · 00:12:05/);
+      fireEvent.press(await findByText('Finish & record result'));
+    } finally {
+      now.mockRestore();
+    }
 
     expect(mockPush).toHaveBeenCalledWith(
       expect.stringContaining(`/complete?sessionId=${session.id}`),

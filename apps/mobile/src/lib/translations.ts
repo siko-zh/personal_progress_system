@@ -302,4 +302,10 @@ export const ru: Record<string, string> = {
   'Usually {{0}}': 'Обычно {{0}}', 'minimum {{0}}': 'минимум {{0}}',
   // Contribution map (UIX002)
   'Less': 'Меньше', 'More': 'Больше',
+  // Today: one primary action (UIX003)
+  'Plan and log': 'Планирование и записи', 'Add work you did without the timer': 'Работа, сделанная без таймера',
+  'Suggest times for habits that have none today': 'Подобрать время привычкам, у которых его сегодня нет',
+  'Time that is already taken, like work or classes': 'Уже занятое время: работа, учёба',
+  'When you are usually free to work': 'Когда вы обычно свободны',
+  'Recording effort · {{0}}': 'Идёт работа · {{0}}', 'Paused · {{0}}': 'На паузе · {{0}}',
 };
