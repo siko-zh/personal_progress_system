@@ -17,6 +17,7 @@ import {
   SectionHeader,
 } from '@/components/design';
 import { RecoveryCard } from '@/features/recovery/recovery-card';
+import { MomentumBreakdownView } from '@/features/progress/momentum-breakdown';
 import { PlanningView } from '@/features/planning/planning-view';
 import { SecondaryActionRow, TodayPlanningActions } from '@/features/planning/today-planning-actions';
 import { useTheme } from '@/hooks/use-theme';
@@ -738,6 +739,7 @@ export function TodayScreen() {
           weekChange={data.momentum.weekChange}
           streak={data.momentum.streak}
           trend7d={data.momentum.trend7d}
+          details={<MomentumBreakdownView breakdown={data.momentum.breakdown} />}
         />
 
         <View style={styles.group} testID="today-secondary-actions">

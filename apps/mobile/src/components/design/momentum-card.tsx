@@ -1,5 +1,8 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
 import { t, useTranslation } from '@/lib/i18n';
-import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
@@ -11,6 +14,8 @@ export type MomentumCardProps = {
   streak: number;
   trend7d: number;
   mode?: 'hero' | 'compact';
+  /** "What Momentum is made of": when given, tapping the card shows it below the meter. */
+  details?: ReactNode;
   testID?: string;
 };
 
@@ -36,6 +41,7 @@ export function MomentumCard({
   streak,
   trend7d,
   mode = 'hero',
+  details,
   testID,
 }: MomentumCardProps) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
@@ -46,6 +52,7 @@ export function MomentumCard({
     band === 'high' ? 'momentumHigh' : band === 'medium' ? 'momentumMedium' : 'momentumLow';
   const clamped = Math.min(100, Math.max(0, Math.round(score)));
   const activeSegments = Math.round((clamped / 100) * SEGMENTS);
+  const [expanded, setExpanded] = useState(false);
 
   if (clamped === 0) {
     return (
@@ -73,21 +80,19 @@ export function MomentumCard({
     );
   }
 
-  return (
-    <View
-      testID={testID}
-      accessibilityRole="summary"
-      accessibilityLabel={t("Momentum {{0}} out of 100, {{1}}", clamped, paceState(score))}
-      style={[
-        styles.field,
-        mode === 'compact' && styles.compact,
-        {
-          backgroundColor: theme.colors.backgroundElevated,
-          borderColor: theme.colors.accentBorder,
-          borderRadius: theme.radius.xl,
-          boxShadow: theme.shadow.glow,
-        },
-      ]}>
+  const fieldStyle = [
+    styles.field,
+    mode === 'compact' && styles.compact,
+    {
+      backgroundColor: theme.colors.backgroundElevated,
+      borderColor: theme.colors.accentBorder,
+      borderRadius: theme.radius.xl,
+      boxShadow: theme.shadow.glow,
+    },
+  ];
+  const summary = t("Momentum {{0}} out of 100, {{1}}", clamped, paceState(score));
+  const body = (
+    <>
       <View
         style={[
           styles.ambientOrb,
@@ -139,7 +144,44 @@ export function MomentumCard({
           />
         ))}
       </View>
-    </View>
+
+      {details ? (
+        <View style={styles.toggleRow} testID="momentum-breakdown-toggle">
+          <ThemedText variant="caption" color="textSecondary">
+            {expanded ? t("Hide the breakdown") : t("What Momentum is made of")}
+          </ThemedText>
+          <Ionicons
+            name={expanded ? 'chevron-up' : 'chevron-down'}
+            size={16}
+            color={theme.colors.textSecondary}
+          />
+        </View>
+      ) : null}
+      {details && expanded ? (
+        <View style={[styles.details, { borderTopColor: theme.colors.separator }]}>{details}</View>
+      ) : null}
+    </>
+  );
+
+  if (!details) {
+    return (
+      <View testID={testID} accessibilityRole="summary" accessibilityLabel={summary} style={fieldStyle}>
+        {body}
+      </View>
+    );
+  }
+
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={summary}
+      accessibilityHint={t("What Momentum is made of")}
+      accessibilityState={{ expanded }}
+      onPress={() => setExpanded(!expanded)}
+      style={fieldStyle}>
+      {body}
+    </Pressable>
   );
 }
 
@@ -154,6 +196,8 @@ const styles = StyleSheet.create({
   paceBlock: { flex: 1, alignItems: 'flex-end', gap: 2, paddingBottom: 6 },
   segments: { flexDirection: 'row', gap: 4, height: 8 },
   segment: { flex: 1, height: 8 },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 24 },
+  details: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 16 },
   dormant: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, borderWidth: StyleSheet.hairlineWidth },
   dormantMark: { width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   dormantCore: { width: 8, height: 8, borderRadius: 4 },

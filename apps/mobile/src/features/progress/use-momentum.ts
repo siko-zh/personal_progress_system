@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { withLocalData } from '@/local-data/access';
+import type { MomentumBreakdown } from '@/local-data/progress/momentum';
 import { loadMomentumDetail } from './progress-read-model';
 
 export type MomentumDetailDto = {
@@ -11,12 +12,7 @@ export type MomentumDetailDto = {
   trend7d: number;
   trend14d: number;
   trend30d: number;
-  breakdown: {
-    workScore: number;
-    goalScore: number;
-    consistencyScore: number;
-    recoveryScore: number;
-  };
+  breakdown: MomentumBreakdown;
   minimumDayMaintained: boolean;
   algorithmVersion: string;
 };

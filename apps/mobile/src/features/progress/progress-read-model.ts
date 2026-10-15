@@ -7,7 +7,7 @@ import {
   momentumWindow,
   summarizeMomentum,
 } from '@/local-data/progress/evidence';
-import { MOMENTUM_ALGORITHM, momentumForDate } from '@/local-data/progress/momentum';
+import { MOMENTUM_ALGORITHM, momentumBreakdown, momentumForDate } from '@/local-data/progress/momentum';
 import { addDays, daysBetween } from '@/local-data/time';
 import type { HeatmapDayDto, HeatmapDto } from './use-history';
 import type { MomentumDetailDto } from './use-momentum';
@@ -27,12 +27,7 @@ export async function loadMomentumDetail(context: LocalDataContext): Promise<Mom
     trend7d: summary.trend7d,
     trend14d: summary.trend14d,
     trend30d: summary.trend30d,
-    breakdown: {
-      workScore: summary.today.workScore,
-      goalScore: summary.today.goalScore,
-      consistencyScore: summary.today.consistencyScore,
-      recoveryScore: summary.today.recoveryScore,
-    },
+    breakdown: momentumBreakdown(summary.today),
     minimumDayMaintained: summary.today.minimumDayMaintained,
     algorithmVersion: summary.today.algorithmVersion,
   };

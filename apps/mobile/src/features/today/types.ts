@@ -1,3 +1,4 @@
+import type { MomentumBreakdown } from '@/local-data/progress/momentum';
 import type { LocalTask } from '@/local-data/planning';
 import type { LocalWorkSession } from '@/local-data/tracking';
 
@@ -8,6 +9,7 @@ export type MomentumBlockDto = {
   weekChange: number;
   streak: number;
   trend7d: number;
+  breakdown: MomentumBreakdown;
 };
 
 export type TodayHabitDto = {

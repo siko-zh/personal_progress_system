@@ -316,4 +316,18 @@ export const ru: Record<string, string> = {
   'An encouraging tone': 'Ободряющий тон', 'Short and to the point': 'Коротко и по делу', 'Just the facts': 'Только факты',
   // Typography and details (UIX006)
   'Save a copy first': 'Сначала сохранить копию',
+  // What Momentum is made of (M111)
+  'What Momentum is made of': 'Из чего сложился темп', 'Hide the breakdown': 'Скрыть разбор',
+  'Tracks this week': 'Треки за неделю', 'Consistency': 'Регулярность', 'Return': 'Возвращение',
+  '{{0}} min today · the full share at {{1}} min': '{{0}} мин сегодня · максимум при {{1}} мин',
+  'Create a track to count its coverage': 'Создайте трек, чтобы учитывать охват',
+  'Counts on days you act': 'Учитывается в дни с действиями',
+  '{{0}} of {{1}} tracks touched in 7 days': 'За 7 дней затронуто треков: {{0}} из {{1}}',
+  '{{0}} of 7 days with actions': 'Дней с действиями: {{0}} из 7',
+  'No missed days right before today': 'Перед сегодняшним днём пропусков нет',
+  'Back after a pause: −{{0}} per missed day': 'Возвращение после паузы: −{{0}} за каждый пропуск',
+  'Any completed action today brings back track coverage and the return bonus.': 'Любое завершённое действие сегодня вернёт охват треков и бонус возвращения.',
+  'Today is at full pace. Coming back tomorrow keeps it.': 'Сегодня темп на максимуме. Завтрашний шаг его сохранит.',
+  'A step in a track you have not touched this week adds about {{0}}.': 'Шаг в треке, который на этой неделе не затронут, добавит около {{0}}.',
+  'Another 30 minutes of focus adds about {{0}}.': 'Ещё 30 минут работы добавят около {{0}}.',
 };

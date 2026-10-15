@@ -4,6 +4,7 @@ import { habitDueOn } from '@/local-data/habit-frequency';
 import { countsAsHabitProgress, habitGoalId } from '@/local-data/progress/activity';
 import { newestFirst } from '@/local-data/ordering';
 import { loadEvidence, momentumWindow, summarizeMomentum, localToday } from '@/local-data/progress/evidence';
+import { momentumBreakdown } from '@/local-data/progress/momentum';
 import { localDateOf } from '@/local-data/time';
 import type { LocalHabitEntry, LocalWorkSession } from '@/local-data/tracking';
 import type { ActiveSessionDto, DashboardTodayDto, TodayHabitDto } from './types';
@@ -151,6 +152,7 @@ export async function loadTodayDashboard(context: LocalDataContext): Promise<Das
       weekChange: momentum.weekChange,
       streak: momentum.streak,
       trend7d: momentum.trend7d,
+      breakdown: momentumBreakdown(momentum.today),
     },
     todayTasks: newestFirst(sources.tasks.filter((task) => isTodayTask(task, today, timezone))),
     todayHabits: todayHabits(

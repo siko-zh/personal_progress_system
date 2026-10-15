@@ -14,6 +14,7 @@ import { ProgressRail } from '@/components/progress-rail';
 import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
 import { MomentumView } from '@/components/momentum-view';
+import { MomentumBreakdownView } from './momentum-breakdown';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { useGoals } from '@/features/goals/use-goals';
@@ -340,6 +341,7 @@ export function ProgressScreen() {
           streak={momentumData.streak}
           trend7d={momentumData.trend7d}
           mode="compact"
+          details={<MomentumBreakdownView breakdown={momentumData.breakdown} />}
         />
 
         <View style={styles.group}>

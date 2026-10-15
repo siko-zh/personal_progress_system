@@ -33,6 +33,16 @@ export type DailyMomentumInput = {
   activeToday: boolean;
 };
 
+/** What a day's Momentum was computed from, kept so the score can be explained. */
+export type MomentumEvidence = {
+  workMinutes: number;
+  goalsTouchedLast7: number;
+  activeGoals: number;
+  activeDaysLast7: number;
+  inactiveStreakBefore: number;
+  activeToday: boolean;
+};
+
 export type DailyMomentum = {
   score: number;
   workScore: number;
@@ -41,7 +51,25 @@ export type DailyMomentum = {
   recoveryScore: number;
   minimumDayMaintained: boolean;
   algorithmVersion: string;
+  evidence: MomentumEvidence;
 };
+
+/** The four components with the evidence behind them ("what Momentum is made of"). */
+export type MomentumBreakdown = Pick<
+  DailyMomentum,
+  'workScore' | 'goalScore' | 'consistencyScore' | 'recoveryScore'
+> &
+  MomentumEvidence;
+
+export function momentumBreakdown(momentum: DailyMomentum): MomentumBreakdown {
+  return {
+    workScore: momentum.workScore,
+    goalScore: momentum.goalScore,
+    consistencyScore: momentum.consistencyScore,
+    recoveryScore: momentum.recoveryScore,
+    ...momentum.evidence,
+  };
+}
 
 export function calculateDailyMomentum(input: DailyMomentumInput): DailyMomentum {
   const algorithm = MOMENTUM_ALGORITHM;
@@ -70,6 +98,14 @@ export function calculateDailyMomentum(input: DailyMomentumInput): DailyMomentum
     recoveryScore,
     minimumDayMaintained,
     algorithmVersion: algorithm.version,
+    evidence: {
+      workMinutes,
+      goalsTouchedLast7: Math.max(0, input.goalsTouchedLast7),
+      activeGoals: Math.max(0, input.activeGoals),
+      activeDaysLast7: activeDays,
+      inactiveStreakBefore: inactiveStreak,
+      activeToday: input.activeToday,
+    },
   };
 }
 
