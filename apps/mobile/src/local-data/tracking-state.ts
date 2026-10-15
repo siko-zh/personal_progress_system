@@ -9,6 +9,7 @@ import {
   type LocalWorkSession,
   type UpsertLocalHabitEntry,
 } from './tracking';
+import { localTimeOf, startOfLocalDay, zonedDateTimeToUtc } from './time';
 
 const MAX_ELAPSED_SECONDS = 2_147_483_647;
 
@@ -140,12 +141,50 @@ export function advanceLocalSessionPhase(
   return updated;
 }
 
+/** A recorded session lasts whole minutes, at most one day. */
+export function assertSessionMinutes(minutes: number): void {
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+    throw new InvalidLocalTrackingDataError(
+      'Session duration must be an integer between 1 and 1440 minutes.',
+    );
+  }
+}
+
+/**
+ * Start of work logged afterwards for a local day: it ends now (today) or at
+ * the same wall-clock time on an earlier day, and never spills into the day
+ * before, so the work counts for the day the person chose.
+ */
+export function manualSessionStart(input: {
+  now: string;
+  today: string;
+  localDate: string;
+  durationMinutes: number;
+  timezone: string;
+}): string {
+  const { now, today, localDate, durationMinutes, timezone } = input;
+  if (!isValidLocalDate(localDate)) {
+    throw new InvalidLocalTrackingDataError('Session day must be a valid date.');
+  }
+  if (localDate > today) {
+    throw new InvalidLocalTrackingDataError('Session cannot start in the future.');
+  }
+  const end =
+    localDate === today
+      ? assertValidTimestamp(now, 'Current time')
+      : Date.parse(zonedDateTimeToUtc(localDate, localTimeOf(now, timezone), timezone));
+  const dayStart = Date.parse(startOfLocalDay(localDate, timezone));
+  return new Date(Math.max(dayStart, end - durationMinutes * 60_000)).toISOString();
+}
+
 export function completeLocalSession(
   session: LocalWorkSession,
   at: string,
   resultNote: string | null,
+  correctedMinutes?: number,
 ): LocalWorkSession {
   requireRunning(session);
+  if (correctedMinutes !== undefined) assertSessionMinutes(correctedMinutes);
   if (assertValidTimestamp(at, 'Session end') < assertValidTimestamp(session.startedAt, 'Session start')) {
     throw new InvalidLocalTrackingDataError('Session cannot end before it starts.');
   }
@@ -153,7 +192,8 @@ export function completeLocalSession(
   const updated = { ...session };
   if (updated.pausedAt === null) captureRunningSegment(updated, at);
   updated.endedAt = at;
-  updated.durationMinutes = Math.max(1, Math.floor(updated.focusedSeconds / 60));
+  updated.durationMinutes =
+    correctedMinutes ?? Math.max(1, Math.floor(updated.focusedSeconds / 60));
   updated.resultNote = resultNote;
   updated.status = 'COMPLETED';
   updated.updatedAt = at;

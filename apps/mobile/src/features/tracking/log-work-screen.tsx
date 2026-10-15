@@ -1,9 +1,11 @@
-import { t, useTranslation, errorMessage } from '@/lib/i18n';
+import { currentLocaleTag, t, useTranslation, errorMessage } from '@/lib/i18n';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+
+import { Chip } from '@/components/design';
 
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
@@ -15,8 +17,23 @@ import { ThemedText } from '@/components/themed-text';
 import { loggedMinutesDefault } from '@/features/profile/session-defaults';
 import { useProfile } from '@/features/profile/use-profile';
 import { hapticSuccess } from '@/lib/haptics';
-import { useAllHabits, useAllTasks, useLogWork } from './use-tracking';
+import { addDays } from '@/local-data/time';
+import { spacing } from '@/theme/spacing';
+import { useAllHabits, useAllTasks, useLocalToday, useLogWork } from './use-tracking';
 import { logWorkSchema, type LogWorkForm } from './validation';
+
+/** Work is usually logged the same week; older days are rare enough to skip a date picker. */
+const LOGGABLE_DAYS = 7;
+
+function dayLabel(date: string, offset: number): string {
+  if (offset === 0) return t('Today');
+  if (offset === 1) return t('Yesterday');
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString(currentLocaleTag(), {
+    weekday: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
 
 export function LogWorkScreen() {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
@@ -39,10 +56,12 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
   const router = useRouter();
   const habits = useAllHabits();
   const tasks = useAllTasks();
+  const today = useLocalToday();
   const logWork = useLogWork();
   const [serverError, setServerError] = useState<string | null>(null);
   const [habitId, setHabitId] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(null);
   const {
     control,
     handleSubmit,
@@ -52,7 +71,7 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
     defaultValues: { durationMinutes: String(defaultMinutes), result: '' },
   });
 
-  if (habits.isPending || tasks.isPending) {
+  if (habits.isPending || tasks.isPending || today.isPending) {
     return (
       <Screen>
         <LoadingView text={t("Loading options…")} />
@@ -60,7 +79,7 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
     );
   }
 
-  const loadError = habits.error ?? tasks.error;
+  const loadError = habits.error ?? tasks.error ?? today.error;
   if (loadError) {
     return (
       <Screen>
@@ -69,11 +88,16 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
           onRetry={() => {
             void habits.refetch();
             void tasks.refetch();
+            void today.refetch();
           }}
         />
       </Screen>
     );
   }
+
+  const todayDate = today.data as string;
+  const days = Array.from({ length: LOGGABLE_DAYS }, (_, offset) => addDays(todayDate, -offset));
+  const selectedDay = day ?? todayDate;
 
   const onSave = (values: LogWorkForm) => {
     setServerError(null);
@@ -81,6 +105,7 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
       {
         habitId: habitId ?? undefined,
         taskId: taskId ?? undefined,
+        localDate: selectedDay,
         durationMinutes: Number(values.durationMinutes),
         resultNote: values.result || undefined,
       },
@@ -139,6 +164,20 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
           ))
         )}
 
+        <SectionLabel>{t("Day")}</SectionLabel>
+        <View style={styles.days}>
+          {days.map((date, offset) => (
+            <Chip
+              key={date}
+              label={dayLabel(date, offset)}
+              selected={selectedDay === date}
+              tone={selectedDay === date ? 'accent' : 'neutral'}
+              onPress={() => setDay(date)}
+              testID={`log-day-${date}`}
+            />
+          ))}
+        </View>
+
         <Controller
           control={control}
           name="durationMinutes"
@@ -190,4 +229,5 @@ const styles = StyleSheet.create({
     gap: 16,
     paddingBottom: 24,
   },
+  days: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
 });

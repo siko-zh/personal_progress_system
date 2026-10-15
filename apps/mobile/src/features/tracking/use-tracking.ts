@@ -1,13 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { invalidateLocalQueries, localRepositories } from '@/local-data/access';
+import { invalidateLocalQueries, localRepositories, withLocalData } from '@/local-data/access';
 import { newestFirst } from '@/local-data/ordering';
+import { localToday } from '@/local-data/progress/evidence';
 import type { HabitDto } from '@/features/habits/types';
 import type { GoalTaskDto } from '@/features/goals/types';
 
 export type ManualLogPayload = {
   habitId?: string;
   taskId?: string;
+  /** Local day the work belongs to; today when omitted. */
+  localDate?: string;
   durationMinutes: number;
   resultNote?: string;
 };
@@ -15,6 +18,14 @@ export type ManualLogPayload = {
 export type ManualLogResponse = {
   id: string;
 };
+
+/** Today in the person's timezone, so past days can be offered for logging. */
+export function useLocalToday() {
+  return useQuery({
+    queryKey: ['tracking', 'today'],
+    queryFn: (): Promise<string> => withLocalData(localToday),
+  });
+}
 
 export function useAllHabits() {
   return useQuery({
@@ -47,6 +58,7 @@ export function useLogWork() {
       const session = await tracking.createManualSession({
         taskId: payload.taskId ?? null,
         ...(payload.habitId !== undefined ? { habitId: payload.habitId } : {}),
+        ...(payload.localDate !== undefined ? { localDate: payload.localDate } : {}),
         durationMinutes: payload.durationMinutes,
         resultNote: payload.resultNote?.trim() || null,
       });

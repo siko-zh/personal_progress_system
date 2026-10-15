@@ -159,6 +159,29 @@ describe('InMemoryLocalTrackingRepository', () => {
     });
   });
 
+  it('logs work for an earlier local day and keeps a corrected timer duration', async () => {
+    // 15:00 in Almaty on 11 October, then a timer from 15:00 to 18:00.
+    const { tracking } = await fixture([
+      '2026-10-11T10:00:00.000Z',
+      '2026-10-11T10:00:00.000Z',
+      '2026-10-11T10:00:00.000Z',
+      '2026-10-11T13:00:00.000Z',
+    ]);
+
+    await expect(
+      tracking.createManualSession({ localDate: '2026-10-10', durationMinutes: 45 }),
+    ).resolves.toMatchObject({ startedAt: '2026-10-10T09:15:00.000Z', endedAt: '2026-10-10T10:00:00.000Z' });
+    await expect(
+      tracking.createManualSession({ localDate: '2026-10-12', durationMinutes: 10 }),
+    ).rejects.toThrow(InvalidLocalTrackingDataError);
+
+    const session = await tracking.startSession({});
+    await expect(tracking.completeSession(session.id, { durationMinutes: 40 })).resolves.toMatchObject({
+      durationMinutes: 40,
+      focusedSeconds: 3 * 60 * 60,
+    });
+  });
+
   it('upserts and validates habit entries without mutating older values on habit edits', async () => {
     const { planning, tracking, habit } = await fixture([
       '2026-10-11T10:00:00.000Z',

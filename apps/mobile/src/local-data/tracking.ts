@@ -74,6 +74,8 @@ export type StartLocalSession = {
 export type CompleteLocalSession = {
   resultNote?: string | null;
   completeTask?: boolean;
+  /** The person's own correction of the timer, e.g. it kept running; `focusedSeconds` keeps the measured time. */
+  durationMinutes?: number;
 };
 
 export type CreateLocalManualSession = {
@@ -81,6 +83,8 @@ export type CreateLocalManualSession = {
   habitId?: string | null;
   title?: string | null;
   startedAt?: string;
+  /** Local day the work belongs to when `startedAt` is not given; defaults to today. */
+  localDate?: string;
   durationMinutes: number;
   resultNote?: string | null;
 };

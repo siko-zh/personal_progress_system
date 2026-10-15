@@ -204,6 +204,7 @@ function RunningSession({
                 if (session.title) params.set('sessionTitle', session.title);
                 if (session.goalTitle) params.set('goalTitle', session.goalTitle);
                 params.set('durationLabel', formatElapsedAsDuration(focusedElapsed));
+                params.set('focusedMinutes', String(Math.max(1, Math.floor(focusedElapsed / 60))));
                 router.push(`/complete?${params.toString()}`);
               }}
               disabled={commandPending}

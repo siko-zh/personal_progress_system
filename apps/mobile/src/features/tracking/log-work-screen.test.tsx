@@ -77,6 +77,29 @@ describe('LogWorkScreen', () => {
     });
   });
 
+  it('logs work for yesterday on that local day', async () => {
+    const data = await seed();
+    useLocaleStore.setState({ locale: 'ru' });
+
+    const { findByText, findByTestId, queryByTestId } = await renderWithClient(<LogWorkScreen />);
+
+    expect(await findByText('Вчера')).toBeOnTheScreen();
+    expect(await findByTestId('log-day-2026-09-16')).toBeOnTheScreen();
+    expect(queryByTestId('log-day-2026-09-15')).toBeNull();
+    fireEvent.press(await findByTestId('log-day-2026-09-21'));
+    fireEvent.changeText(await findByTestId('log-duration'), '45');
+    fireEvent.press(await findByText('Сохранить'));
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await data.repositories.tracking.listSessions()).toEqual([
+      expect.objectContaining({
+        durationMinutes: 45,
+        startedAt: '2026-09-21T17:15:00.000Z',
+        endedAt: '2026-09-21T18:00:00.000Z',
+      }),
+    ]);
+  });
+
   it('rejects out-of-range durations before writing', async () => {
     const data = await seed();
 

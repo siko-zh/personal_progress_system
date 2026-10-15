@@ -296,4 +296,6 @@ export const ru: Record<string, string> = {
   'Minimum day (times)': 'Минимальный день (раз)', 'Enter a number': 'Введите число',
   'Enter 1 to 7 days': 'Укажите от 1 до 7 дней', 'Enter 1 to 31 days': 'Укажите от 1 до 31 дня',
   'Choose at least one day': 'Выберите хотя бы один день',
+  // Logging work afterwards (UXA010)
+  'Day': 'День', 'Yesterday': 'Вчера', 'Correct the time': 'Исправить время',
 };

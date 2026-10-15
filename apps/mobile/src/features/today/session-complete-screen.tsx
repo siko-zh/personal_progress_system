@@ -20,6 +20,15 @@ import type { WorkSessionDto } from './types';
 
 const resultSchema = z.object({
   result: z.string().trim().max(2000, 'Keep it under 2000 characters').optional(),
+  // Empty keeps the measured time; only a correction the person opened is sent.
+  duration: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || /^\d+$/.test(value), 'Enter a whole number')
+    .refine(
+      (value) => value === '' || (Number(value) >= 1 && Number(value) <= 1440),
+      'Between 1 and 1440',
+    ),
 });
 
 type ResultForm = z.infer<typeof resultSchema>;
@@ -37,8 +46,16 @@ export function SessionCompleteScreen() {
   useTranslation();
   const router = useRouter();
   const theme = useTheme();
-  const { sessionId, taskId, sessionTitle, habitTitle, taskTitle, goalTitle, durationLabel } =
-    useLocalSearchParams<{
+  const {
+    sessionId,
+    taskId,
+    sessionTitle,
+    habitTitle,
+    taskTitle,
+    goalTitle,
+    durationLabel,
+    focusedMinutes,
+  } = useLocalSearchParams<{
       sessionId: string;
       taskId?: string;
       sessionTitle?: string;
@@ -46,6 +63,7 @@ export function SessionCompleteScreen() {
       taskTitle?: string;
       goalTitle?: string;
       durationLabel?: string;
+      focusedMinutes?: string;
     }>();
   const completeSession = useCompleteSession();
   const abandonSession = useAbandonSession();
@@ -53,9 +71,14 @@ export function SessionCompleteScreen() {
   const [saved, setSaved] = useState<WorkSessionDto | null>(null);
   const [completeTask, setCompleteTask] = useState(false);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
-  const { control, handleSubmit } = useForm<ResultForm>({
+  const [correctingDuration, setCorrectingDuration] = useState(false);
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<ResultForm>({
     resolver: zodResolver(resultSchema),
-    defaultValues: { result: '' },
+    defaultValues: { result: '', duration: focusedMinutes ?? '' },
   });
   const busy = completeSession.isPending || abandonSession.isPending;
   const target = sessionTitle ?? habitTitle ?? taskTitle ?? null;
@@ -65,8 +88,14 @@ export function SessionCompleteScreen() {
   const onSave = (values: ResultForm) => {
     if (!sessionId) return;
     setServerError(null);
+    const corrected = correctingDuration && values.duration ? Number(values.duration) : undefined;
     completeSession.mutate(
-      { sessionId, resultNote: values.result || undefined, completeTask },
+      {
+        sessionId,
+        resultNote: values.result || undefined,
+        completeTask,
+        ...(corrected !== undefined ? { durationMinutes: corrected } : {}),
+      },
       {
         onSuccess: (session) => {
           void hapticSuccess();
@@ -154,6 +183,34 @@ export function SessionCompleteScreen() {
           </View>
         ) : (
           <ThemedText variant="feature">{t("What did you accomplish?")}</ThemedText>
+        )}
+
+        {correctingDuration ? (
+          <Controller
+            control={control}
+            name="duration"
+            render={({ field: { value, onChange } }) => (
+              <TextField
+                label={t("Duration (minutes)")}
+                value={value}
+                onChangeText={onChange}
+                keyboardType="numeric"
+                selectTextOnFocus
+                error={errors.duration?.message}
+                testID="session-duration-input"
+              />
+            )}
+          />
+        ) : (
+          <Button
+            title={t("Correct the time")}
+            variant="ghost"
+            size="sm"
+            onPress={() => setCorrectingDuration(true)}
+            disabled={busy}
+            testID="session-duration-edit"
+            style={styles.correct}
+          />
         )}
 
         <View style={styles.resultBlock}>
@@ -257,6 +314,7 @@ const styles = StyleSheet.create({
   destination: { gap: spacing.sm, paddingTop: spacing.sm },
   destinationLine: { width: 40, height: 2, borderRadius: 1 },
   resultBlock: { gap: spacing.sm },
+  correct: { alignSelf: 'flex-start' },
   completeTask: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
   actions: { gap: spacing.sm, marginTop: 'auto' },
   // Keeps the destructive action out of thumb reach of "Save contribution".

@@ -80,15 +80,19 @@ export function useCompleteSession() {
       sessionId,
       resultNote,
       completeTask,
+      durationMinutes,
     }: {
       sessionId: string;
       resultNote?: string;
       completeTask?: boolean;
+      /** The person's correction of the measured time. */
+      durationMinutes?: number;
     }): Promise<WorkSessionDto> => {
       const { tracking } = await localRepositories();
       return tracking.completeSession(sessionId, {
         resultNote: resultNote?.trim() || null,
         completeTask: completeTask ?? false,
+        ...(durationMinutes !== undefined ? { durationMinutes } : {}),
       });
     },
     onSuccess: () => invalidateLocalQueries(queryClient),

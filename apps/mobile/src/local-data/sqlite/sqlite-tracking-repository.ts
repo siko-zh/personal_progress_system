@@ -34,10 +34,12 @@ import {
   assertHabitEntry,
   assertHabitEntryRange,
   assertSessionConfiguration,
+  assertSessionMinutes,
   assertValidTimestamp,
   completeLocalSession,
   isValidLocalDate,
   localDateInTimezone,
+  manualSessionStart,
   normalizedSessionTitle,
   pauseLocalSession,
   reconcileHabitEntry,
@@ -358,7 +360,12 @@ export class SqliteLocalTrackingRepository implements LocalTrackingRepository {
     let completed: LocalWorkSession | null = null;
     await this.database.transaction(async (transaction) => {
       const session = await this.requireSession(transaction, id);
-      const updated = completeLocalSession(session, this.clock(), input.resultNote ?? null);
+      const updated = completeLocalSession(
+        session,
+        this.clock(),
+        input.resultNote ?? null,
+        input.durationMinutes,
+      );
       await this.updateSessionRow(transaction, updated);
       if (input.completeTask && updated.taskId) {
         const result = await transaction.run(
@@ -384,11 +391,7 @@ export class SqliteLocalTrackingRepository implements LocalTrackingRepository {
   }
 
   async createManualSession(input: CreateLocalManualSession): Promise<LocalWorkSession> {
-    if (!Number.isInteger(input.durationMinutes) || input.durationMinutes < 1 || input.durationMinutes > 1440) {
-      throw new InvalidLocalTrackingDataError(
-        'Session duration must be an integer between 1 and 1440 minutes.',
-      );
-    }
+    assertSessionMinutes(input.durationMinutes);
     assertTextLength(input.resultNote, 'Result note');
     let created: LocalWorkSession | null = null;
     await this.database.transaction(async (transaction) => {
@@ -401,8 +404,16 @@ export class SqliteLocalTrackingRepository implements LocalTrackingRepository {
       );
       const now = this.clock();
       const nowTimestamp = assertValidTimestamp(now, 'Current time');
+      const today = this.today(workspace.timezone, now);
       const startedTimestamp = assertValidTimestamp(
-        input.startedAt ?? new Date(nowTimestamp - input.durationMinutes * 60_000).toISOString(),
+        input.startedAt ??
+          manualSessionStart({
+            now,
+            today,
+            localDate: input.localDate ?? today,
+            durationMinutes: input.durationMinutes,
+            timezone: workspace.timezone,
+          }),
         'Session start',
       );
       // Canonical ISO form keeps lexicographic range queries correct.

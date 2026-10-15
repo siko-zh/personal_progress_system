@@ -27,10 +27,12 @@ import {
   assertHabitEntry,
   assertHabitEntryRange,
   assertSessionConfiguration,
+  assertSessionMinutes,
   assertValidTimestamp,
   completeLocalSession,
   isValidLocalDate,
   localDateInTimezone,
+  manualSessionStart,
   normalizedSessionTitle,
   pauseLocalSession,
   reconcileHabitEntry,
@@ -192,7 +194,12 @@ export class InMemoryLocalTrackingRepository implements LocalTrackingRepository 
   ): Promise<LocalWorkSession> {
     assertTextLength(input.resultNote, 'Result note');
     const session = await this.requireSession(id);
-    const updated = completeLocalSession(session, this.clock(), input.resultNote ?? null);
+    const updated = completeLocalSession(
+      session,
+      this.clock(),
+      input.resultNote ?? null,
+      input.durationMinutes,
+    );
     if (input.completeTask && updated.taskId) {
       await this.planning.updateTask(updated.taskId, { status: 'COMPLETED' });
     }
@@ -206,17 +213,21 @@ export class InMemoryLocalTrackingRepository implements LocalTrackingRepository 
   }
 
   async createManualSession(input: CreateLocalManualSession): Promise<LocalWorkSession> {
-    if (!Number.isInteger(input.durationMinutes) || input.durationMinutes < 1 || input.durationMinutes > 1440) {
-      throw new InvalidLocalTrackingDataError(
-        'Session duration must be an integer between 1 and 1440 minutes.',
-      );
-    }
+    assertSessionMinutes(input.durationMinutes);
     assertTextLength(input.resultNote, 'Result note');
     const links = await this.resolveLinks(input.taskId ?? null, input.habitId);
     const now = this.clock();
     const nowTimestamp = assertValidTimestamp(now, 'Current time');
+    const today = this.today(this.timezone, now);
     const startedTimestamp = assertValidTimestamp(
-      input.startedAt ?? new Date(nowTimestamp - input.durationMinutes * 60_000).toISOString(),
+      input.startedAt ??
+        manualSessionStart({
+          now,
+          today,
+          localDate: input.localDate ?? today,
+          durationMinutes: input.durationMinutes,
+          timezone: this.timezone,
+        }),
       'Session start',
     );
     const startedAt = new Date(startedTimestamp).toISOString();

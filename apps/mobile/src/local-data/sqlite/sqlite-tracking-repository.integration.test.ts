@@ -149,3 +149,58 @@ describe('habit entries follow recorded work', () => {
     await expect(tracking.deleteHabitEntry('habit-1', '22.09.2026')).rejects.toThrow('YYYY-MM-DD');
   });
 });
+
+describe('work logged afterwards', () => {
+  it('places manual work on the chosen local day and never on the day before', async () => {
+    // 22:00 in Prague on 22 September.
+    const data = await createTestLocalData({ now: '2026-09-22T20:00:00.000Z', timezone: 'Europe/Prague' });
+    const { tracking } = data.repositories;
+
+    await expect(
+      tracking.createManualSession({ localDate: '2026-09-21', durationMinutes: 45 }),
+    ).resolves.toMatchObject({ startedAt: '2026-09-21T19:15:00.000Z', endedAt: '2026-09-21T20:00:00.000Z' });
+    await expect(
+      tracking.createManualSession({ localDate: '2026-09-23', durationMinutes: 10 }),
+    ).rejects.toThrow('Session cannot start in the future.');
+    await expect(
+      tracking.createManualSession({ localDate: '2026-02-30', durationMinutes: 10 }),
+    ).rejects.toThrow('Session day must be a valid date.');
+
+    // 00:20 on 23 September: an hour logged for today starts at local midnight.
+    data.setNow('2026-09-22T22:20:00.000Z');
+    await expect(tracking.createManualSession({ durationMinutes: 60 })).resolves.toMatchObject({
+      startedAt: '2026-09-22T22:00:00.000Z',
+    });
+    expect(await tracking.listSessions()).toHaveLength(2);
+  });
+
+  it('keeps a corrected timer duration and counts it for the habit day', async () => {
+    const data = await createTestLocalData({ now: '2026-09-22T08:00:00.000Z' });
+    const { planning, tracking } = data.repositories;
+    data.useIds('habit-1');
+    await planning.createHabit({
+      title: 'Java',
+      measurementType: 'TIME',
+      frequencyType: 'DAILY',
+      normalTarget: 60,
+      minimumTarget: 20,
+      targetUnit: 'MINUTES',
+    });
+
+    const session = await tracking.startSession({ habitId: 'habit-1' });
+    data.advanceMinutes(180);
+    await expect(tracking.completeSession(session.id, { durationMinutes: 0 })).rejects.toThrow(
+      'between 1 and 1440',
+    );
+    expect(await tracking.getActiveSession()).toMatchObject({ id: session.id });
+
+    await expect(tracking.completeSession(session.id, { durationMinutes: 25 })).resolves.toMatchObject({
+      status: 'COMPLETED',
+      durationMinutes: 25,
+      focusedSeconds: 180 * 60,
+    });
+    expect(await tracking.listHabitEntries('habit-1')).toEqual([
+      expect.objectContaining({ localDate: '2026-09-22', status: 'MINIMUM', value: 25 }),
+    ]);
+  });
+});

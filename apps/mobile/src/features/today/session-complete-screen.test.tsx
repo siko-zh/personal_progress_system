@@ -16,6 +16,7 @@ jest.mock('expo-router', () => ({
     habitTitle: 'Study Spring Boot',
     goalTitle: 'Junior Java Backend Developer',
     durationLabel: '52 min',
+    focusedMinutes: '52',
   }),
 }));
 
@@ -45,6 +46,30 @@ describe('SessionCompleteScreen', () => {
     useLocaleStore.setState({ locale: 'en' });
     mockBack.mockClear();
     mockDismissTo.mockClear();
+  });
+
+  it('saves a corrected duration when the timer ran longer than the work', async () => {
+    const data = await seedRunningSession();
+
+    const { findByText, findByTestId } = await renderWithClient(<SessionCompleteScreen />);
+
+    fireEvent.press(await findByTestId('session-duration-edit'));
+    expect(await findByTestId('session-duration-input')).toHaveProp('value', '52');
+    fireEvent.changeText(await findByTestId('session-duration-input'), '0');
+    fireEvent.press(await findByText('Save contribution'));
+    expect(await findByText('Between 1 and 1440')).toBeOnTheScreen();
+    expect(await data.repositories.tracking.getActiveSession()).not.toBeNull();
+
+    fireEvent.changeText(await findByTestId('session-duration-input'), '30');
+    fireEvent.press(await findByText('Save contribution'));
+
+    expect(await findByTestId('session-saved-moment')).toBeOnTheScreen();
+    expect(await findByText('+30 min contributed')).toBeOnTheScreen();
+    expect(await data.repositories.tracking.getSession('session-1')).toMatchObject({
+      status: 'COMPLETED',
+      durationMinutes: 30,
+      focusedSeconds: 52 * 60,
+    });
   });
 
   it('completes with a result, closes the task and shows the contribution moment', async () => {
