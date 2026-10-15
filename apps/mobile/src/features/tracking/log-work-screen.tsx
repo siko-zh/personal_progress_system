@@ -15,6 +15,7 @@ import { OptionRow } from '@/components/option-row';
 import { SectionLabel } from '@/components/section-label';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
+import { habitTargetMeta } from '@/features/habits/target-label';
 import { loggedMinutesDefault } from '@/features/profile/session-defaults';
 import { useProfile } from '@/features/profile/use-profile';
 import { hapticSuccess } from '@/lib/haptics';
@@ -144,11 +145,7 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
           <OptionRow
             key={habit.id}
             title={habit.title}
-            meta={
-              habit.normalTarget
-                ? `${t("{{0}}m", habit.normalTarget)}${habit.minimumTarget ? t(" · min {{0}}m", habit.minimumTarget) : ''}`
-                : null
-            }
+            meta={habitTargetMeta(habit)}
             selected={habitId === habit.id}
             onSelect={() => setHabitId(habitId === habit.id ? null : habit.id)}
             testID={`log-habit-${habit.id}`}

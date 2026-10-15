@@ -1,4 +1,4 @@
-import { t, useTranslation, enumLabel, errorMessage } from '@/lib/i18n';
+import { t, useTranslation, errorMessage } from '@/lib/i18n';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
@@ -15,6 +15,7 @@ import { localDateOf, localTimeOf } from '@/local-data/time';
 import { useLocaleStore, localeTag } from '@/store/locale';
 import type { StartSessionTarget } from '@/features/today/use-today';
 import { aiAssistantAvailable } from '@/features/ai/availability';
+import { habitTargetMeta } from '@/features/habits/target-label';
 import { getPlanningCopy } from './copy';
 import { formatPlanningTime, planningMinutes } from './time';
 import { ProposalCard } from './proposal-card';
@@ -31,29 +32,6 @@ function dayLabel(date: string, locale: string): string {
   return new Date(`${date}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric' });
 }
 
-
-/** «Обычно 60 мин · минимум 20 мин»; yes/no habits have no targets to show. */
-function habitTargetSummary(habit: {
-  normalTarget: number | null;
-  minimumTarget: number | null;
-  targetUnit: string | null;
-}): string {
-  const unit =
-    habit.targetUnit === 'MINUTES'
-      ? t('min')
-      : habit.targetUnit === 'TIMES'
-        ? t('times')
-        : habit.targetUnit
-          ? enumLabel(habit.targetUnit)
-          : '';
-  const amount = (value: number) => (unit ? `${value} ${unit}` : String(value));
-  return [
-    habit.normalTarget != null ? t('Usually {{0}}', amount(habit.normalTarget)) : null,
-    habit.minimumTarget != null ? t('minimum {{0}}', amount(habit.minimumTarget)) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
 
 type TimelineItem = {
   key: string;
@@ -412,8 +390,8 @@ export function PlanningView({
         <View key={habit.id} style={styles.unscheduled}>
           <View style={styles.itemCopy}>
             <ThemedText variant="body">{habit.title}</ThemedText>
-            {habitTargetSummary(habit) ? (
-              <ThemedText variant="caption" color="textTertiary">{habitTargetSummary(habit)}</ThemedText>
+            {habitTargetMeta(habit, 'usually') ? (
+              <ThemedText variant="caption" color="textTertiary">{habitTargetMeta(habit, 'usually')}</ThemedText>
             ) : null}
           </View>
           <Button title={copy.schedule} size="sm" variant="secondary" onPress={() => router.push({ pathname: '/planner/schedule', params: { habitId: habit.id, date: day.date } } as unknown as Href)} />

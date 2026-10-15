@@ -317,24 +317,23 @@ function TodayHabitItem({
       actions={
         settled ? (
           habit.entryStatus === 'SKIPPED' ? (
-            <View style={styles.habitActions}>
-              <Button
-                title={t("Undo skip")}
-                variant="ghost"
-                size="sm"
-                onPress={() => onUndoSkip(habit.id)}
-                loading={undoing}
-                testID={`habit-undo-skip-${habit.id}`}
-              />
-            </View>
+            <Button
+              title={t("Undo skip")}
+              variant="ghost"
+              size="sm"
+              onPress={() => onUndoSkip(habit.id)}
+              loading={undoing}
+              testID={`habit-undo-skip-${habit.id}`}
+            />
           ) : null
         ) : (
-          <View style={styles.habitActions}>
+          // Direct children of the row's wrapping action line, so narrow screens wrap them.
+          <>
             {isBoolean || canDone ? (
               <Button
                 title={t("Mark done")}
-                size={canDone ? 'md' : 'sm'}
-                variant={canDone ? 'primary' : 'secondary'}
+                size="sm"
+                variant="secondary"
                 onPress={() => onMarkDone(habit)}
                 loading={marking}
                 testID={`habit-done-${habit.id}`}
@@ -372,7 +371,7 @@ function TodayHabitItem({
               }}
               testID={`habit-skip-${habit.id}`}
             />
-          </View>
+          </>
         )
       }
     />
@@ -791,12 +790,6 @@ const styles = StyleSheet.create({
   },
   group: {
     gap: 10,
-  },
-  habitActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    alignItems: 'center',
   },
   taskRow: {
     flexDirection: 'row',

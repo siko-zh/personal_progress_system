@@ -34,8 +34,10 @@ export const lightColors: ThemeColors = {
   backgroundElevated: '#FFFFFF',
   textPrimary: '#101828',
   textSecondary: '#475467',
-  textTertiary: '#667085',
-  accentPrimary: '#2E6CE6',
+  // Keeps 4.5:1 for 12 px captions on sunken and tinted cards, not only on the page.
+  textTertiary: '#5B6678',
+  // Darker than the dark theme's blue so small text keeps 4.5:1 on faint/soft accent cards.
+  accentPrimary: '#265CC7',
   accentFaint: '#EFF4FF',
   accentSoft: '#D6E4FF',
   accentBorder: '#84ADFF',
@@ -47,7 +49,7 @@ export const lightColors: ThemeColors = {
   statusError: '#C4324B',
   momentumLow: '#667085',
   momentumMedium: '#6F9CF5',
-  momentumHigh: '#2E6CE6',
+  momentumHigh: '#265CC7',
   heatmapEmpty: '#E3E8EF',
   heatmapLow: '#BCD2FB',
   heatmapMedium: '#6F9CF5',

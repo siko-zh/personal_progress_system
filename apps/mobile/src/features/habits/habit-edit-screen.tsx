@@ -134,7 +134,7 @@ function HabitSummary({ habit, entries }: { habit: HabitDto; entries: HabitEntry
       {goalTitle ? (
         <View style={styles.goalConnection}>
           <View style={[styles.goalLine, { backgroundColor: theme.colors.accentBorder }]} />
-          <View>
+          <View style={styles.goalCopy}>
             <ThemedText variant="caption" color="textTertiary">{t("Builds toward")}</ThemedText>
             <ThemedText variant="body" color="textSecondary" testID="habit-goal">{goalTitle}</ThemedText>
           </View>
@@ -463,6 +463,7 @@ const styles = StyleSheet.create({
   },
   goalConnection: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   goalLine: { width: 32, height: 2, borderRadius: 1 },
+  goalCopy: { flex: 1 },
   accumulated: { gap: 1, paddingVertical: 4 },
   targetRow: { flexDirection: 'row', gap: 24, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth },
   targetMetric: { flex: 1, gap: 2 },

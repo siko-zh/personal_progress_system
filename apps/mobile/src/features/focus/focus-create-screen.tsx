@@ -11,6 +11,7 @@ import { SheetScreen } from '@/components/ui/sheet';
 import { TextField } from '@/components/ui/text-field';
 import { ErrorView, LoadingView } from '@/components/ui/states';
 import { useStartSession, type FocusSessionMode } from '@/features/today/use-today';
+import { habitTargetMeta } from '@/features/habits/target-label';
 import { useAllHabits, useAllTasks } from '@/features/tracking/use-tracking';
 import { hapticSuccess } from '@/lib/haptics';
 import { errorMessage, t, useTranslation } from '@/lib/i18n';
@@ -224,7 +225,7 @@ export function FocusCreateScreen() {
           <OptionRow
             key={habit.id}
             title={habit.title}
-            meta={habit.normalTarget ? t('{{0}}m', habit.normalTarget) : null}
+            meta={habitTargetMeta(habit)}
             selected={habitId === habit.id}
             onSelect={() => {
               setHabitId(habitId === habit.id ? null : habit.id);

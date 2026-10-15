@@ -99,6 +99,10 @@ describe('design tokens', () => {
       expect(contrastRatio(colors.accentContrast, colors.accentPrimary)).toBeGreaterThanOrEqual(
         4.5,
       );
+      // Eyebrows and ghost buttons sit on accent-tinted cards.
+      for (const surface of [colors.accentFaint, colors.accentSoft, colors.backgroundSecondary]) {
+        expect(contrastRatio(colors.accentPrimary, surface)).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 
@@ -113,15 +117,19 @@ describe('design tokens', () => {
     }
   });
 
-  it('secondary and tertiary text stay readable on primary and elevated surfaces', () => {
+  it('secondary and tertiary text stay readable on every surface they appear on', () => {
     for (const colors of [lightColors, darkColors]) {
       for (const textKey of ['textSecondary', 'textTertiary'] as const) {
-        expect(
-          contrastRatio(colors[textKey], colors.backgroundPrimary),
-        ).toBeGreaterThanOrEqual(4.5);
-        expect(
-          contrastRatio(colors[textKey], colors.backgroundElevated),
-        ).toBeGreaterThanOrEqual(4.5);
+        for (const surface of [
+          colors.backgroundPrimary,
+          colors.backgroundElevated,
+          colors.backgroundSunken,
+          colors.backgroundSecondary,
+          colors.accentFaint,
+          colors.accentSoft,
+        ]) {
+          expect(contrastRatio(colors[textKey], surface)).toBeGreaterThanOrEqual(4.5);
+        }
       }
     }
   });

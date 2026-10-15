@@ -142,7 +142,8 @@ export function ContributionGraph({
               <View key={weekIndex} style={styles.week}>
                 <View style={styles.monthCell}>
                   {monthLabels[weekIndex] ? (
-                    <ThemedText variant="caption" color="textTertiary" numberOfLines={1} style={styles.monthLabel}>
+                    // No numberOfLines: on web it caps the width at the 16 px week column and cuts «сент.» to «с…».
+                  <ThemedText variant="caption" color="textTertiary" style={styles.monthLabel}>
                       {monthLabels[weekIndex]}
                     </ThemedText>
                   ) : null}
