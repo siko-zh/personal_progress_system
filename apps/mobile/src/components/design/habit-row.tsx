@@ -7,6 +7,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { Chip } from './chip';
 import { ProgressRail } from './progress-rail';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
@@ -31,7 +32,7 @@ const MARK: Record<HabitRowStatus, string> = {
   open: '○',
   done: '✓',
   minimum: '◐',
-  skipped: '–',
+  skipped: '',
 };
 
 /**
@@ -70,7 +71,8 @@ export function HabitRow({
             styles.mark,
             {
               borderColor: markColor,
-              backgroundColor: settled ? theme.colors.accentSoft : 'transparent',
+              borderStyle: status === 'skipped' ? 'dashed' : 'solid',
+              backgroundColor: settled && status !== 'skipped' ? theme.colors.accentSoft : 'transparent',
             },
           ]}>
           <ThemedText variant="small" style={{ color: markColor, fontWeight: '700' }}>
@@ -104,10 +106,12 @@ export function HabitRow({
         />
       ) : null}
 
-      {statusLabel ? (
+      {statusLabel && status === 'skipped' ? (
+        <Chip label={statusLabel} testID={testID ? `${testID}-status` : undefined} />
+      ) : statusLabel ? (
         <ThemedText
           variant="caption"
-          color={status === 'skipped' ? 'textTertiary' : 'accentPrimary'}
+          color="accentPrimary"
           testID={testID ? `${testID}-status` : undefined}>
           {statusLabel}
         </ThemedText>

@@ -20,9 +20,9 @@ export default function TabsLayout() {
       <Tabs.Screen name="calendar" options={{ title: t('Calendar') }} />
       <Tabs.Screen name="progress" options={{ title: t('Progress') }} />
 
-      <Tabs.Screen name="analytics" options={{ href: null }} />
-      <Tabs.Screen name="goals" options={{ href: null }} />
-      <Tabs.Screen name="profile" options={{ href: null }} />
+      <Tabs.Screen name="analytics" options={{ href: null, title: t('Statistics') }} />
+      <Tabs.Screen name="goals" options={{ href: null, title: t('Tracks') }} />
+      <Tabs.Screen name="profile" options={{ href: null, title: t('Profile') }} />
     </Tabs>
   );
 }

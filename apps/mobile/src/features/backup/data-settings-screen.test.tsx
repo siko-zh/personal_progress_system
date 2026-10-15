@@ -94,6 +94,10 @@ describe('backup settings', () => {
     await fireEvent.press(screen.getByTestId('backup-cancel'));
     expect((await withLocalData(({ repositories }) => repositories.planning.listGoals()))[0].title).toBe('Keep me');
     await fireEvent.press(screen.getByTestId('backup-delete'));
+    // A copy is offered right inside the warning, before anything is deleted.
+    await fireEvent.press(screen.getByTestId('backup-save-copy-first'));
+    await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('backup-confirmation')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId('backup-understand'));
     await fireEvent.press(screen.getByTestId('backup-confirm'));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/onboarding'));

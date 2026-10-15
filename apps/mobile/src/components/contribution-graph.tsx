@@ -228,7 +228,6 @@ const styles = StyleSheet.create({
   weekdayLabel: {
     height: CELL_SIZE,
     lineHeight: CELL_SIZE,
-    fontSize: 10,
   },
   monthCell: {
     width: CELL_SIZE,
@@ -240,7 +239,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     width: 44,
-    fontSize: 10,
     lineHeight: LABEL_HEIGHT,
   },
   legend: {

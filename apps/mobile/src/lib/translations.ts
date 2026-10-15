@@ -314,4 +314,6 @@ export const ru: Record<string, string> = {
   'I prefer to arrange my time myself': 'Предпочитаю распределять время самостоятельно',
   'Suggestions on when to work would help me': 'Мне помогут подсказки, когда работать',
   'An encouraging tone': 'Ободряющий тон', 'Short and to the point': 'Коротко и по делу', 'Just the facts': 'Только факты',
+  // Typography and details (UIX006)
+  'Save a copy first': 'Сначала сохранить копию',
 };

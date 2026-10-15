@@ -73,6 +73,11 @@ describe('design tokens', () => {
     }
   });
 
+  it('keeps the smallest text at 12 px so Cyrillic stays readable', () => {
+    expect(typography.caption.fontSize).toBeGreaterThanOrEqual(12);
+    expect(typography.section.fontSize).toBeGreaterThanOrEqual(12);
+  });
+
   it('typography scale is consistent', () => {
     for (const variant of Object.values(typography)) {
       expect(variant.fontSize).toBeGreaterThan(0);

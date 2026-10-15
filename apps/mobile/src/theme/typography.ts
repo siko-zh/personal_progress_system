@@ -95,13 +95,14 @@ export const typography: Record<TextVariant, TextStyleTokens> = {
   subtitle: { fontSize: 17, lineHeight: 24, fontWeight: '600', fontFamily: fontFamily.sans },
   body: { fontSize: 15, lineHeight: 22, fontWeight: '400', fontFamily: fontFamily.sans },
   small: { fontSize: 13, lineHeight: 18, fontWeight: '400', fontFamily: fontFamily.sans },
-  caption: { fontSize: 11, lineHeight: 15, fontWeight: '500', fontFamily: fontFamily.sans },
+  /** 12 px is the smallest size that keeps Cyrillic readable. */
+  caption: { fontSize: 12, lineHeight: 16, fontWeight: '500', fontFamily: fontFamily.sans },
   section: {
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: '600',
     fontFamily: fontFamily.sans,
-    letterSpacing: 1.6,
+    letterSpacing: 1.4,
   },
   code: {
     fontSize: 14,

@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+import { PageTitle } from '@/components/page-title';
 import { ErrorView, LoadingView } from '@/components/ui/states';
 import { ThemedView } from '@/components/themed-view';
 import { useWorkspace } from '@/features/profile/use-profile';
@@ -65,6 +66,7 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <PageTitle />
         <RootNavigator />
       </ThemeProvider>
     </QueryClientProvider>

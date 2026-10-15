@@ -281,9 +281,11 @@ describe('TodayScreen', () => {
       skipReason: 'NO_TIME',
     });
 
-    const { findByTestId, findByText } = await renderWithClient(<TodayScreen />);
+    const { findByTestId, findByText, queryByText } = await renderWithClient(<TodayScreen />);
 
     expect(await findByText(/history intact/)).toBeOnTheScreen();
+    // A skip reads as a status, not as a dash for a missing value.
+    expect(queryByText('–')).toBeNull();
     const undo = await findByTestId('habit-undo-skip-habit-1');
     await act(async () => fireEvent.press(undo));
 

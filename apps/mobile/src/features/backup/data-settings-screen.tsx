@@ -98,7 +98,7 @@ export function DataSettingsScreen() {
       <View style={styles.section}>
         <ThemedText variant="subtitle">{t('Start over')}</ThemedText>
         <ThemedText variant="small" color="textSecondary">{t('Delete the plan and history on this device. Saved backup files are not deleted.')}</ThemedText>
-        <Button title={t('Delete local data')} variant="ghost" onPress={() => { setDeleting(true); setConfirmed(false); setError(null); }} disabled={busy} testID="backup-delete" />
+        <Button title={t('Delete local data')} variant="dangerGhost" onPress={() => { setDeleting(true); setConfirmed(false); setError(null); }} disabled={busy} testID="backup-delete" />
       </View>
     </> : <View style={styles.section} testID="backup-confirmation">
       <ThemedText variant="subtitle">{t(importFile ? 'Backup preview' : 'Delete all local data?')}</ThemedText>
@@ -119,11 +119,13 @@ export function DataSettingsScreen() {
         <ThemedText color="accentPrimary">{confirmed ? '☑' : '☐'}</ThemedText>
         <ThemedText style={styles.confirmText}>{t('I understand that my current local data will be replaced or deleted.')}</ThemedText>
       </Pressable>
-      <Button title={t(importFile ? 'Replace my local data' : 'Confirm deletion')} onPress={() => void (importFile ? restore() : deleteAll())} disabled={!confirmed || busy} loading={busy} testID="backup-confirm" />
-      <Button title={t('Cancel')} variant="secondary" onPress={cancel} disabled={busy} testID="backup-cancel" />
+      {/* Both actions replace everything here, so a copy is one tap away before confirming. */}
+      <Button title={t('Save a copy first')} variant="secondary" onPress={() => void exporting()} disabled={busy} testID="backup-save-copy-first" />
+      <Button title={t(importFile ? 'Replace my local data' : 'Confirm deletion')} variant="danger" onPress={() => void (importFile ? restore() : deleteAll())} disabled={!confirmed || busy} loading={busy} testID="backup-confirm" />
+      <Button title={t('Cancel')} variant="ghost" onPress={cancel} disabled={busy} testID="backup-cancel" />
     </View>}
     {busy ? <ThemedText accessibilityLiveRegion="polite">{t('Working…')}</ThemedText> : null}
-    {error ? <ThemedText accessibilityRole="alert">{error}</ThemedText> : null}
+    {error ? <ThemedText color="statusError" accessibilityRole="alert">{error}</ThemedText> : null}
     {notice ? <ThemedText accessibilityLiveRegion="polite">{notice}</ThemedText> : null}
   </ScrollView></Screen>;
 }

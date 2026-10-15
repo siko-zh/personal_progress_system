@@ -5,6 +5,7 @@ import { Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PageTitle } from '@/components/page-title';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { t, useTranslation } from '@/lib/i18n';
@@ -96,55 +97,60 @@ export function AdaptiveTabBar({ state, descriptors, navigation }: TabBarProps) 
     );
   };
 
-  if (keyboardVisible) return null;
+  // The focused tab names the browser tab, also while the keyboard hides the bar.
+  const pageTitle = <PageTitle title={descriptors[state.routes[state.index]?.key]?.options.title} />;
+  if (keyboardVisible) return pageTitle;
 
   return (
-    <View
-      testID="adaptive-tab-bar"
-      style={[
-        styles.safeArea,
-        {
-          backgroundColor: theme.colors.backgroundPrimary,
-          paddingBottom: Math.max(insets.bottom, 10),
-          paddingLeft: Math.max(insets.left, 16),
-          paddingRight: Math.max(insets.right, 16),
-        },
-      ]}>
+    <>
+      {pageTitle}
       <View
+        testID="adaptive-tab-bar"
         style={[
-          styles.bar,
+          styles.safeArea,
           {
-            backgroundColor: theme.colors.backgroundElevated,
-            borderColor: theme.colors.separator,
-            borderRadius: theme.radius.xl,
-            boxShadow: theme.shadow.md,
+            backgroundColor: theme.colors.backgroundPrimary,
+            paddingBottom: Math.max(insets.bottom, 10),
+            paddingLeft: Math.max(insets.left, 16),
+            paddingRight: Math.max(insets.right, 16),
           },
         ]}>
-        {renderRoute('index')}
-        {renderRoute('statistics')}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Quick add')}
-          onPress={() => {
-            void hapticCommit();
-            router.push('/quick-add' as Href);
-          }}
-          style={({ pressed }) => [
-            styles.quickAdd,
+        <View
+          style={[
+            styles.bar,
             {
-              backgroundColor: theme.colors.accentPrimary,
-              borderRadius: theme.radius.full,
+              backgroundColor: theme.colors.backgroundElevated,
+              borderColor: theme.colors.separator,
+              borderRadius: theme.radius.xl,
+              boxShadow: theme.shadow.md,
             },
-            pressed && styles.quickAddPressed,
-            pressed && !reducedMotion && styles.quickAddPressedScale,
-          ]}
-          testID="tab-quick-add">
-          <Ionicons name="add" size={30} color={theme.colors.accentContrast} />
-        </Pressable>
-        {renderRoute('calendar')}
-        {renderRoute('progress')}
+          ]}>
+          {renderRoute('index')}
+          {renderRoute('statistics')}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Quick add')}
+            onPress={() => {
+              void hapticCommit();
+              router.push('/quick-add' as Href);
+            }}
+            style={({ pressed }) => [
+              styles.quickAdd,
+              {
+                backgroundColor: theme.colors.accentPrimary,
+                borderRadius: theme.radius.full,
+              },
+              pressed && styles.quickAddPressed,
+              pressed && !reducedMotion && styles.quickAddPressedScale,
+            ]}
+            testID="tab-quick-add">
+            <Ionicons name="add" size={30} color={theme.colors.accentContrast} />
+          </Pressable>
+          {renderRoute('calendar')}
+          {renderRoute('progress')}
+        </View>
       </View>
-    </View>
+    </>
   );
 }
 
