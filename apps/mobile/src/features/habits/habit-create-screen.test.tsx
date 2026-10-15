@@ -1,4 +1,5 @@
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { TextInput } from 'react-native';
 
 import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import { useLocaleStore } from '@/store/locale';
@@ -80,6 +81,30 @@ describe('HabitCreateScreen', () => {
 
     expect(await findByText('Minimum must not exceed normal')).toBeOnTheScreen();
     expect(await data.repositories.planning.listHabits()).toEqual([]);
+  });
+
+  it('focuses the first invalid field when saving fails and closes on Cancel', async () => {
+    await seedArea();
+    const focus = jest.spyOn(TextInput.prototype, 'focus');
+    try {
+      const { findByTestId, findByText } = await renderWithClient(<HabitCreateScreen />);
+
+      fireEvent.changeText(await findByTestId('habit-minimum'), '600');
+      const submit = await findByText('Create habit');
+      focus.mockClear();
+      await press(submit);
+
+      expect(await findByText('Title is required')).toBeOnTheScreen();
+      expect(await findByText('Minimum must not exceed normal')).toBeOnTheScreen();
+      // The title is above the minimum, so it is the one brought into view and focused.
+      const focused = focus.mock.contexts.map((input) => (input as { props: { testID?: string } }).props.testID);
+      expect([...new Set(focused)]).toEqual(['habit-title']);
+
+      await press(await findByText('Cancel'));
+      expect(mockBack).toHaveBeenCalled();
+    } finally {
+      focus.mockRestore();
+    }
   });
 
   it('creates a count habit for a number of days a week from the Advanced block', async () => {

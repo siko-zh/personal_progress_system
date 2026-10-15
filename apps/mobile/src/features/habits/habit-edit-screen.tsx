@@ -3,12 +3,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Screen } from '@/components/ui/screen';
+import { FormScrollView } from '@/components/ui/sheet';
 import { ErrorView, LoadingView } from '@/components/ui/states';
 import { SectionLabel } from '@/components/section-label';
 import { TextField } from '@/components/ui/text-field';
@@ -221,8 +222,9 @@ function HabitEditForm({ habit }: { habit: HabitDto }) {
       <Controller
         control={control}
         name="title"
-        render={({ field: { value, onChange } }) => (
+        render={({ field: { value, onChange, ref } }) => (
           <TextField
+            ref={ref}
             label={t("Title")}
             value={value}
             onChangeText={onChange}
@@ -286,10 +288,7 @@ export function HabitEditScreen() {
 
   return (
     <Screen>
-      <ScrollView
-        contentContainerStyle={styles.list}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled">
+      <FormScrollView contentContainerStyle={styles.list} contentStyle={styles.content}>
         <HabitSummary habit={habit.data} entries={entryList} />
 
         <View style={styles.historySection}>
@@ -314,7 +313,7 @@ export function HabitEditScreen() {
         <HabitEditForm habit={habit.data} />
 
         {aiAssistantAvailable() ? <NaturalLanguageChange habitId={habit.data.id} /> : null}
-      </ScrollView>
+      </FormScrollView>
     </Screen>
   );
 }
@@ -452,8 +451,10 @@ function NaturalLanguageChange({ habitId }: { habitId: string }) {
 
 const styles = StyleSheet.create({
   list: {
-    gap: 24,
     paddingBottom: 48,
+  },
+  content: {
+    gap: 24,
   },
   habitHero: {
     gap: 12,

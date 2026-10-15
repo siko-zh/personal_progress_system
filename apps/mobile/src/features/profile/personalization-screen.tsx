@@ -2,12 +2,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { OptionRow } from '@/components/option-row';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
+import { SheetScreen } from '@/components/ui/sheet';
 import { ErrorView, LoadingView } from '@/components/ui/states';
 import { TextField } from '@/components/ui/text-field';
 import { enumLabel, errorMessage, t, useTranslation } from '@/lib/i18n';
@@ -43,16 +44,22 @@ function PersonalizationFormView({ workspace, initial }: { workspace: LocalWorks
     save.mutate({ values, complete: initial, skip }, { onSuccess: () => { if (!initial) router.back(); } });
   };
   const field = (name: 'displayName' | 'goalTitle' | 'defaultSessionMinutes' | 'minimumSessionMinutes' | 'timezone', label: string, numeric = false, hint?: string) => (
-    <Controller key={name} control={control} name={name} render={({ field: { value, onChange } }) =>
-      <TextField value={value} onChangeText={onChange} label={t(label)} editable={!busy} hint={hint ? t(hint) : undefined}
+    <Controller key={name} control={control} name={name} render={({ field: { value, onChange, ref } }) =>
+      <TextField ref={ref} value={value} onChangeText={onChange} label={t(label)} editable={!busy} hint={hint ? t(hint) : undefined}
         error={errors[name]?.message} keyboardType={numeric ? 'number-pad' : undefined} testID={`personalization-${name}`} />
     } />
   );
 
-  return <Screen><ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content} testID="personalization-scroll">
-    <ThemedText variant="section" color="accentPrimary">{initial ? t('Your personal system') : t('Personalization')}</ThemedText>
-    <ThemedText variant="title">{initial && step === 0 ? t('What matters to you now?') : t('What works for you?')}</ThemedText>
-    <ThemedText color="textSecondary">{t('Every answer is optional. You can change it later in your profile.')}</ThemedText>
+  return <SheetScreen
+    testID="personalization-scroll"
+    eyebrow={initial ? t('Your personal system') : t('Personalization')}
+    title={initial && step === 0 ? t('What matters to you now?') : t('What works for you?')}
+    description={t('Every answer is optional. You can change it later in your profile.')}
+    footer={<>
+      <Button title={t(step === 0 ? 'Continue' : initial ? 'Start my system' : 'Save preferences')} loading={busy} fullWidth testID="personalization-submit" onPress={handleSubmit((values) => step === 0 ? setStep(1) : finish(values))} />
+      {initial ? <Button title={t('Skip questions')} variant="ghost" disabled={busy} fullWidth testID="personalization-skip" onPress={() => finish(undefined, true)} /> : <Button title={t('Cancel')} variant="ghost" disabled={busy} fullWidth onPress={() => router.back()} />}
+      {initial && step === 1 ? <Button title={t('Back')} variant="ghost" disabled={busy} fullWidth onPress={() => setStep(0)} /> : null}
+    </>}>
     <View style={styles.languages}>
       <Button title="Русский" variant={locale === 'ru' ? 'secondary' : 'ghost'} disabled={busy} onPress={() => updateWorkspace.mutate({ locale: 'ru' })} testID="personalization-language-ru" />
       <Button title="English" variant={locale === 'en' ? 'secondary' : 'ghost'} disabled={busy} onPress={() => updateWorkspace.mutate({ locale: 'en' })} testID="personalization-language-en" />
@@ -74,13 +81,9 @@ function PersonalizationFormView({ workspace, initial }: { workspace: LocalWorks
     </>}
     <ThemedText variant="small" color="textSecondary">{t('Your answers stay on this device. No connection is needed.')}</ThemedText>
     {save.error || updateWorkspace.error ? <ThemedText color="statusError" accessibilityRole="alert">{errorMessage((save.error ?? updateWorkspace.error)! )}</ThemedText> : null}
-    <Button title={t(step === 0 ? 'Continue' : initial ? 'Start my system' : 'Save preferences')} loading={busy} testID="personalization-submit" onPress={handleSubmit((values) => step === 0 ? setStep(1) : finish(values))} />
-    {initial ? <Button title={t('Skip questions')} variant="ghost" disabled={busy} testID="personalization-skip" onPress={() => finish(undefined, true)} /> : <Button title={t('Cancel')} variant="ghost" disabled={busy} onPress={() => router.back()} />}
-    {initial && step === 1 ? <Button title={t('Back')} variant="ghost" disabled={busy} onPress={() => setStep(0)} /> : null}
-  </ScrollView></Screen>;
+  </SheetScreen>;
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.md, paddingVertical: spacing.lg, paddingBottom: spacing.xxl },
   languages: { flexDirection: 'row', gap: spacing.sm },
 });

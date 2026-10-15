@@ -1,8 +1,9 @@
 import { systemMessage, useTranslation } from '@/lib/i18n';
-import { useState } from 'react';
+import { useRef, useState, type Ref } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { useSheetScroll } from '@/components/ui/sheet';
 import { useTheme } from '@/hooks/use-theme';
 
 export type TextFieldProps = {
@@ -21,6 +22,8 @@ export type TextFieldProps = {
   multiline?: boolean;
   numberOfLines?: number;
   testID?: string;
+  /** Lets a form focus the field, e.g. react-hook-form on the first invalid field. */
+  ref?: Ref<TextInput>;
 };
 
 export function TextField({
@@ -37,11 +40,14 @@ export function TextField({
   multiline = false,
   numberOfLines,
   testID,
+  ref,
 }: TextFieldProps) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
+  const sheet = useSheetScroll();
+  const containerRef = useRef<View>(null);
 
   const borderColor = error
     ? theme.colors.statusError
@@ -50,13 +56,14 @@ export function TextField({
       : theme.colors.textSecondary;
 
   return (
-    <View style={styles.container}>
+    <View ref={containerRef} style={styles.container}>
       {label ? (
         <ThemedText variant="small" color="textSecondary" style={styles.label}>
           {label}
         </ThemedText>
       ) : null}
       <TextInput
+        ref={ref}
         testID={testID}
         accessibilityLabel={label}
         accessibilityHint={error ? systemMessage(error) : undefined}
@@ -72,7 +79,11 @@ export function TextField({
         multiline={multiline}
         numberOfLines={numberOfLines}
         textAlignVertical={multiline ? 'top' : 'center'}
-        onFocus={() => setFocused(true)}
+        onFocus={() => {
+          setFocused(true);
+          // A field focused off-screen (by the keyboard or a failed submit) scrolls into view.
+          sheet?.reveal(containerRef.current);
+        }}
         onBlur={() => setFocused(false)}
         style={[
           theme.typography.body,

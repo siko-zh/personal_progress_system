@@ -53,8 +53,9 @@ export function HabitTargetFields({
       <Controller
         control={control}
         name="normalMinutes"
-        render={({ field: { value, onChange } }) => (
+        render={({ field: { value, onChange, ref } }) => (
           <TextField
+            ref={ref}
             label={time ? t('Normal day (minutes)') : t('Normal day (times)')}
             value={value}
             onChangeText={onChange}
@@ -69,8 +70,9 @@ export function HabitTargetFields({
       <Controller
         control={control}
         name="minimumMinutes"
-        render={({ field: { value, onChange } }) => (
+        render={({ field: { value, onChange, ref } }) => (
           <TextField
+            ref={ref}
             label={time ? t('Minimum day (minutes)') : t('Minimum day (times)')}
             value={value}
             onChangeText={onChange}
@@ -158,8 +160,9 @@ export function HabitAdvancedFields({
             <Controller
               control={control}
               name="timesPerWeek"
-              render={({ field: { value, onChange } }) => (
+              render={({ field: { value, onChange, ref } }) => (
                 <TextField
+                  ref={ref}
                   label={t('Days per week')}
                   value={value}
                   onChangeText={onChange}
@@ -175,8 +178,9 @@ export function HabitAdvancedFields({
             <Controller
               control={control}
               name="timesPerMonth"
-              render={({ field: { value, onChange } }) => (
+              render={({ field: { value, onChange, ref } }) => (
                 <TextField
+                  ref={ref}
                   label={t('Days per month')}
                   value={value}
                   onChangeText={onChange}

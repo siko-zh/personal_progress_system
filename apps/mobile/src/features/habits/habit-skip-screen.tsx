@@ -1,13 +1,13 @@
 import { t, useTranslation, enumLabel, errorMessage } from '@/lib/i18n';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
+import { SheetScreen } from '@/components/ui/sheet';
 import { ErrorView, LoadingView } from '@/components/ui/states';
-import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticCommit } from '@/lib/haptics';
@@ -91,64 +91,64 @@ export function HabitSkipScreen() {
   };
 
   return (
-    <Screen>
-      <ScrollView contentContainerStyle={styles.list}>
-        <SectionLabel>{t("Skip habit")}</SectionLabel>
-        <ThemedText variant="title">{habit.data.title}</ThemedText>
-        <ThemedText variant="body">{t("Skipped today. Your previous progress is still intact. Momentum may dip slightly, but you can restore the pace tomorrow.")}</ThemedText>
-        {minimumMinutes !== null ? (
-          <Button
-            title={t("Do the minimum · {{0}} min", minimumMinutes)}
-            variant="secondary"
-            onPress={onDoMinimum}
-            loading={startSession.isPending}
-            disabled={logEntry.isPending}
-            testID="habit-skip-do-minimum"
-          />
-        ) : null}
-        <View style={styles.group}>
-          {(reasons.data ?? []).map((option) => {
-            const selected = reason === option.code;
-            return (
-              <Pressable
-                key={option.code}
-                testID={`habit-skip-reason-${option.code}`}
-                accessibilityRole="radio"
-                accessibilityState={{ selected, checked: selected }}
-                onPress={() => setReason(option.code)}
-                style={styles.reasonRow}>
-                <Ionicons
-                  name={selected ? 'checkmark-circle' : 'ellipse-outline'}
-                  size={22}
-                  color={selected ? theme.colors.accentPrimary : theme.colors.textSecondary}
-                />
-                <ThemedText variant="body">{enumLabel(option.code, option.label)}</ThemedText>
-              </Pressable>
-            );
-          })}
-          {serverError ? (
-            <ThemedText variant="small" color="statusError">
-              {serverError}
-            </ThemedText>
-          ) : null}
+    <SheetScreen
+      eyebrow={t("Skip habit")}
+      title={habit.data.title}
+      description={t("Skipped today. Your previous progress is still intact. Momentum may dip slightly, but you can restore the pace tomorrow.")}
+      footer={
+        <>
           <Button
             title={t("Confirm skip")}
             onPress={onConfirm}
             loading={logEntry.isPending}
             disabled={!reason || logEntry.isPending}
+            fullWidth
             testID="habit-skip-confirm"
           />
-        </View>
-      </ScrollView>
-    </Screen>
+          <Button title={t("Cancel")} variant="ghost" onPress={() => router.back()} fullWidth />
+        </>
+      }>
+      {minimumMinutes !== null ? (
+        <Button
+          title={t("Do the minimum · {{0}} min", minimumMinutes)}
+          variant="secondary"
+          onPress={onDoMinimum}
+          loading={startSession.isPending}
+          disabled={logEntry.isPending}
+          testID="habit-skip-do-minimum"
+        />
+      ) : null}
+      <View style={styles.group}>
+        {(reasons.data ?? []).map((option) => {
+          const selected = reason === option.code;
+          return (
+            <Pressable
+              key={option.code}
+              testID={`habit-skip-reason-${option.code}`}
+              accessibilityRole="radio"
+              accessibilityState={{ selected, checked: selected }}
+              onPress={() => setReason(option.code)}
+              style={styles.reasonRow}>
+              <Ionicons
+                name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+                size={22}
+                color={selected ? theme.colors.accentPrimary : theme.colors.textSecondary}
+              />
+              <ThemedText variant="body">{enumLabel(option.code, option.label)}</ThemedText>
+            </Pressable>
+          );
+        })}
+        {serverError ? (
+          <ThemedText variant="small" color="statusError">
+            {serverError}
+          </ThemedText>
+        ) : null}
+      </View>
+    </SheetScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: {
-    gap: spacing.sm2,
-    paddingBottom: spacing.md,
-  },
   group: {
     gap: spacing.sm,
   },

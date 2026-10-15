@@ -3,11 +3,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ScrollView, StyleSheet } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
-import { SectionLabel } from '@/components/section-label';
+import { SheetScreen } from '@/components/ui/sheet';
 import { LoadingView } from '@/components/ui/states';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
@@ -15,7 +14,6 @@ import { aiAssistantAvailable } from '@/features/ai/availability';
 import { habitMinuteDefaults } from '@/features/profile/session-defaults';
 import { useProfile } from '@/features/profile/use-profile';
 import { hapticSuccess } from '@/lib/haptics';
-import { spacing } from '@/theme/spacing';
 import { useCreateHabit } from './use-habits';
 import { HabitAdvancedFields, HabitTargetFields } from './habit-settings-fields';
 import { habitFieldsFromForm, habitFormDefaults, habitSchema, type HabitForm } from './validation';
@@ -82,67 +80,62 @@ function HabitCreateForm({ defaults }: { defaults: { normal: number; minimum: nu
   };
 
   return (
-    <Screen>
-      <ScrollView
-        contentContainerStyle={styles.container}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled">
-        <SectionLabel>{t("New habit")}</SectionLabel>
-        <ThemedText variant="title">{t("What do you want to work on?")}</ThemedText>
-        <Controller
-          control={control}
-          name="title"
-          render={({ field: { value, onChange } }) => (
-            <TextField
-              label={t("Title")}
-              value={value}
-              onChangeText={onChange}
-              placeholder={t("Study Spring Boot")}
-              error={errors.title?.message}
-              testID="habit-title"
-            />
-          )}
-        />
-        <HabitTargetFields
-          control={control}
-          errors={errors}
-          placeholders={{ normal: String(defaults.normal), minimum: String(defaults.minimum) }}
-        />
-        <HabitAdvancedFields control={control} errors={errors} />
-        {serverError ? (
-          <ThemedText variant="small" color="statusError">
-            {serverError}
-          </ThemedText>
-        ) : null}
-        <Button
-          title={t("Create habit")}
-          onPress={handleSubmit(onSubmit)}
-          loading={createHabit.isPending}
-          testID="habit-submit"
-        />
-        {aiAssistantAvailable() ? (
+    <SheetScreen
+      eyebrow={t("New habit")}
+      title={t("What do you want to work on?")}
+      footer={
+        <>
           <Button
-            title={t("Describe in words")}
-            variant="secondary"
-            onPress={() =>
-              router.push(
-                `/ai-habit?${new URLSearchParams({
-                  ...(goalId ? { goalId } : {}),
-                  ...(areaId ? { areaId } : {}),
-                }).toString()}`,
-              )
-            }
-            testID="habit-ai"
+            title={t("Create habit")}
+            onPress={handleSubmit(onSubmit)}
+            loading={createHabit.isPending}
+            fullWidth
+            testID="habit-submit"
           />
-        ) : null}
-      </ScrollView>
-    </Screen>
+          <Button title={t("Cancel")} variant="ghost" onPress={() => router.back()} fullWidth />
+        </>
+      }>
+      <Controller
+        control={control}
+        name="title"
+        render={({ field: { value, onChange, ref } }) => (
+          <TextField
+            ref={ref}
+            label={t("Title")}
+            value={value}
+            onChangeText={onChange}
+            placeholder={t("Study Spring Boot")}
+            error={errors.title?.message}
+            testID="habit-title"
+          />
+        )}
+      />
+      <HabitTargetFields
+        control={control}
+        errors={errors}
+        placeholders={{ normal: String(defaults.normal), minimum: String(defaults.minimum) }}
+      />
+      <HabitAdvancedFields control={control} errors={errors} />
+      {serverError ? (
+        <ThemedText variant="small" color="statusError">
+          {serverError}
+        </ThemedText>
+      ) : null}
+      {aiAssistantAvailable() ? (
+        <Button
+          title={t("Describe in words")}
+          variant="secondary"
+          onPress={() =>
+            router.push(
+              `/ai-habit?${new URLSearchParams({
+                ...(goalId ? { goalId } : {}),
+                ...(areaId ? { areaId } : {}),
+              }).toString()}`,
+            )
+          }
+          testID="habit-ai"
+        />
+      ) : null}
+    </SheetScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    gap: spacing.sm2,
-  },
-});

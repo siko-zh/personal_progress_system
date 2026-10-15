@@ -1,13 +1,13 @@
 import { t, useTranslation, enumLabel, errorMessage } from '@/lib/i18n';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
+import { SheetScreen } from '@/components/ui/sheet';
 import { ErrorView, LoadingView } from '@/components/ui/states';
-import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticCommit } from '@/lib/haptics';
@@ -79,76 +79,78 @@ export function SkipTaskScreen() {
   };
 
   return (
-    <Screen>
-      <ScrollView contentContainerStyle={styles.list}>
-        <SectionLabel>{skipped ? t("Skipped") : t("Skip task")}</SectionLabel>
-        <ThemedText variant="title">{task.data.title}</ThemedText>
-
-        <ThemedText variant="body">{t("Skipped today. Your previous progress is still intact. Momentum may dip slightly, but you can restore the pace tomorrow.")}</ThemedText>
-
-        {skipped ? (
-          <View style={styles.group}>
-            {task.data.skipReason ? (
-              <ThemedText variant="small" color="textSecondary">{t("Reason:")}{" "}{enumLabel(task.data.skipReason)}
-              </ThemedText>
-            ) : null}
-            {serverError ? (
-              <ThemedText variant="small" color="statusError">
-                {serverError}
-              </ThemedText>
-            ) : null}
+    <SheetScreen
+      eyebrow={skipped ? t("Skipped") : t("Skip task")}
+      title={task.data.title}
+      description={t("Skipped today. Your previous progress is still intact. Momentum may dip slightly, but you can restore the pace tomorrow.")}
+      footer={
+        <>
+          {skipped ? (
             <Button
               title={t("Reopen task")}
               onPress={onReopen}
               loading={reopenTask.isPending}
+              fullWidth
               testID="task-reopen"
             />
-          </View>
-        ) : (
-          <View style={styles.group}>
-            {(reasons.data ?? []).map((option) => {
-              const selected = reason === option.code;
-              return (
-                <Pressable
-                  key={option.code}
-                  testID={`skip-reason-${option.code}`}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected, checked: selected }}
-                  onPress={() => setReason(option.code)}
-                  style={styles.reasonRow}>
-                  <Ionicons
-                    name={selected ? 'checkmark-circle' : 'ellipse-outline'}
-                    size={22}
-                    color={selected ? theme.colors.accentPrimary : theme.colors.textSecondary}
-                  />
-                  <ThemedText variant="body">{enumLabel(option.code, option.label)}</ThemedText>
-                </Pressable>
-              );
-            })}
-            {serverError ? (
-              <ThemedText variant="small" color="statusError">
-                {serverError}
-              </ThemedText>
-            ) : null}
+          ) : (
             <Button
               title={t("Confirm skip")}
               onPress={onConfirm}
               loading={skipTask.isPending}
               disabled={!reason || busy}
+              fullWidth
               testID="task-skip-confirm"
             />
-          </View>
-        )}
-      </ScrollView>
-    </Screen>
+          )}
+          <Button title={t("Cancel")} variant="ghost" onPress={() => router.back()} fullWidth />
+        </>
+      }>
+      {skipped ? (
+        <View style={styles.group}>
+          {task.data.skipReason ? (
+            <ThemedText variant="small" color="textSecondary">{t("Reason:")}{" "}{enumLabel(task.data.skipReason)}
+            </ThemedText>
+          ) : null}
+          {serverError ? (
+            <ThemedText variant="small" color="statusError">
+              {serverError}
+            </ThemedText>
+          ) : null}
+        </View>
+      ) : (
+        <View style={styles.group}>
+          {(reasons.data ?? []).map((option) => {
+            const selected = reason === option.code;
+            return (
+              <Pressable
+                key={option.code}
+                testID={`skip-reason-${option.code}`}
+                accessibilityRole="radio"
+                accessibilityState={{ selected, checked: selected }}
+                onPress={() => setReason(option.code)}
+                style={styles.reasonRow}>
+                <Ionicons
+                  name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+                  size={22}
+                  color={selected ? theme.colors.accentPrimary : theme.colors.textSecondary}
+                />
+                <ThemedText variant="body">{enumLabel(option.code, option.label)}</ThemedText>
+              </Pressable>
+            );
+          })}
+          {serverError ? (
+            <ThemedText variant="small" color="statusError">
+              {serverError}
+            </ThemedText>
+          ) : null}
+        </View>
+      )}
+    </SheetScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: {
-    gap: spacing.sm2,
-    paddingBottom: spacing.md,
-  },
   group: {
     gap: spacing.sm,
   },

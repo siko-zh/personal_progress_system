@@ -3,15 +3,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ScrollView, StyleSheet } from 'react-native';
 
 import { Button } from '@/components/ui/button';
-import { Screen } from '@/components/ui/screen';
-import { SectionLabel } from '@/components/section-label';
+import { SheetScreen } from '@/components/ui/sheet';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { hapticSuccess } from '@/lib/haptics';
-import { spacing } from '@/theme/spacing';
 import { useCreateGoal } from './use-goals';
 import { goalSchema, type GoalForm } from './validation';
 
@@ -42,61 +39,57 @@ export function GoalCreateScreen() {
   };
 
   return (
-    <Screen>
-      <ScrollView
-        testID="goal-create-scroll"
-        contentContainerStyle={styles.container}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled">
-        <SectionLabel>{t("New track")}</SectionLabel>
-        <ThemedText variant="title">{t("What do you want to build over time?")}</ThemedText>
-        <Controller
-          control={control}
-          name="title"
-          render={({ field: { value, onChange } }) => (
-            <TextField
-              label={t("Title")}
-              value={value}
-              onChangeText={onChange}
-              placeholder={t("For example: Java, Diploma, English")}
-              error={errors.title?.message}
-              testID="goal-title"
-            />
-          )}
-        />
-        <Controller
-          control={control}
-          name="description"
-          render={({ field: { value, onChange } }) => (
-            <TextField
-              label={t("Description (optional)")}
-              value={value ?? ''}
-              onChangeText={onChange}
-              placeholder={t("Why this matters")}
-              error={errors.description?.message}
-              testID="goal-description"
-            />
-          )}
-        />
-        {serverError ? (
-          <ThemedText variant="small" color="statusError">
-            {serverError}
-          </ThemedText>
-        ) : null}
-        <Button
-          title={t("Create track")}
-          onPress={handleSubmit(onSubmit)}
-          loading={createGoal.isPending}
-          testID="goal-submit"
-        />
-      </ScrollView>
-    </Screen>
+    <SheetScreen
+      testID="goal-create-scroll"
+      eyebrow={t("New track")}
+      title={t("What do you want to build over time?")}
+      footer={
+        <>
+          <Button
+            title={t("Create track")}
+            onPress={handleSubmit(onSubmit)}
+            loading={createGoal.isPending}
+            fullWidth
+            testID="goal-submit"
+          />
+          <Button title={t("Cancel")} variant="ghost" onPress={() => router.back()} fullWidth />
+        </>
+      }>
+      <Controller
+        control={control}
+        name="title"
+        render={({ field: { value, onChange, ref } }) => (
+          <TextField
+            ref={ref}
+            label={t("Title")}
+            value={value}
+            onChangeText={onChange}
+            placeholder={t("For example: Java, Diploma, English")}
+            error={errors.title?.message}
+            testID="goal-title"
+          />
+        )}
+      />
+      <Controller
+        control={control}
+        name="description"
+        render={({ field: { value, onChange, ref } }) => (
+          <TextField
+            ref={ref}
+            label={t("Description (optional)")}
+            value={value ?? ''}
+            onChangeText={onChange}
+            placeholder={t("Why this matters")}
+            error={errors.description?.message}
+            testID="goal-description"
+          />
+        )}
+      />
+      {serverError ? (
+        <ThemedText variant="small" color="statusError">
+          {serverError}
+        </ThemedText>
+      ) : null}
+    </SheetScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    gap: spacing.sm2,
-  },
-});
