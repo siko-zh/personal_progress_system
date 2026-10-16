@@ -10,15 +10,9 @@ import { localDateToday } from '@/lib/date';
 import { t, useTranslation } from '@/lib/i18n';
 import { useLocaleStore } from '@/store/locale';
 import { getPlanningCopy } from './copy';
-import { ProposalCard } from './proposal-card';
+import { PlanProposalCard } from './proposal-card';
 import type { PlanProposalDto } from './types';
-import {
-  useApplyPlanProposal,
-  useBuildPlan,
-  usePlanningCalendar,
-  usePlanningToday,
-  useRejectPlanProposal,
-} from './use-planning';
+import { useBuildPlan, usePlanningCalendar, usePlanningToday } from './use-planning';
 
 /** A secondary action on Today: a quiet row, so the one primary button stays the obvious next step. */
 export function SecondaryActionRow({
@@ -66,8 +60,6 @@ export function TodayPlanningActions() {
   const calendar = usePlanningCalendar(today, today);
   const [proposals, setProposals] = useState<PlanProposalDto[]>([]);
   const buildPlan = useBuildPlan();
-  const applyProposal = useApplyPlanProposal();
-  const rejectProposal = useRejectPlanProposal();
 
   // The timeline above already reports loading and errors for the same day.
   const data = calendar.data;
@@ -105,26 +97,9 @@ export function TodayPlanningActions() {
           testID="plan-my-day"
         />
       ) : null}
-      {proposals.map((proposal) => (
-        <ProposalCard
-          key={proposal.id}
-          proposal={proposal}
-          applying={applyProposal.isPending}
-          rejecting={rejectProposal.isPending}
-          error={applyProposal.isError && applyProposal.error instanceof Error ? applyProposal.error : null}
-          onApply={(input) =>
-            applyProposal.mutate(
-              { proposal, input },
-              { onSuccess: () => setProposals((current) => current.filter((item) => item.id !== proposal.id)) },
-            )
-          }
-          onReject={() =>
-            rejectProposal.mutate(proposal, {
-              onSuccess: () => setProposals((current) => current.filter((item) => item.id !== proposal.id)),
-            })
-          }
-        />
-      ))}
+      {proposals.length > 0 ? (
+        <PlanProposalCard key={proposals.map((proposal) => proposal.id).join()} proposals={proposals} onClose={() => setProposals([])} />
+      ) : null}
       <SecondaryActionRow
         title={copy.addCommitment}
         description={t('Time that is already taken, like work or classes')}

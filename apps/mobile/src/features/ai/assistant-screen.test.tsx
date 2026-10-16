@@ -113,7 +113,7 @@ describe('AssistantScreen', () => {
     const sent = JSON.parse(JSON.parse(relay.mock.calls[1][1].body).input);
     expect(sent).toMatchObject({ request: 'Make time for Java today', planningHorizon: { startDate: '2026-10-01', days: 1 } });
     expect(await data.repositories.planning.listTasks()).toEqual([]);
-    const apply = await screen.findByText('Apply selected');
+    const apply = await screen.findByTestId('proposal-apply');
     await act(async () => fireEvent.press(apply));
 
     await waitFor(async () =>

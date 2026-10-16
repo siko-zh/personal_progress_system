@@ -368,4 +368,5 @@ export const ru: Record<string, string> = {
   'Correct the record': 'Исправить запись', 'Delete the record': 'Удалить запись', 'Delete': 'Удалить', 'Keep': 'Оставить',
   'Delete {{0}} of work? Momentum and statistics will be recalculated.': 'Удалить {{0}} работы? Темп и статистика пересчитаются.',
   'This record no longer exists.': 'Этой записи уже нет.', 'Tap a record to correct or delete it.': 'Нажмите на запись, чтобы исправить или удалить её.',
+  'The requested recurrence is already covered in this horizon': 'На этот период привычка уже сделана или запланирована',
 };

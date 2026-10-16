@@ -33,7 +33,7 @@ async function seedPlanning(): Promise<TestLocalData> {
     minimumTarget: 20,
     targetUnit: 'MINUTES',
   });
-  await planning.createHabit({ title: 'Read', measurementType: 'BOOLEAN', frequencyType: 'DAILY' });
+  await planning.createHabit({ title: 'Read', measurementType: 'TIME', frequencyType: 'DAILY', normalTarget: 30, targetUnit: 'MINUTES' });
   await planning.createTask({ title: 'Write report', estimatedMinutes: 45 });
   return data;
 }
@@ -235,6 +235,24 @@ describe('local planning read model', () => {
         ),
       ).toBe(false);
     }
+  });
+
+  it('gives no time block to a yes / no habit, nor a proposal to a habit already done that day', async () => {
+    const data = await seedPlanning();
+    const { planning, tracking } = data.repositories;
+    data.useIds('habit-sleep');
+    await planning.createHabit({ title: 'Sleep by 23:30', measurementType: 'BOOLEAN', frequencyType: 'DAILY' });
+    await tracking.createManualSession({ habitId: 'habit-read', startedAt: '2026-09-21T05:00:00.000Z', durationMinutes: 30 });
+
+    const proposals = await createPlanProposals(data, {
+      habitIds: ['habit-java', 'habit-read', 'habit-sleep'],
+      date: '2026-09-21',
+      horizonDays: 1,
+    });
+    expect(proposals.map((proposal) => proposal.habitId)).toEqual(['habit-java']);
+    const calendar = await loadPlanningCalendar(data, '2026-09-21', '2026-09-21');
+    expect(calendar.unscheduledHabits.map((habit) => habit.id)).not.toContain('habit-sleep');
+    expect((await loadPlacementOptions(data)).map((option) => option.id)).not.toContain('habit-sleep');
   });
 
   it('applies only confirmed slots, re-validating edits and conflicts between them', async () => {

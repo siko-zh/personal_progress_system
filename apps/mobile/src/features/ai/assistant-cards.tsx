@@ -7,9 +7,8 @@ import { Button } from '@/components/ui/button';
 import { TrackChips, useTrackChoice } from '@/features/goals/track-chips';
 import { useCreateHabit } from '@/features/habits/use-habits';
 import { getPlanningCopy } from '@/features/planning/copy';
-import { ProposalCard } from '@/features/planning/proposal-card';
+import { PlanProposalCard } from '@/features/planning/proposal-card';
 import type { PlanProposalDto } from '@/features/planning/types';
-import { useApplyPlanProposal, useRejectPlanProposal } from '@/features/planning/use-planning';
 import { isoWeekdayName } from '@/lib/date';
 import { changeValue, enumLabel, errorMessage, systemMessage, t, useTranslation } from '@/lib/i18n';
 import { validateAvailabilityProposal, validateHabitProposal } from '@/local-data/ai/proposals';
@@ -199,32 +198,10 @@ export function PlanProposalsCard({
   proposals: PlanProposalDto[];
   onDone: () => void;
 }) {
-  const locale = useLocaleStore((state) => state.locale);
-  const copy = getPlanningCopy(locale);
-  const applyProposal = useApplyPlanProposal();
-  const rejectProposal = useRejectPlanProposal();
-  const [proposals, setProposals] = useState(initial);
-  const settle = (proposalId: string) => {
-    const left = proposals.filter((item) => item.id !== proposalId);
-    setProposals(left);
-    if (left.length === 0) onDone();
-  };
-
   return (
     <View style={styles.group} testID="assistant-plan">
       <ThemedText variant="body" color="textSecondary">{interpretation}</ThemedText>
-      {proposals.map((proposal) => (
-        <ProposalCard
-          key={proposal.id}
-          proposal={proposal}
-          applying={applyProposal.isPending}
-          rejecting={rejectProposal.isPending}
-          error={applyProposal.isError && applyProposal.error instanceof Error ? applyProposal.error : null}
-          onApply={(input) => applyProposal.mutate({ proposal, input }, { onSuccess: () => settle(proposal.id) })}
-          onReject={() => rejectProposal.mutate(proposal, { onSuccess: () => settle(proposal.id) })}
-        />
-      ))}
-      {proposals.length === 0 ? <ThemedText variant="small" color="textSecondary">{copy.planHandled}</ThemedText> : null}
+      <PlanProposalCard proposals={initial} onClose={onDone} />
     </View>
   );
 }

@@ -26,10 +26,10 @@ import {
   PLACE_STEP_MINUTES,
   planningMinutes,
 } from './time';
-import { ProposalCard } from './proposal-card';
+import { PlanProposalCard } from './proposal-card';
 import type { CalendarDayDto, PlanProposalDto } from './types';
 import { DraggableBlock } from './draggable-block';
-import { useApplyPlanProposal, useBuildPlan, usePlaceAction, usePlanningCalendar, usePlanningToday, useRejectPlanProposal, useUnscheduleAction } from './use-planning';
+import { useBuildPlan, usePlaceAction, usePlanningCalendar, usePlanningToday, useUnscheduleAction } from './use-planning';
 
 function addDays(date: string, count: number): string {
   const value = new Date(`${date}T12:00:00`);
@@ -366,8 +366,6 @@ export function PlanningView({
   const [calendarMode, setCalendarMode] = useState<CalendarViewMode>('DAY');
   const [proposals, setProposals] = useState<PlanProposalDto[]>([]);
   const buildPlan = useBuildPlan();
-  const applyProposal = useApplyPlanProposal();
-  const rejectProposal = useRejectPlanProposal();
 
   if (localToday.isPending || calendar.isPending) return <LoadingSkeleton />;
   if (localToday.isError) return <ErrorView message={localToday.error instanceof Error ? errorMessage(localToday.error) : copy.planningFailed} onRetry={() => void localToday.refetch()} />;
@@ -416,21 +414,7 @@ export function PlanningView({
     </View>}
 
     {proposals.length > 0 ? <View style={styles.section}>
-      {proposals.map((proposal) => (
-        <ProposalCard
-          key={proposal.id}
-          proposal={proposal}
-          applying={applyProposal.isPending}
-          rejecting={rejectProposal.isPending}
-          error={applyProposal.isError && applyProposal.error instanceof Error ? applyProposal.error : null}
-          onApply={(input) => applyProposal.mutate({ proposal, input }, {
-            onSuccess: () => setProposals((current) => current.filter((item) => item.id !== proposal.id)),
-          })}
-          onReject={() => rejectProposal.mutate(proposal, {
-            onSuccess: () => setProposals((current) => current.filter((item) => item.id !== proposal.id)),
-          })}
-        />
-      ))}
+      <PlanProposalCard key={proposals.map((proposal) => proposal.id).join()} proposals={proposals} onClose={() => setProposals([])} />
     </View> : null}
 
     {!compact ? (

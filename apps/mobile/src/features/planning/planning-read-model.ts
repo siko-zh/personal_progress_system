@@ -44,6 +44,12 @@ import type {
 
 const MAX_RANGE_DAYS = 31;
 const NON_TIME_SLOT_MINUTES = 30;
+const COVERED = 'The requested recurrence is already covered in this horizon';
+
+/** Minutes and counts take time; a yes / no habit is marked, not given a time block. */
+function needsTimeBlocks(habit: LocalHabit): boolean {
+  return habit.measurementType === 'TIME' || habit.measurementType === 'COUNT';
+}
 
 // Pending proposals are deliberately session-local, not product data. Their
 // lifecycle prevents replay; persisted tasks remain the source of truth.
@@ -181,7 +187,7 @@ export async function loadPlanningCalendar(
   for (let date = from; date <= to; date = addDays(date, 1)) days.push(day(date, constraints));
 
   const entries = await tracking.listAllHabitEntries({ from, to });
-  const habits = newestFirst(await planning.listHabits({ active: true }));
+  const habits = newestFirst((await planning.listHabits({ active: true })).filter(needsTimeBlocks));
 
   return {
     from,
@@ -353,7 +359,7 @@ export async function loadPlacementOptions(context: LocalDataContext): Promise<P
   const { planning } = context.repositories;
   const [habits, tasks] = await Promise.all([planning.listHabits({ active: true }), planning.listTasks()]);
   return [
-    ...newestFirst(habits).map((habit) => ({
+    ...newestFirst(habits.filter(needsTimeBlocks)).map((habit) => ({
       kind: 'habit' as const,
       id: habit.id,
       title: habit.title,
@@ -456,7 +462,7 @@ export async function createPlanProposal(
   }
   const candidates = selectCandidates(seeds, needed);
   const warnings: string[] = [];
-  if (needed === 0) warnings.push('The requested recurrence is already covered in this horizon');
+  if (needed === 0) warnings.push(COVERED);
   else if (candidates.length === 0) warnings.push('No free slots fit the planning horizon');
   else if (candidates.length < needed) {
     warnings.push(`Only ${candidates.length} of ${needed} planned sessions fit the availability`);
@@ -497,11 +503,15 @@ export async function createPlanProposals(
   const reserved: LocalTask[] = [];
   const workspace = await requireWorkspace(context);
   for (const habitId of request.habitIds) {
+    const habit = await context.repositories.planning.getHabit(habitId);
+    if (habit && !needsTimeBlocks(habit)) continue;
     const proposal = await createPlanProposal(
       context,
       { habitId, date: request.date, horizonDays: request.horizonDays },
       reserved,
     );
+    // A habit already done or planned in the period needs no proposal at all.
+    if (proposal.candidates.length === 0 && proposal.warnings.includes(COVERED)) continue;
     proposals.push(proposal);
     for (const candidate of proposal.candidates) {
       reserved.push({

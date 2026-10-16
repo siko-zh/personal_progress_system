@@ -100,7 +100,7 @@ describe('TodayScreen', () => {
     await act(async () => {
       fireEvent.press(await findByTestId('plan-my-day'));
     });
-    expect(await findByTestId(/^proposal-apply-selected-/)).toBeOnTheScreen();
+    expect(await findByTestId('proposal-apply')).toBeOnTheScreen();
   });
 
   it('localizes actions and momentum but never user-authored titles', async () => {

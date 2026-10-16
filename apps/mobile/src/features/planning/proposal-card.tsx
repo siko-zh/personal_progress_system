@@ -11,148 +11,186 @@ import { errorMessage, systemMessage } from '@/lib/i18n';
 import { localeTag, useLocaleStore } from '@/store/locale';
 import { getPlanningCopy } from './copy';
 import { buildProposalAcceptance, createProposalDrafts, type ProposalDrafts } from './proposal-draft';
-import type { ApplyPlanProposalInput, PlanProposalDto } from './types';
+import type { PlanProposalDto } from './types';
+import { useApplyPlanProposal, useRejectPlanProposal } from './use-planning';
 
 type Props = {
-  proposal: PlanProposalDto;
-  applying: boolean;
-  rejecting: boolean;
-  error?: Error | null;
-  onApply: (input: ApplyPlanProposalInput) => void;
-  onReject: () => void;
+  proposals: PlanProposalDto[];
+  /** Every proposal was applied or rejected. */
+  onClose: () => void;
 };
 
-export function ProposalCard({ proposal, applying, rejecting, error, onApply, onReject }: Props) {
+/** One plan for all proposed habits: pick or move slots, then one Apply. Nothing changes before it. */
+export function PlanProposalCard({ proposals, onClose }: Props) {
+  "use no memo"; // Dates follow the current language.
   const locale = useLocaleStore((state) => state.locale);
   const copy = getPlanningCopy(locale);
   const theme = useTheme();
-  const [drafts, setDrafts] = useState<ProposalDrafts>(() => createProposalDrafts(proposal));
+  const apply = useApplyPlanProposal();
+  const reject = useRejectPlanProposal();
+  const [drafts, setDrafts] = useState<Record<string, ProposalDrafts>>(() =>
+    Object.fromEntries(proposals.map((proposal) => [proposal.id, createProposalDrafts(proposal)])));
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [applied, setApplied] = useState<string[]>([]);
+  const [pending, setPending] = useState<'apply' | 'reject' | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
-  const updateDraft = (id: string, patch: Partial<ProposalDrafts[string]>) => {
-    setDrafts((current) => ({ ...current, [id]: { ...current[id], ...patch } }));
+  const open = proposals.filter((proposal) => !applied.includes(proposal.id));
+  const choices = open.map((proposal) => {
+    const picked = proposal.candidates.filter((candidate) => drafts[proposal.id][candidate.id].selected);
+    return { proposal, picked, input: picked.length > 0 ? buildProposalAcceptance(proposal, drafts[proposal.id], true) : null };
+  });
+  const chosen = choices.filter((choice) => choice.input !== null);
+  const invalid = choices.some((choice) => choice.picked.length > 0 && choice.input === null);
+  const slotCount = choices.reduce((sum, choice) => sum + choice.picked.length, 0);
+  const totalSlots = open.reduce((sum, proposal) => sum + proposal.candidates.length, 0);
+  const updateDraft = (proposalId: string, slotId: string, patch: Partial<ProposalDrafts[string]>) =>
+    setDrafts((current) => ({
+      ...current,
+      [proposalId]: { ...current[proposalId], [slotId]: { ...current[proposalId][slotId], ...patch } },
+    }));
+
+  const run = async (kind: 'apply' | 'reject') => {
+    setPending(kind);
+    setError(null);
+    try {
+      if (kind === 'apply') {
+        for (const { proposal, input } of chosen) {
+          await apply.mutateAsync({ proposal, input: input! });
+          setApplied((current) => [...current, proposal.id]);
+        }
+      }
+      // What was not applied is only discarded: rejecting never touches stored data.
+      for (const proposal of open.filter((item) => kind === 'reject' || !chosen.some((choice) => choice.proposal === item))) {
+        await reject.mutateAsync(proposal);
+      }
+      onClose();
+    } catch (failure) {
+      setError(failure);
+    } finally {
+      setPending(null);
+    }
   };
-  const selected = buildProposalAcceptance(proposal, drafts, true);
-  const all = buildProposalAcceptance(proposal, drafts, false);
-  // Nothing fits: report why and offer only to close — never "0 of 0" or Apply.
-  const empty = proposal.candidates.length === 0;
 
   return (
-    <Card tone="accent" testID={`proposal-${proposal.id}`}>
+    <Card tone="accent" testID="plan-proposal">
       <View style={styles.header}>
-        <View style={styles.flex}>
-          <ThemedText variant="caption" color="accentPrimary">{copy.proposedPlan}</ThemedText>
-          <ThemedText variant="title">{proposal.habitTitle ?? copy.progressAction}</ThemedText>
-        </View>
-        {empty ? null : (
-          <ThemedText variant="caption" color="textTertiary">
-            {copy.selectedCount(Object.values(drafts).filter((draft) => draft.selected).length, proposal.candidates.length)}
-          </ThemedText>
-        )}
+        <ThemedText variant="title" style={styles.flex}>{copy.proposedPlan}</ThemedText>
+        {totalSlots > 0 ? (
+          <ThemedText variant="caption" color="textTertiary">{copy.selectedCount(slotCount, totalSlots)}</ThemedText>
+        ) : null}
       </View>
-      {empty ? null : <ThemedText variant="small" color="textSecondary">{copy.proposalNotice}</ThemedText>}
+      {totalSlots > 0 ? <ThemedText variant="small" color="textSecondary">{copy.proposalNotice}</ThemedText> : null}
 
-      {proposal.candidates.map((candidate) => {
-        const draft = drafts[candidate.id];
-        const editing = editingId === candidate.id;
-        const dateLabel = new Date(`${draft.date}T12:00:00`).toLocaleDateString(localeTag(locale), {
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short',
-        });
-        return (
-          <View
-            key={candidate.id}
-            testID={`proposal-slot-${candidate.id}`}
-            style={[styles.slot, { borderColor: draft.selected ? theme.colors.accentBorder : theme.colors.separator }]}>
-            <View style={styles.slotHeader}>
-              <Pressable
-                accessibilityRole="checkbox"
-                accessibilityLabel={`${dateLabel}, ${draft.startTime}–${draft.endTime}`}
-                accessibilityState={{ checked: draft.selected }}
-                onPress={() => updateDraft(candidate.id, { selected: !draft.selected })}
-                testID={`proposal-select-${candidate.id}`}
-                style={[styles.selector, {
-                  backgroundColor: draft.selected ? theme.colors.accentPrimary : theme.colors.backgroundSecondary,
-                  borderColor: draft.selected ? theme.colors.accentPrimary : theme.colors.separator,
-                }]}>
-                <ThemedText variant="caption" color={draft.selected ? 'accentContrast' : 'textSecondary'}>
-                  {draft.selected ? copy.selected : copy.select}
-                </ThemedText>
-              </Pressable>
-              <View style={styles.flex}>
-                <ThemedText variant="body">
-                  {dateLabel}
-                </ThemedText>
-                <ThemedText variant="small" color="textSecondary">
-                  {draft.startTime}–{draft.endTime} · {candidate.durationMinutes} {copy.minutesShort}
-                </ThemedText>
+      {open.map((proposal) => (
+        <View key={proposal.id} style={styles.habit} testID={`proposal-${proposal.id}`}>
+          <ThemedText variant="subtitle">{proposal.habitTitle ?? copy.progressAction}</ThemedText>
+          {proposal.candidates.map((candidate) => {
+            const draft = drafts[proposal.id][candidate.id];
+            const editing = editingId === candidate.id;
+            const dateLabel = new Date(`${draft.date}T12:00:00`).toLocaleDateString(localeTag(locale), {
+              weekday: 'short',
+              day: 'numeric',
+              month: 'short',
+            });
+            return (
+              <View
+                key={candidate.id}
+                testID={`proposal-slot-${candidate.id}`}
+                style={[styles.slot, { borderColor: draft.selected ? theme.colors.accentBorder : theme.colors.separator }]}>
+                <View style={styles.slotHeader}>
+                  <Pressable
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={`${proposal.habitTitle ?? ''} ${dateLabel}, ${draft.startTime}–${draft.endTime}`}
+                    accessibilityState={{ checked: draft.selected }}
+                    onPress={() => updateDraft(proposal.id, candidate.id, { selected: !draft.selected })}
+                    hitSlop={10}
+                    testID={`proposal-select-${candidate.id}`}
+                    style={[styles.check, {
+                      backgroundColor: draft.selected ? theme.colors.accentPrimary : 'transparent',
+                      borderColor: draft.selected ? theme.colors.accentPrimary : theme.colors.textTertiary,
+                    }]}>
+                    {draft.selected ? <ThemedText variant="caption" color="accentContrast">✓</ThemedText> : null}
+                  </Pressable>
+                  <View style={styles.flex}>
+                    <ThemedText variant="body">{draft.startTime}–{draft.endTime}</ThemedText>
+                    <ThemedText variant="small" color="textSecondary">
+                      {dateLabel} · {candidate.durationMinutes} {copy.minutesShort}
+                    </ThemedText>
+                  </View>
+                  <Button
+                    title={editing ? copy.doneEditing : copy.edit}
+                    size="sm"
+                    variant="ghost"
+                    onPress={() => setEditingId(editing ? null : candidate.id)}
+                    testID={`proposal-edit-${candidate.id}`}
+                  />
+                </View>
+                {editing ? (
+                  <View testID={`proposal-editor-${candidate.id}`}>
+                    <TimeField
+                      label={copy.startTime}
+                      value={draft.startTime}
+                      // The slot keeps its length: the end follows the start.
+                      onChangeText={(startTime) => updateDraft(proposal.id, candidate.id, {
+                        startTime,
+                        ...(TIME_PATTERN.test(startTime)
+                          ? { endTime: timeOfDay(minutesOfDay(startTime) + candidate.durationMinutes) }
+                          : {}),
+                      })}
+                      hint={copy.lengthUntil(candidate.durationMinutes, draft.endTime)}
+                      testID={`proposal-start-${candidate.id}`}
+                    />
+                  </View>
+                ) : null}
               </View>
-              <Button
-                title={editing ? copy.doneEditing : copy.edit}
-                size="sm"
-                variant="ghost"
-                onPress={() => setEditingId(editing ? null : candidate.id)}
-                testID={`proposal-edit-${candidate.id}`}
-              />
-            </View>
-            {editing ? (
-              <View style={styles.editor} testID={`proposal-editor-${candidate.id}`}>
-                <TimeField
-                  label={copy.startTime}
-                  value={draft.startTime}
-                  // The slot keeps its length: the end follows the start.
-                  onChangeText={(startTime) => updateDraft(candidate.id, {
-                    startTime,
-                    ...(TIME_PATTERN.test(startTime)
-                      ? { endTime: timeOfDay(minutesOfDay(startTime) + candidate.durationMinutes) }
-                      : {}),
-                  })}
-                  hint={copy.lengthUntil(candidate.durationMinutes, draft.endTime)}
-                  testID={`proposal-start-${candidate.id}`}
-                />
-              </View>
-            ) : null}
-          </View>
-        );
-      })}
-
-      {proposal.warnings.map((warning) => (
-        <ThemedText key={warning} variant="caption" color="statusWarning">{systemMessage(warning)}</ThemedText>
+            );
+          })}
+          {proposal.warnings.map((warning) => (
+            <ThemedText key={warning} variant="caption" color={proposal.candidates.length === 0 ? 'textSecondary' : 'statusWarning'}>
+              {systemMessage(warning)}
+            </ThemedText>
+          ))}
+        </View>
       ))}
+
       {error ? (
-        <ThemedText
-          variant="small"
-          color="statusError"
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite">
+        <ThemedText variant="small" color="statusError" accessibilityRole="alert" accessibilityLiveRegion="polite">
           {errorMessage(error)}
         </ThemedText>
       ) : null}
+      {invalid ? <ThemedText variant="caption" color="textTertiary">{copy.selectValidSlots}</ThemedText> : null}
 
-      {empty ? (
-        <View style={styles.actions}>
-          <Button title={copy.dismiss} size="sm" variant="secondary" loading={rejecting} onPress={onReject} testID={`proposal-dismiss-${proposal.id}`} />
-        </View>
-      ) : (
-        <View style={styles.actions}>
-          <Button title={copy.applySelected} size="sm" disabled={!selected} loading={applying} onPress={() => selected && onApply(selected)} testID={`proposal-apply-selected-${proposal.id}`} />
-          <Button title={copy.applyAll} size="sm" variant="secondary" disabled={!all} loading={applying} onPress={() => all && onApply(all)} />
-          <Button title={copy.reject} size="sm" variant="ghost" loading={rejecting} onPress={onReject} />
-        </View>
-      )}
-      {!selected && !empty ? <ThemedText variant="caption" color="textTertiary">{copy.selectValidSlots}</ThemedText> : null}
+      <View style={styles.actions}>
+        {totalSlots > 0 ? (
+          <Button
+            title={copy.applyCount(slotCount)}
+            disabled={chosen.length === 0 || invalid}
+            loading={pending === 'apply'}
+            onPress={() => void run('apply')}
+            fullWidth
+            testID="proposal-apply"
+          />
+        ) : null}
+        <Button
+          title={totalSlots > 0 ? copy.reject : copy.dismiss}
+          variant="ghost"
+          loading={pending === 'reject'}
+          onPress={() => void run('reject')}
+          fullWidth
+          testID="proposal-reject"
+        />
+      </View>
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   flex: { flex: 1 },
-  slot: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: 12, gap: 10 },
+  habit: { gap: 8 },
+  slot: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: 10, gap: 10 },
   slotHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  selector: { minWidth: 70, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8 },
-  editor: { gap: 10 },
-  row: { flexDirection: 'row', gap: 10 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  check: { width: 28, height: 28, borderRadius: 8, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  actions: { gap: 8 },
 });
