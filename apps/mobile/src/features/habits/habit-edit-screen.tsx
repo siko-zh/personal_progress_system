@@ -22,7 +22,7 @@ import {
   type ChangeProposalDto,
 } from '@/features/ai/use-ai';
 import { useGoals } from '@/features/goals/use-goals';
-import { aiAssistantAvailable } from '@/features/ai/availability';
+import { useAiAssistantAvailable } from '@/features/ai/availability';
 import { ProposalFields } from '@/features/ai/proposal-fields';
 import { useHabit, useHabitEntries, useUpdateHabit } from './use-habits';
 import { HabitAdvancedFields, HabitTargetFields } from './habit-settings-fields';
@@ -260,6 +260,7 @@ function HabitEditForm({ habit }: { habit: HabitDto }) {
 
 export function HabitEditScreen() {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  const aiAvailable = useAiAssistantAvailable();
   useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const habit = useHabit(id ?? null);
@@ -312,7 +313,7 @@ export function HabitEditScreen() {
 
         <HabitEditForm habit={habit.data} />
 
-        {aiAssistantAvailable() ? <NaturalLanguageChange habitId={habit.data.id} /> : null}
+        {aiAvailable ? <NaturalLanguageChange habitId={habit.data.id} /> : null}
       </FormScrollView>
     </Screen>
   );

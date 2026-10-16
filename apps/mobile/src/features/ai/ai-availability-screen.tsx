@@ -21,7 +21,7 @@ import { useSaveManualAvailability } from '@/features/planning/use-planning';
 import type { LocalAvailabilityKind } from '@/local-data/planning';
 import { AiNotConfiguredError } from '@/local-data/ai/model';
 import { validateAvailabilityProposal } from '@/local-data/ai/proposals';
-import { aiAssistantAvailable } from './availability';
+import { useAiAssistantAvailable } from './availability';
 import { ProposalFields } from './proposal-fields';
 import {
   useAvailabilityParse,
@@ -70,6 +70,7 @@ function WindowList({ title, windows, locale, edit }: { title: string; windows: 
 
 export function AiAvailabilityScreen() {
   "use no memo"; // Server message translations follow the selected locale.
+  const aiAvailable = useAiAssistantAvailable();
   const router = useRouter();
   const parse = useAvailabilityParse();
   const save = useSaveAvailability();
@@ -227,7 +228,7 @@ export function AiAvailabilityScreen() {
           testID="manual-availability-save"
         />
 
-        {aiAssistantAvailable() ? (
+        {aiAvailable ? (
           <>
             <View style={styles.aiSection}>
               <SectionLabel>{copy.aiOptional}</SectionLabel>

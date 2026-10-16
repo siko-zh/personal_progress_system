@@ -348,4 +348,13 @@ export const ru: Record<string, string> = {
   // Home-screen widget (WID001)
   '{{0}} of {{1}} done': 'Сделано {{0}} из {{1}}', 'Nothing planned for today yet.': 'На сегодня пока ничего не запланировано.',
   'Open Personal Progress to start.': 'Откройте Personal Progress, чтобы начать.',
+  // Own AI key (AIK001)
+  'AI assistant': 'AI-помощник', 'On · your own key': 'Включён · ваш ключ', 'Off · add your API key to turn it on': 'Выключен · добавьте API-ключ, чтобы включить',
+  'Your own AI key': 'Ваш ключ AI', 'Enter your API key.': 'Введите API-ключ.', 'The AI assistant is on.': 'AI-помощник включён.',
+  'The key was removed. AI is off.': 'Ключ удалён. AI выключен.',
+  'The key stays on this phone in its secure storage: not in the code, the backup or anywhere else. AI requests go straight to this service; your local data stays on the device.': 'Ключ хранится только на этом телефоне, в защищённом хранилище: его нет ни в коде, ни в копии данных. Запросы AI уходят напрямую в этот сервис, локальная база остаётся на устройстве.',
+  'Check and save': 'Проверить и сохранить', 'Turn off and remove the key': 'Выключить и удалить ключ', 'Close': 'Закрыть',
+  'API key': 'API-ключ', 'Saved. Enter a new key to replace it': 'Сохранён. Введите новый, чтобы заменить', 'Service address': 'Адрес сервиса', 'Model': 'Модель',
+  'The exact model name from your provider console, e.g. mimo-v2.6-pro': 'Точное имя модели из консоли провайдера, например mimo-v2.6-pro',
+  'The AI service rejected the key or the model name. Check them in AI settings.': 'Сервис AI не принял ключ или имя модели. Проверьте их в настройках AI.',
 };

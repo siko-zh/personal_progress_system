@@ -17,6 +17,9 @@ export type TextFieldProps = {
   secureTextEntry?: boolean;
   editable?: boolean;
   keyboardType?: TextInputProps['keyboardType'];
+  /** Keys, URLs and model names must stay exactly as typed. */
+  autoCapitalize?: TextInputProps['autoCapitalize'];
+  autoCorrect?: boolean;
   /** Typing replaces a suggested value instead of appending to it ("45" → "4530"). */
   selectTextOnFocus?: boolean;
   multiline?: boolean;
@@ -36,6 +39,8 @@ export function TextField({
   secureTextEntry = false,
   editable = true,
   keyboardType,
+  autoCapitalize,
+  autoCorrect,
   selectTextOnFocus,
   multiline = false,
   numberOfLines,
@@ -75,6 +80,8 @@ export function TextField({
         secureTextEntry={secureTextEntry}
         editable={editable}
         keyboardType={keyboardType}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={autoCorrect}
         selectTextOnFocus={selectTextOnFocus}
         multiline={multiline}
         numberOfLines={numberOfLines}

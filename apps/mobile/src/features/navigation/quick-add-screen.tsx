@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ActionRow } from '@/components/ui/action-row';
 import { SheetScreen } from '@/components/ui/sheet';
-import { aiAssistantAvailable } from '@/features/ai/availability';
+import { useAiAssistantAvailable } from '@/features/ai/availability';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticCommit } from '@/lib/haptics';
 import { t, useTranslation } from '@/lib/i18n';
@@ -53,6 +53,7 @@ function QuickAction({
 
 export function QuickAddScreen() {
   "use no memo"; // Copy follows the current locale.
+  const aiAvailable = useAiAssistantAvailable();
   useTranslation();
   const router = useRouter();
 
@@ -105,7 +106,7 @@ export function QuickAddScreen() {
         <QuickAction
           title={t('Set free time')}
           detail={
-            aiAssistantAvailable()
+            aiAvailable
               ? t('When you can work — by hand or in your own words')
               : t('Set when you can work during the week')
           }

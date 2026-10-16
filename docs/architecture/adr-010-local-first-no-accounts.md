@@ -100,6 +100,13 @@ minimum context for a user-confirmed request, does not persist prompts/product
 data and returns schema-validated proposals. Core app use continues when the
 relay is unavailable.
 
+Amendment 2026-10-16 (owner decision, personal app that is not published):
+the owner may type their own OpenAI-compatible provider key on the phone. It
+is kept in the device keystore only — never in the source, the repository, the
+build, the database or a backup — and the app calls the provider directly.
+Proposals stay schema-validated and user-confirmed; a build-time relay, when
+configured, still takes precedence.
+
 ### Legacy backend transition
 
 The current Spring/PostgreSQL/auth system is not deleted in one step. Migration

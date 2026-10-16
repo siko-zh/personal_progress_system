@@ -13,7 +13,7 @@ import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSelection } from '@/lib/haptics';
-import { aiAssistantAvailable } from '@/features/ai/availability';
+import { useAiAssistantAvailable } from '@/features/ai/availability';
 import { useGoals } from '@/features/goals/use-goals';
 import { useAllHabits } from '@/features/tracking/use-tracking';
 import { useLocaleStore } from '@/store/locale';
@@ -70,6 +70,7 @@ function SystemRow({
 
 export function ProfileScreen() {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  const aiAvailable = useAiAssistantAvailable();
   useTranslation();
   const profile = useProfile();
   const goals = useGoals();
@@ -148,10 +149,17 @@ export function ProfileScreen() {
           <SystemRow icon="options-outline" label={t('Personalization')} value={t('Edit your answers and preferences')} onPress={() => router.push('/personalization')} testID="open-personalization" />
           <SystemRow icon="save-outline" label={t('Backup and local data')} value={t('Export, restore or delete your local data')} onPress={() => router.push('/data-settings')} testID="open-data-settings" />
           <SystemRow
+            icon="sparkles-outline"
+            label={t('AI assistant')}
+            value={aiAvailable ? t('On · your own key') : t('Off · add your API key to turn it on')}
+            onPress={() => router.push('/ai-settings')}
+            testID="open-ai-settings"
+          />
+          <SystemRow
             icon="calendar-outline"
             label={t("Availability")}
             value={
-              aiAssistantAvailable()
+              aiAvailable
                 ? t("Describe your real free time in your own words")
                 : t("Set when you can work during the week")
             }

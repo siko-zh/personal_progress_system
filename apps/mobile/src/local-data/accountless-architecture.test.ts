@@ -23,12 +23,14 @@ describe('accountless architecture boundaries', () => {
       expect(text).not.toMatch(/@\/api\/|@\/store\/auth|@\/lib\/token-storage|EXPO_PUBLIC_API_URL|authedFetch/);
     }
   });
-  it('keeps the only product network call behind the optional stateless AI port', () => {
+  it('keeps the only product network call behind the optional AI port', () => {
     const networkSources = productionSources.filter(({ text }) => /\bfetch\s*\(/.test(text)).map(({ path }) => path);
     expect(networkSources).toEqual([join(src, 'local-data', 'ai', 'model.ts')]);
     const relay = fs.readFileSync(networkSources[0], 'utf8');
     expect(relay).toContain('/v1/structured-json');
-    expect(relay).not.toMatch(/getAccessToken|getRefreshToken|Bearer|\/auth\/|\/goals/);
+    expect(relay).not.toMatch(/getAccessToken|getRefreshToken|\/auth\/|\/goals/);
+    // The only credential is the owner's own provider key (decision 2026-10-16).
+    expect(relay.match(/Bearer [^`]*/g)).toEqual(['Bearer ${settings.apiKey}']);
   });
   it('has mobile-only automatic CI and explicitly manual legacy maintenance', () => {
     const ci = fs.readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');

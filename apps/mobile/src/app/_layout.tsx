@@ -13,6 +13,7 @@ import { ThemedView } from '@/components/themed-view';
 import { useWorkspace } from '@/features/profile/use-profile';
 import { localLaunchDestination } from '@/features/profile/personalization';
 import { useLocaleStore } from '@/store/locale';
+import { useAiSettingsStore } from '@/store/ai-settings';
 import { useResolvedScheme, useThemeStore } from '@/store/theme';
 
 const queryClient = new QueryClient();
@@ -75,6 +76,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     void restoreTheme();
+    void useAiSettingsStore.getState().restore();
   }, [restoreTheme]);
 
   return (
