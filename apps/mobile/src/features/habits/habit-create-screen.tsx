@@ -105,7 +105,6 @@ function HabitCreateForm({ defaults }: { defaults: { normal: number; minimum: nu
             label={t("Title")}
             value={value}
             onChangeText={onChange}
-            placeholder={t("Study Spring Boot")}
             error={errors.title?.message}
             testID="habit-title"
           />

@@ -192,7 +192,7 @@ export const ru: Record<string, string> = {
   'Skipped today. Your previous progress is still intact. Momentum may dip slightly, but you can restore the pace tomorrow.': 'Сегодня пропуск. Все прошлые достижения сохраняются. Темп может немного снизиться, но завтра его можно восстановить.',
   'Reason:': 'Причина:', 'Reopen task': 'Вернуть задачу', 'Confirm skip': 'Подтвердить пропуск', 'Enter a title': 'Введите название',
   'Keep it under 255 characters': 'Не более 255 символов', 'Keep it under 2000 characters': 'Не более 2000 символов',
-  'New habit': 'Новая привычка', 'Study Spring Boot': 'Изучать Spring Boot', 'Normal day (minutes)': 'Обычный день (минуты)',
+  'New habit': 'Новая привычка', 'Normal day (minutes)': 'Обычный день (минуты)',
   'Minimum day (minutes)': 'Минимум на день (минуты)', 'Create habit': 'Создать привычку',
   'Your history will grow here after the first done, minimum or skip.': 'История появится после первого выполнения, минимума или пропуска.',
   'Done': 'Выполнено', 'Minimum': 'Минимум', 'Habit': 'Привычка', 'Not in a track yet': 'Пока не в треке',
