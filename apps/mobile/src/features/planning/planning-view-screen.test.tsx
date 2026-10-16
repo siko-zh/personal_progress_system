@@ -154,6 +154,23 @@ describe('PlanningView calendar modes', () => {
     client.clear();
   });
 
+  it('opens busy time for a change with a tap', async () => {
+    data.useIds('busy-1');
+    await data.repositories.planning.createFixedCommitment({
+      title: 'Lecture',
+      dayOfWeek: isoDayOfWeek(localDateToday()),
+      startTime: '12:00',
+      endTime: '13:00',
+    });
+    const { findByTestId, client, unmount } = await renderPlanningView();
+
+    await act(async () => fireEvent.press(await findByTestId('calendar-busy-busy-1')));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/planner/commitment', params: { id: 'busy-1' } });
+
+    unmount();
+    client.clear();
+  });
+
 });
 
 describe('PlanningView without free time', () => {
@@ -176,7 +193,7 @@ describe('PlanningView without free time', () => {
     expect(queryByTestId('build-my-week')).toBeNull();
     const setAvailability = await findByTestId('planning-set-availability');
     await act(async () => fireEvent.press(setAvailability));
-    expect(mockPush).toHaveBeenCalledWith('/ai-availability');
+    expect(mockPush).toHaveBeenCalledWith('/schedule');
 
     unmount();
     client.clear();

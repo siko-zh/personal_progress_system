@@ -116,7 +116,7 @@ export function QuickAddScreen() {
           title={t('Set free time')}
           detail={t('Set when you can work during the week')}
           icon="hourglass-outline"
-          onPress={() => act(() => router.push('/ai-availability'))}
+          onPress={() => act(() => router.push('/schedule'))}
           testID="quick-ask-pps"
         />
       </View>

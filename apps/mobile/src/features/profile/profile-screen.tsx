@@ -159,7 +159,7 @@ export function ProfileScreen() {
             icon="calendar-outline"
             label={t("Availability")}
             value={t("Set when you can work during the week")}
-            onPress={() => router.push('/ai-availability')}
+            onPress={() => router.push('/schedule')}
             testID="open-availability"
           />
           <SystemRow

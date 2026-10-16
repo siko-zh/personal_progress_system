@@ -50,6 +50,7 @@ type TimelineItem = {
   meta: string;
   kind: 'fixed' | 'action' | 'free';
   taskId?: string;
+  commitmentId?: string;
 };
 
 type CalendarViewMode = 'DAY' | 'WEEK';
@@ -58,7 +59,7 @@ function timelineItems(day: CalendarDayDto, copy: ReturnType<typeof getPlanningC
   return [
     ...day.fixedCommitments.map((item) => ({
       key: `fixed-${item.id}`, start: item.startTime, end: item.endTime,
-      title: item.title, meta: item.recurring ? copy.fixedRecurring : copy.fixed, kind: 'fixed' as const,
+      title: item.title, meta: item.recurring ? copy.fixedRecurring : copy.fixed, kind: 'fixed' as const, commitmentId: item.id,
     })),
     ...day.scheduledActions.map((item) => ({
       key: `task-${item.id}`,
@@ -220,8 +221,23 @@ function VerticalDayTimeline({
           </>
         );
         const blockStyle = [styles.calendarBlock, colors, { top, height, zIndex: item.kind === 'free' ? 1 : 3 }];
+        if (item.commitmentId) {
+          // Busy time opens for a change instead of letting the tap through.
+          const commitmentId = item.commitmentId;
+          return (
+            <Pressable
+              key={item.key}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              onPress={() => router.push({ pathname: '/planner/commitment', params: { id: commitmentId } })}
+              style={blockStyle}
+              testID={`calendar-busy-${commitmentId}`}>
+              {body}
+            </Pressable>
+          );
+        }
         if (!item.taskId) {
-          // Free time lets a tap through to the placing layer; busy time keeps it.
+          // Free time lets a tap through to the placing layer.
           return (
             <View key={item.key} accessibilityLabel={label} style={[blockStyle, item.kind === 'free' && styles.passThrough]}>
               {body}
@@ -376,7 +392,7 @@ export function PlanningView({
             title={copy.setFreeTime}
             size="sm"
             variant="secondary"
-            onPress={() => router.push('/ai-availability')}
+            onPress={() => router.push('/schedule')}
             testID="planning-set-availability"
           />
         </View>
@@ -492,7 +508,7 @@ export function PlanningView({
 
     {compact ? null : <View style={styles.actions}>
       <Button title={copy.addCommitment} variant="secondary" size="sm" onPress={() => router.push({ pathname: '/planner/commitment', params: { date: day.date } } as unknown as Href)} />
-      <Button title={copy.setAvailability} variant="ghost" size="sm" onPress={() => router.push('/ai-availability')} />
+      <Button title={copy.setAvailability} variant="ghost" size="sm" onPress={() => router.push('/schedule')} />
     </View>}
   </View>;
 }

@@ -49,7 +49,7 @@ describe('QuickAddScreen', () => {
     expect(mockPush).toHaveBeenCalledWith('/habits/new');
     expect(mockPush).toHaveBeenCalledWith('/tasks/new');
     expect(mockPush).toHaveBeenCalledWith('/planner/commitment');
-    expect(mockPush).toHaveBeenCalledWith('/ai-availability');
+    expect(mockPush).toHaveBeenCalledWith('/schedule');
     await unmount();
     client.clear();
   });

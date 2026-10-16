@@ -87,7 +87,7 @@ export function TodayPlanningActions() {
         <SecondaryActionRow
           title={copy.setFreeTime}
           icon="time-outline"
-          onPress={() => router.push('/ai-availability')}
+          onPress={() => router.push('/schedule')}
           testID="planning-set-availability"
         />
       ) : unscheduledHabits.length > 0 ? (
@@ -139,7 +139,7 @@ export function TodayPlanningActions() {
           title={copy.setAvailability}
           description={t('When you are usually free to work')}
           icon="options-outline"
-          onPress={() => router.push('/ai-availability')}
+          onPress={() => router.push('/schedule')}
           testID="planning-availability"
         />
       )}

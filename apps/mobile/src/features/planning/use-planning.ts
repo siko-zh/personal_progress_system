@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { invalidateLocalQueries, withLocalData } from '@/local-data/access';
-import type { CreateLocalAvailabilityRule, LocalAvailabilityRule } from '@/local-data/planning';
+import type { LocalAvailabilityKind, LocalAvailabilityRule, LocalFixedCommitment } from '@/local-data/planning';
 import type { TaskDto } from '@/features/today/types';
 import {
   applyPlanProposal,
@@ -38,15 +38,74 @@ export function usePlanningToday() {
   });
 }
 
-export function useSaveManualAvailability() {
+export type WeekSchedule = { rules: LocalAvailabilityRule[]; commitments: LocalFixedCommitment[] };
+
+/** Active free-time windows and all busy time, for viewing and editing. */
+export function useWeekSchedule() {
+  return useQuery({
+    queryKey: ['planning', 'schedule'],
+    queryFn: (): Promise<WeekSchedule> =>
+      withLocalData(async ({ repositories: { planning } }) => ({
+        rules: await planning.listAvailabilityRules(true),
+        commitments: await planning.listFixedCommitments(),
+      })),
+  });
+}
+
+export type FreeTimeInput = { days: number[]; kind: LocalAvailabilityKind; startTime: string; endTime: string };
+
+/** Adds one window per chosen day, or changes the window `id` (one day). */
+export function useSaveFreeTime(id?: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (
-      input: Omit<CreateLocalAvailabilityRule, 'source'>,
-    ): Promise<LocalAvailabilityRule> =>
-      withLocalData((context) =>
-        context.repositories.planning.createAvailabilityRule({ ...input, source: 'MANUAL' }),
-      ),
+    mutationFn: ({ days, ...window }: FreeTimeInput) =>
+      withLocalData(async ({ repositories: { planning } }) => {
+        if (id) await planning.updateAvailabilityRule(id, { ...window, dayOfWeek: days[0] });
+        else await planning.createAvailabilityBatch({
+          availabilityRules: days.map((dayOfWeek) => ({ ...window, dayOfWeek, source: 'MANUAL' })),
+          fixedCommitments: [],
+        });
+      }),
+    onSuccess: () => invalidateLocalQueries(queryClient),
+  });
+}
+
+/** Removing a window only deactivates it, like every other rule change. */
+export function useRemoveFreeTime() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      withLocalData(({ repositories: { planning } }) => planning.updateAvailabilityRule(id, { active: false })),
+    onSuccess: () => invalidateLocalQueries(queryClient),
+  });
+}
+
+/** `date` for a one-off block, otherwise one weekly block per chosen day. */
+export type BusyTimeInput = { title: string; date: string | null; days: number[]; startTime: string; endTime: string };
+
+export function useSaveBusyTime(id?: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ title, date, days, startTime, endTime }: BusyTimeInput) =>
+      withLocalData(async ({ repositories: { planning } }) => {
+        const blocks = date
+          ? [{ title, date, dayOfWeek: null, startTime, endTime }]
+          : days.map((dayOfWeek) => ({ title, date: null, dayOfWeek, startTime, endTime }));
+        if (id) await planning.updateFixedCommitment(id, blocks[0]);
+        else await planning.createAvailabilityBatch({
+          availabilityRules: [],
+          fixedCommitments: blocks.map((block) => ({ ...block, source: 'MANUAL' })),
+        });
+      }),
+    onSuccess: () => invalidateLocalQueries(queryClient),
+  });
+}
+
+export function useDeleteBusyTime() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      withLocalData(({ repositories: { planning } }) => planning.deleteFixedCommitment(id)),
     onSuccess: () => invalidateLocalQueries(queryClient),
   });
 }
