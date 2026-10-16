@@ -1,5 +1,7 @@
 import { useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+// The gesture-aware ScrollView stops scrolling while a block is being dragged.
+import { ScrollView } from 'react-native-gesture-handler';
 
 import { Screen } from '@/components/ui/screen';
 import { ThemedText } from '@/components/themed-text';

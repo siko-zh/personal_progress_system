@@ -1,9 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 import { localDateToday } from '@/lib/date';
 import { setupTestLocalData } from '@/local-data/testing/native-mock';
+import type { TestLocalData } from '@/local-data/testing/test-local-data';
 import { isoDayOfWeek, zonedDateTimeToUtc } from '@/local-data/time';
 import { useLocaleStore } from '@/store/locale';
 import { mockAiRelay } from '@/testing/ai-relay';
@@ -20,12 +23,24 @@ async function renderPlanningView() {
   return { ...(await render(<PlanningView onStart={jest.fn()} />, { wrapper })), client };
 }
 
+/** Drags a block by `translationY` after the long press lifted it. */
+function drag(taskId: string, translationY: number) {
+  fireGestureHandler(getByGestureTestId(`calendar-drag-${taskId}`), [
+    { state: State.BEGAN, translationY: 0 },
+    { state: State.ACTIVE, translationY: 0 },
+    { state: State.ACTIVE, translationY },
+    { state: State.END, translationY },
+  ]);
+}
+
 describe('PlanningView calendar modes', () => {
+  let data: TestLocalData;
+
   beforeEach(async () => {
     const today = localDateToday();
     useLocaleStore.setState({ locale: 'en' });
     mockPush.mockClear();
-    const data = await setupTestLocalData({
+    data = await setupTestLocalData({
       now: zonedDateTimeToUtc(today, '09:00', 'Asia/Almaty'),
       timezone: 'Asia/Almaty',
     });
@@ -54,12 +69,9 @@ describe('PlanningView calendar modes', () => {
     // the first label is not cut in half.
     expect(await findByTestId('calendar-hour-7')).toHaveStyle({ top: 14 });
     expect(await findByTestId('calendar-now-line')).toBeOnTheScreen();
-    expect(await findByTestId('calendar-block-task-1')).toHaveProp('hitSlop', {
-      top: 7,
-      bottom: 7,
-      left: 0,
-      right: 0,
-    });
+    expect(await findByTestId('calendar-block-task-1')).toBeOnTheScreen();
+    // A short block keeps a taller touch area.
+    expect(getByGestureTestId('calendar-tap-task-1').config.hitSlop).toEqual({ top: 7, bottom: 7 });
 
     await act(async () => fireEvent.press(getByTestId('calendar-view-mode-week')));
     expect(await findByTestId('calendar-week-overview')).toBeOnTheScreen();
@@ -85,6 +97,59 @@ describe('PlanningView calendar modes', () => {
       fireEvent.press(layer, { nativeEvent: { locationY: undefined, offsetY: 14 + (12 + 31 / 60) * 72, detail: 1 } }),
     );
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/planner/place', params: { date: today, time: '19:30' } });
+
+    unmount();
+    client.clear();
+  });
+
+  it('opens a block with a tap and moves it with a long-press drag', async () => {
+    const today = localDateToday();
+    const { findByTestId, client, unmount } = await renderPlanningView();
+    await findByTestId('calendar-block-task-1');
+
+    await act(async () =>
+      fireGestureHandler(getByGestureTestId('calendar-tap-task-1'), [
+        { state: State.BEGAN },
+        { state: State.ACTIVE },
+        { state: State.END },
+      ]),
+    );
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/planner/schedule',
+      params: { taskId: 'task-1', date: today },
+    });
+
+    // 10:00–10:30 dragged down 2 h 17 min snaps to 12:15–12:45.
+    await act(async () => drag('task-1', (2 + 17 / 60) * 72));
+
+    await waitFor(async () =>
+      expect(await data.repositories.planning.getTask('task-1')).toMatchObject({
+        scheduledStart: zonedDateTimeToUtc(today, '12:15', 'Asia/Almaty'),
+        scheduledEnd: zonedDateTimeToUtc(today, '12:45', 'Asia/Almaty'),
+      }),
+    );
+
+    unmount();
+    client.clear();
+  });
+
+  it('keeps a block where it was when it is dropped on busy time', async () => {
+    const today = localDateToday();
+    await data.repositories.planning.createFixedCommitment({
+      title: 'Lecture',
+      date: today,
+      startTime: '12:00',
+      endTime: '13:00',
+    });
+    const { findByTestId, client, unmount } = await renderPlanningView();
+    await findByTestId('calendar-block-task-1');
+
+    await act(async () => drag('task-1', 2.25 * 72));
+
+    expect(await findByTestId('calendar-move-error')).toHaveTextContent('This time overlaps busy time or another plan');
+    expect(await data.repositories.planning.getTask('task-1')).toMatchObject({
+      scheduledStart: zonedDateTimeToUtc(today, '10:00', 'Asia/Almaty'),
+    });
 
     unmount();
     client.clear();

@@ -11,6 +11,7 @@ import { SectionHeader } from '@/components/design';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { formatLocalDate, localDateToday } from '@/lib/date';
+import { hapticSuccess } from '@/lib/haptics';
 import { localDateOf, localTimeOf, timeOfDay } from '@/local-data/time';
 import { useLocaleStore, localeTag } from '@/store/locale';
 import type { StartSessionTarget } from '@/features/today/use-today';
@@ -28,7 +29,8 @@ import {
 } from './time';
 import { ProposalCard } from './proposal-card';
 import type { CalendarDayDto, PlanProposalDto } from './types';
-import { useApplyPlanProposal, useBuildPlan, usePlanningCalendar, usePlanningToday, useRejectPlanProposal, useUnscheduleAction } from './use-planning';
+import { DraggableBlock } from './draggable-block';
+import { useApplyPlanProposal, useBuildPlan, usePlaceAction, usePlanningCalendar, usePlanningToday, useRejectPlanProposal, useUnscheduleAction } from './use-planning';
 
 function addDays(date: string, count: number): string {
   const value = new Date(`${date}T12:00:00`);
@@ -142,6 +144,8 @@ function VerticalDayTimeline({
   const router = useRouter();
   const locale = useLocaleStore((state) => state.locale);
   const copy = getPlanningCopy(locale);
+  const place = usePlaceAction();
+  const [moveError, setMoveError] = useState<string | null>(null);
   const items = useMemo(() => timelineItems(day, copy, timezone), [copy, day, timezone]);
   const nowMinutes = planningMinutes(localTimeOf(now, timezone)) ?? 0;
   const isToday = day.date === localDateOf(now, timezone);
@@ -164,8 +168,23 @@ function VerticalDayTimeline({
       : Math.min(Math.max(fallbackMinute, startHour * 60), endHour * 60 - PLACE_STEP_MINUTES);
     onPlaceAt?.(timeOfDay(minute));
   };
+  // A dragged block keeps its length; the move is checked like any manual placement.
+  const moveTo = (taskId: string, startTime: string) =>
+    place.mutateAsync({ taskId, date: day.date, startTime }).then(
+      () => {
+        setMoveError(null);
+        void hapticSuccess();
+      },
+      (error: unknown) => setMoveError(error instanceof Error ? errorMessage(error) : copy.couldNotPlace),
+    );
 
   return (
+    <>
+    {moveError ? (
+      <ThemedText variant="small" color="statusError" accessibilityLiveRegion="polite" testID="calendar-move-error">
+        {moveError}
+      </ThemedText>
+    ) : null}
     <View style={[styles.dayAxis, { height: dayAxisHeight(startHour, endHour) }]} testID="calendar-day-axis">
       {onPlaceAt ? (
         <Pressable
@@ -210,17 +229,20 @@ function VerticalDayTimeline({
             </View>
           );
         }
+        const taskId = item.taskId;
         return (
-          <Pressable
+          <DraggableBlock
             key={item.key}
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            hitSlop={{ top: 7, bottom: 7, left: 0, right: 0 }}
-            onPress={() => router.push({ pathname: '/planner/schedule', params: { taskId: item.taskId, date: day.date } } as unknown as Href)}
+            taskId={taskId}
+            title={item.title}
+            startMinutes={start}
+            endMinutes={end}
             style={blockStyle}
-            testID={`calendar-block-${item.taskId}`}>
+            accessibilityLabel={label}
+            onOpen={() => router.push({ pathname: '/planner/schedule', params: { taskId, date: day.date } } as unknown as Href)}
+            onMove={(startTime) => moveTo(taskId, startTime)}>
             {body}
-          </Pressable>
+          </DraggableBlock>
         );
       })}
       {isToday && nowMinutes >= startHour * 60 && nowMinutes <= endHour * 60 ? (
@@ -238,6 +260,7 @@ function VerticalDayTimeline({
         </View>
       ) : null}
     </View>
+    </>
   );
 }
 

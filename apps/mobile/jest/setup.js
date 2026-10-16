@@ -1,5 +1,6 @@
 /* global jest, beforeEach, afterEach */
 require('react-native-reanimated').setUpTests();
+require('react-native-gesture-handler/jestSetup');
 
 // Screens read and write the device-local database; tests get real SQLite in memory.
 jest.mock('../src/local-data/native', () => require('../src/local-data/testing/native-mock'));

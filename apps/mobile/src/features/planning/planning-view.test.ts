@@ -1,4 +1,17 @@
+import { dragDeltaMinutes } from './draggable-block';
 import { axisMinuteAt, DAY_AXIS, dayAxisHeight, dayAxisTop, formatPlanningTime, planningMinutes } from './time';
+
+describe('dragging a block', () => {
+  it('moves in quarter hours and stays inside the day', () => {
+    const hour = DAY_AXIS.hourHeight;
+    // 18:00–19:00
+    expect(dragDeltaMinutes(0.6 * hour, 18 * 60, 19 * 60)).toBe(30);
+    expect(dragDeltaMinutes(0.1 * hour, 18 * 60, 19 * 60)).toBe(0);
+    expect(dragDeltaMinutes(-1.2 * hour, 18 * 60, 19 * 60)).toBe(-75);
+    expect(dragDeltaMinutes(10 * hour, 18 * 60, 19 * 60)).toBe(5 * 60);
+    expect(dragDeltaMinutes(-30 * hour, 18 * 60, 19 * 60)).toBe(-18 * 60);
+  });
+});
 
 describe('day axis layout', () => {
   it('leaves room for the first and the last hour label', () => {

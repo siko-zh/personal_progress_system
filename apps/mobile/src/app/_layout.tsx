@@ -2,6 +2,8 @@ import { t, useTranslation } from '@/lib/i18n';
 import '@/global.css';
 
 import { useEffect } from 'react';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -76,11 +78,18 @@ export default function RootLayout() {
   }, [restoreTheme]);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <PageTitle />
-        <RootNavigator />
-      </ThemeProvider>
-    </QueryClientProvider>
+    // Gestures such as dragging a Calendar block need the handler root at the top.
+    <GestureHandlerRootView style={styles.root}>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
+          <PageTitle />
+          <RootNavigator />
+        </ThemeProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+});
