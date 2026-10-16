@@ -1,5 +1,5 @@
 import { t, useTranslation, errorMessage } from '@/lib/i18n';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 
@@ -29,6 +29,7 @@ import {
 import { PlanProposalCard } from './proposal-card';
 import type { CalendarDayDto, PlanProposalDto } from './types';
 import { DraggableBlock } from './draggable-block';
+import { useCalendarScroll } from './calendar-scroll';
 import { useBuildPlan, usePlaceAction, usePlanningCalendar, usePlanningToday, useUnscheduleAction } from './use-planning';
 
 function addDays(date: string, count: number): string {
@@ -145,6 +146,10 @@ function VerticalDayTimeline({
   const locale = useLocaleStore((state) => state.locale);
   const copy = getPlanningCopy(locale);
   const place = usePlaceAction();
+  const scroll = useCalendarScroll();
+  const nowRef = useRef<View>(null);
+  // The day the current time was already brought into view for.
+  const revealedDay = useRef<string | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
   const items = useMemo(() => timelineItems(day, copy, timezone), [copy, day, timezone]);
   const nowMinutes = planningMinutes(localTimeOf(now, timezone)) ?? 0;
@@ -262,8 +267,15 @@ function VerticalDayTimeline({
       })}
       {isToday && nowMinutes >= startHour * 60 && nowMinutes <= endHour * 60 ? (
         <View
+          ref={nowRef}
           accessibilityLabel={copy.currentTime}
           style={[styles.nowLine, { top: nowTop }]}
+          onLayout={() => {
+            // Opening today scrolls to the current time once, not on every minute.
+            if (revealedDay.current === day.date) return;
+            revealedDay.current = day.date;
+            scroll?.reveal(nowRef.current);
+          }}
           testID="calendar-now-line">
           <View style={[styles.nowDot, { backgroundColor: theme.colors.accentPrimary }]} />
           <View style={[styles.nowRule, { backgroundColor: theme.colors.accentPrimary }]} />
@@ -410,7 +422,6 @@ export function PlanningView({
         }, { onSuccess: setProposals })}
         testID={dayPlanning ? 'plan-my-day' : 'build-my-week'}
       />
-      {!compact ? <Button title={copy.replanToday} size="sm" variant="ghost" disabled={data.unscheduledHabits.length === 0} onPress={() => buildPlan.mutate({ habitIds: data.unscheduledHabits.map((habit) => habit.id), date: day.date, horizonDays: 1 }, { onSuccess: setProposals })} /> : null}
     </View>}
 
     {proposals.length > 0 ? <View style={styles.section}>

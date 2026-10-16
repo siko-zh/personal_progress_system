@@ -106,8 +106,6 @@ export const ru: Record<string, string> = {
   'Find time': 'Найти время', 'Habits & small actions': 'Привычки и небольшие шаги',
   'Needs a time': 'Нужно найти время', 'Completed': 'Выполнено',
   'Analytics': 'Аналитика', 'Tracks': 'Треки', 'Profile': 'Профиль', 'Quick add': 'Быстро добавить',
-  'Make time visible': 'Сделайте время видимым',
-  'Fixed commitments, flexible work and free windows stay in one plan.': 'Фиксированные события, гибкая работа и свободные окна собраны в одном плане.',
   'Start now or put work on the plan.': 'Начните сейчас или добавьте работу в план.',
   'Start Focus Session': 'Начать фокус-сессию', 'Begin a simple timer': 'Запустить простой таймер',
   'Choose Simple or Pomodoro': 'Выбрать простой таймер или Pomodoro',

@@ -9,6 +9,7 @@ import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import type { TestLocalData } from '@/local-data/testing/test-local-data';
 import { isoDayOfWeek, zonedDateTimeToUtc } from '@/local-data/time';
 import { useLocaleStore } from '@/store/locale';
+import { CalendarScrollContext } from './calendar-scroll';
 import { PlanningView } from './planning-view';
 
 const mockPush = jest.fn();
@@ -16,9 +17,13 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
-async function renderPlanningView() {
+async function renderPlanningView(reveal = jest.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
-  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>
+      <CalendarScrollContext.Provider value={{ reveal }}>{children}</CalendarScrollContext.Provider>
+    </QueryClientProvider>
+  );
   return { ...(await render(<PlanningView onStart={jest.fn()} />, { wrapper })), client };
 }
 
@@ -149,6 +154,19 @@ describe('PlanningView calendar modes', () => {
     expect(await data.repositories.planning.getTask('task-1')).toMatchObject({
       scheduledStart: zonedDateTimeToUtc(today, '10:00', 'Asia/Almaty'),
     });
+
+    unmount();
+    client.clear();
+  });
+
+  it('brings the current time into view once when today opens', async () => {
+    const reveal = jest.fn();
+    const { findByTestId, client, unmount } = await renderPlanningView(reveal);
+    const now = await findByTestId('calendar-now-line');
+
+    await act(async () => fireEvent(now, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 18 } } }));
+    await act(async () => fireEvent(now, 'layout', { nativeEvent: { layout: { x: 0, y: 1, width: 300, height: 18 } } }));
+    expect(reveal).toHaveBeenCalledTimes(1);
 
     unmount();
     client.clear();
