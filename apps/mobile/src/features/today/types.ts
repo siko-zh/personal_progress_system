@@ -1,4 +1,5 @@
 import type { MomentumBreakdown } from '@/local-data/progress/momentum';
+import type { MissedAction } from '@/local-data/missed-actions';
 import type { LocalTask } from '@/local-data/planning';
 import type { LocalWorkSession } from '@/local-data/tracking';
 
@@ -57,10 +58,14 @@ export type TodayGoalDto = {
   title: string;
 };
 
+export type MissedTaskDto = MissedAction;
+
 export type DashboardTodayDto = {
   date: string;
   momentum: MomentumBlockDto;
   todayTasks: TaskDto[];
+  /** Planned actions whose time passed with no work recorded, newest first. */
+  missedTasks: MissedTaskDto[];
   todayHabits: TodayHabitDto[];
   /** Active goals, oldest first: the first one guides an otherwise empty day. */
   activeGoals: TodayGoalDto[];

@@ -436,6 +436,78 @@ describe('TodayScreen', () => {
     );
   });
 
+  it('moves a missed action to the free time left today in one tap', async () => {
+    const data = await seedToday({ scheduledTask: false });
+    const { planning } = data.repositories;
+    for (const dayOfWeek of [2, 3]) {
+      await planning.createAvailabilityRule({ dayOfWeek, startTime: '09:00', endTime: '18:00', kind: 'AVAILABLE' });
+    }
+    data.useIds('task-missed');
+    await planning.createTask({
+      title: 'Write report',
+      estimatedMinutes: 30,
+      minimumMinutes: 10,
+      scheduledStart: '2026-09-22T08:00:00.000Z',
+      scheduledEnd: '2026-09-22T08:30:00.000Z',
+    });
+
+    const { findByTestId, findByText, queryByTestId } = await renderWithClient(<TodayScreen />);
+
+    expect(await findByTestId('missed-task-missed')).toHaveTextContent(/Write report/);
+    expect(await findByText('Planned for 08:00–08:30')).toBeOnTheScreen();
+    // Not offered as Now: the habit stays the one primary action.
+    expect(await findByTestId('today-now-habit')).toBeOnTheScreen();
+    expect(await findByTestId('missed-tomorrow-task-missed')).toHaveTextContent('Tomorrow · 09:00');
+    const later = await findByTestId('missed-later-task-missed');
+    expect(later).toHaveTextContent('Later today · 09:30');
+
+    await act(async () => fireEvent.press(later));
+
+    await waitFor(async () =>
+      expect(await planning.getTask('task-missed')).toMatchObject({
+        scheduledStart: '2026-09-22T09:30:00.000Z',
+        scheduledEnd: '2026-09-22T10:00:00.000Z',
+        scheduleSource: 'MANUAL',
+        status: 'TODO',
+      }),
+    );
+    await waitFor(() => expect(queryByTestId('today-missed')).toBeNull());
+    // Back in the plan: the moved action is now the next thing to do.
+    await waitFor(() => expect(queryByTestId('today-now-habit')).toBeNull());
+    expect(await findByText('Write report')).toBeOnTheScreen();
+  });
+
+  it('offers the minimum and a skip for an action missed yesterday', async () => {
+    const data = await seedToday({ habit: false, scheduledTask: false });
+    data.useIds('task-missed');
+    await data.repositories.planning.createTask({
+      title: 'Mock interview',
+      minimumMinutes: 15,
+      scheduledStart: '2026-09-21T16:00:00.000Z',
+      scheduledEnd: '2026-09-21T17:00:00.000Z',
+    });
+
+    const { findByTestId, findByText, queryByTestId } = await renderWithClient(<TodayScreen />);
+
+    expect(await findByText('Yesterday · 16:00–17:00')).toBeOnTheScreen();
+    // No free time is set, so there is nowhere to move it to.
+    expect(queryByTestId('missed-later-task-missed')).toBeNull();
+    expect(queryByTestId('missed-tomorrow-task-missed')).toBeNull();
+    expect(queryByTestId('today-empty-goal')).toBeNull();
+
+    await act(async () => fireEvent.press(await findByTestId('missed-skip-task-missed')));
+    expect(mockPush).toHaveBeenCalledWith('/tasks/task-missed/skip');
+
+    const minimum = await findByTestId('missed-minimum-task-missed');
+    expect(minimum).toHaveTextContent('Do the minimum · 15 min');
+    await act(async () => fireEvent.press(minimum));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/session'));
+    expect(await data.repositories.tracking.getActiveSession()).toMatchObject({
+      taskId: 'task-missed',
+      plannedMinutes: 15,
+    });
+  });
+
   it('shows a skeleton while the local database opens', async () => {
     holdLocalData();
 

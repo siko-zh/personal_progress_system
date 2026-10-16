@@ -2,6 +2,7 @@ import type { LocalAvailabilityRule, LocalFixedCommitment, LocalTask } from './p
 import {
   canPlace,
   carveSeeds,
+  earliestSlot,
   freeWindows,
   hasConflict,
   selectCandidates,
@@ -205,5 +206,22 @@ describe('deterministic planning engine', () => {
       '2026-09-22',
       '2026-09-23',
     ]);
+  });
+
+  it('finds the earliest slot that fits after a given minute, skipping taken time', () => {
+    const planning = constraints({
+      rules: [rule(1, '09:00', '12:00'), rule(1, '14:00', '18:00')],
+      commitments: [fixed('Lecture', '14:00', '15:00', MONDAY, null)],
+      tasks: [task('busy', '2026-09-21T15:00:00.000Z', '2026-09-21T15:30:00.000Z')],
+    });
+
+    expect(earliestSlot(MONDAY, 60, planning)).toEqual({ startTime: '09:00', endTime: '10:00' });
+    // 11:30 leaves only 30 minutes before noon; the lecture and the busy task push it to 15:30.
+    expect(earliestSlot(MONDAY, 60, planning, null, 11 * 60 + 30)).toEqual({ startTime: '15:30', endTime: '16:30' });
+    expect(earliestSlot(MONDAY, 30, planning, null, 10 * 60 + 15)).toEqual({ startTime: '10:15', endTime: '10:45' });
+    // The moved task's own time is free for it.
+    expect(earliestSlot(MONDAY, 30, planning, 'busy', 15 * 60)).toEqual({ startTime: '15:00', endTime: '15:30' });
+    expect(earliestSlot(MONDAY, 5 * 60, planning)).toBeNull();
+    expect(earliestSlot('2026-09-22', 30, planning)).toBeNull();
   });
 });

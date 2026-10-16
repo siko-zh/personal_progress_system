@@ -165,6 +165,30 @@ export function canPlace(
   );
 }
 
+/**
+ * The earliest `durationMinutes` slot on `date` that starts at or after
+ * `notBefore` (minutes since midnight) and fits one usable window.
+ */
+export function earliestSlot(
+  date: string,
+  durationMinutes: number,
+  constraints: PlanningConstraints,
+  excludedTaskId: string | null = null,
+  notBefore = 0,
+): { startTime: string; endTime: string } | null {
+  if (durationMinutes <= 0) return null;
+  const usable = merge(
+    freeWindows(date, constraints, excludedTaskId).map((window) => interval(window.startTime, window.endTime)),
+  );
+  for (const window of usable) {
+    const start = Math.max(window.start, notBefore);
+    if (start + durationMinutes <= window.end) {
+      return { startTime: timeOfDay(start), endTime: timeOfDay(start + durationMinutes) };
+    }
+  }
+  return null;
+}
+
 export function scheduledOnDate(task: LocalTask, date: string, timezone: string): boolean {
   return occupiesCalendar(task) && localDateOf(task.scheduledStart!, timezone) === date;
 }

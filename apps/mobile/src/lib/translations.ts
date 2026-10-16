@@ -338,4 +338,8 @@ export const ru: Record<string, string> = {
   // Web: one tab at a time (QA001)
   'Personal Progress is already open in another tab. Close it and try again.': 'Personal Progress уже открыт в другой вкладке. Закройте её и попробуйте снова.',
   'Reasons given when skipping habits and tasks, last 90 days': 'Причины, указанные при пропуске привычек и задач за 90 дней',
+  // Missed actions on Today (CAL004)
+  'Missed': 'Пропущено', 'Planned for {{0}}': 'Планировалось на {{0}}', 'Yesterday · {{0}}': 'Вчера · {{0}}',
+  'Later today · {{0}}': 'Позже сегодня · {{0}}', 'Tomorrow · {{0}}': 'Завтра · {{0}}',
+  'Show all ({{0}})': 'Показать все ({{0}})', 'Show fewer': 'Свернуть',
 };

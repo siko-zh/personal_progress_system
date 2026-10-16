@@ -1,6 +1,7 @@
 import type { LocalDataContext } from '@/local-data/bootstrap';
 import type { LocalArea, LocalGoal, LocalHabit, LocalTask } from '@/local-data/planning';
 import { habitDueOn } from '@/local-data/habit-frequency';
+import { missedActions } from '@/local-data/missed-actions';
 import { countsAsHabitProgress, habitGoalId } from '@/local-data/progress/activity';
 import { newestFirst } from '@/local-data/ordering';
 import { loadEvidence, momentumWindow, summarizeMomentum, localToday } from '@/local-data/progress/evidence';
@@ -139,7 +140,12 @@ export async function loadTodayDashboard(context: LocalDataContext): Promise<Das
   const evidence = await loadEvidence(context, momentumWindow(today));
   const momentum = summarizeMomentum(evidence);
   const { sources, goals, timezone } = evidence;
-  const activeSession = await context.repositories.tracking.getActiveSession();
+  const { planning, tracking } = context.repositories;
+  const [activeSession, rules, commitments] = await Promise.all([
+    tracking.getActiveSession(),
+    planning.listAvailabilityRules(true),
+    planning.listFixedCommitments(),
+  ]);
   const todaysSessions = sources.sessions.filter(
     (session) => localDateOf(session.startedAt, timezone) === today,
   );
@@ -155,6 +161,13 @@ export async function loadTodayDashboard(context: LocalDataContext): Promise<Das
       breakdown: momentumBreakdown(momentum.today),
     },
     todayTasks: newestFirst(sources.tasks.filter((task) => isTodayTask(task, today, timezone))),
+    missedTasks: missedActions({
+      tasks: sources.tasks,
+      sessions: sources.sessions,
+      entries: sources.entries,
+      constraints: { timezone, rules, commitments, tasks: sources.tasks },
+      now: context.clock(),
+    }),
     todayHabits: todayHabits(
       sources.habits,
       goals,

@@ -25,6 +25,7 @@ import { formatElapsed, useElapsedSeconds } from '@/lib/elapsed';
 import { hapticCommit, hapticSuccess } from '@/lib/haptics';
 import { useLogHabitEntry, useUndoHabitEntry } from '@/features/habits/use-habits';
 import { useProfile } from '@/features/profile/use-profile';
+import { MissedActionsSection } from './missed-actions-section';
 import {
   useStartSession,
   useTodayDashboard,
@@ -414,8 +415,13 @@ export function TodayScreen() {
   const habits = data.todayHabits ?? [];
   const openHabits = habits.filter((habit) => habit.entryStatus == null);
   const settledHabits = habits.filter((habit) => habit.entryStatus != null);
+  const missedTasks = data.missedTasks ?? [];
+  const missedIds = new Set(missedTasks.map((item) => item.task.id));
   const completedTasks = data.todayTasks.filter((task) => task.status === 'COMPLETED');
-  const openTasks = data.todayTasks.filter((task) => task.status !== 'COMPLETED');
+  // A missed action waits in its own section; Now/Next/Later are still ahead.
+  const openTasks = data.todayTasks.filter(
+    (task) => task.status !== 'COMPLETED' && !missedIds.has(task.id),
+  );
   const scheduledToday = openTasks
     .filter(
       (task): task is TaskDto & { scheduledStart: string } => task.scheduledStart !== null,
@@ -427,7 +433,8 @@ export function TodayScreen() {
   const listedOpenHabits = openHabits.filter((habit) => habit.id !== focusHabit?.id);
   const nextTask = scheduledToday.find((task) => task.id !== focusTask?.id) ?? null;
   const needsTimeTasks = anytimeTasks.filter((task) => task.id !== focusTask?.id);
-  const isEmptySystem = habits.length === 0 && data.todayTasks.length === 0 && !session;
+  const isEmptySystem =
+    habits.length === 0 && data.todayTasks.length === 0 && missedTasks.length === 0 && !session;
   // A goal without actions (e.g. the onboarding direction) needs its first habit, not another goal.
   const firstGoal = isEmptySystem ? (data.activeGoals[0] ?? null) : null;
   const hasFocal = Boolean(session || focusHabit || focusTask);
@@ -620,6 +627,13 @@ export function TodayScreen() {
 
         {!session ? <RecoveryCard /> : null}
 
+        <MissedActionsSection
+          items={missedTasks}
+          today={data.date}
+          onStart={onStart}
+          starting={startSession.isPending}
+        />
+
         {nextTask ? (
           <View style={styles.group} testID="today-next">
             <SectionHeader title={t("Next")} />
@@ -633,7 +647,7 @@ export function TodayScreen() {
 
         <View testID="today-later">
           <PlanningView compact timelineTitle={t("Later")} onStart={onStart}
-            excludeTaskIds={[session ? session.taskId : focusTask?.id, nextTask?.id].filter((id): id is string => Boolean(id))} />
+            excludeTaskIds={[session ? session.taskId : focusTask?.id, nextTask?.id, ...missedIds].filter((id): id is string => Boolean(id))} />
         </View>
 
         {listedOpenHabits.length > 0 || settledHabits.length > 0 ? (
