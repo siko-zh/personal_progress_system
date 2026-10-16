@@ -182,6 +182,27 @@ describe('InMemoryLocalTrackingRepository', () => {
     });
   });
 
+  it('corrects and deletes logged work; the habit day follows it', async () => {
+    const { tracking, habit } = await fixture(['2026-10-11T12:00:00.000Z']);
+    // 09:00 in Almaty on 11 October; a typo of 310 instead of 31 minutes.
+    const session = await tracking.createManualSession({ habitId: habit.id, startedAt: '2026-10-11T04:00:00.000Z', durationMinutes: 310 });
+
+    await tracking.editSession(session.id, { durationMinutes: 31 });
+    expect(await tracking.listHabitEntries(habit.id)).toEqual([
+      expect.objectContaining({ localDate: '2026-10-11', status: 'MINIMUM', value: 31 }),
+    ]);
+    await expect(tracking.editSession(session.id, { localDate: '2026-10-10' })).resolves.toMatchObject({
+      startedAt: '2026-10-10T04:00:00.000Z',
+    });
+    expect(await tracking.listHabitEntries(habit.id)).toEqual([
+      expect.objectContaining({ localDate: '2026-10-10', status: 'MINIMUM', value: 31 }),
+    ]);
+
+    await tracking.deleteSession(session.id);
+    expect(await tracking.listSessions()).toEqual([]);
+    expect(await tracking.listHabitEntries(habit.id)).toEqual([]);
+  });
+
   it('upserts and validates habit entries without mutating older values on habit edits', async () => {
     const { planning, tracking, habit } = await fixture([
       '2026-10-11T10:00:00.000Z',

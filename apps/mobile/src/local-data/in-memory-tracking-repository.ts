@@ -12,6 +12,7 @@ import {
   LocalTrackingEntityNotFoundError,
   type CompleteLocalSession,
   type CreateLocalManualSession,
+  type EditLocalSession,
   type LocalHabitEntry,
   type LocalHabitEntryRange,
   type LocalTodayProvider,
@@ -36,6 +37,8 @@ import {
   normalizedSessionTitle,
   pauseLocalSession,
   reconcileHabitEntry,
+  editedLocalSession,
+  resyncHabitEntry,
   recordedHabitProgress,
   resumeLocalSession,
 } from './tracking-state';
@@ -270,6 +273,59 @@ export class InMemoryLocalTrackingRepository implements LocalTrackingRepository 
     this.sessions.set(session.id, session);
     if (session.habitId) await this.reconcileHabitDay(session.habitId, session.startedAt);
     return copy(session);
+  }
+
+  async editSession(id: string, input: EditLocalSession): Promise<LocalWorkSession> {
+    assertTextLength(input.resultNote, 'Result note');
+    const session = await this.requireSession(id);
+    const updated = editedLocalSession(session, input, { timezone: this.timezone, now: this.clock() });
+    await this.changeHabitWork(session, () => this.sessions.set(id, updated), updated);
+    return copy(updated);
+  }
+
+  async deleteSession(id: string): Promise<void> {
+    const session = await this.requireSession(id);
+    if (session.status !== 'COMPLETED') {
+      throw new InvalidLocalTrackingDataError('Only finished work can be deleted.');
+    }
+    await this.changeHabitWork(session, () => this.sessions.delete(id), null);
+  }
+
+  /** Applies `change` to the work of `before`'s habit and keeps each affected day's entry in line. */
+  private async changeHabitWork(
+    before: LocalWorkSession,
+    change: () => void,
+    after: LocalWorkSession | null,
+  ): Promise<void> {
+    if (!before.habitId) {
+      change();
+      return;
+    }
+    const habit = await this.requireHabit(before.habitId);
+    const days = [...new Set([before, after].filter((item) => item !== null).map((item) => localDateInTimezone(this.timezone, item.startedAt)))];
+    const recordedBefore = new Map(days.map((day) => [day, this.recordedForDay(habit, day)]));
+    change();
+    const now = this.clock();
+    for (const localDate of days) {
+      const key = `${habit.id}:${localDate}`;
+      const existing = this.entries.get(key) ?? null;
+      const next = resyncHabitEntry(habit, existing, recordedBefore.get(localDate) ?? null, this.recordedForDay(habit, localDate));
+      if (next === 'delete') this.entries.delete(key);
+      else if (next) {
+        this.entries.set(key, {
+          id: existing?.id ?? this.idFactory(),
+          workspaceId: this.workspaceId,
+          habitId: habit.id,
+          localDate,
+          status: next.status,
+          value: next.value,
+          note: existing?.note ?? null,
+          skipReason: null,
+          createdAt: existing?.createdAt ?? now,
+          updatedAt: now,
+        });
+      }
+    }
   }
 
   async listHabitEntries(

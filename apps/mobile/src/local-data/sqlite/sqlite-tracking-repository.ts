@@ -13,6 +13,7 @@ import {
   LocalTrackingEntityNotFoundError,
   type CompleteLocalSession,
   type CreateLocalManualSession,
+  type EditLocalSession,
   type LocalCompletionStatus,
   type LocalFocusMode,
   type LocalFocusPhase,
@@ -43,6 +44,8 @@ import {
   normalizedSessionTitle,
   pauseLocalSession,
   reconcileHabitEntry,
+  editedLocalSession,
+  resyncHabitEntry,
   recordedHabitProgress,
   resumeLocalSession,
 } from '../tracking-state';
@@ -461,6 +464,88 @@ export class SqliteLocalTrackingRepository implements LocalTrackingRepository {
     });
     if (!created) throw new InvalidLocalTrackingDataError('Manual session could not be created.');
     return created;
+  }
+
+  async editSession(id: string, input: EditLocalSession): Promise<LocalWorkSession> {
+    assertTextLength(input.resultNote, 'Result note');
+    let saved: LocalWorkSession | null = null;
+    await this.database.transaction(async (transaction) => {
+      const workspace = await this.workspace(transaction);
+      const session = await this.requireSession(transaction, id);
+      const updated = editedLocalSession(session, input, { timezone: workspace.timezone, now: this.clock() });
+      await this.changeHabitWork(transaction, workspace, session, updated, async () => {
+        await this.updateSessionRow(transaction, updated);
+        await transaction.run(
+          'UPDATE local_work_sessions SET started_at = ? WHERE id = ? AND workspace_id = ?',
+          [updated.startedAt, id, workspace.id],
+        );
+      });
+      saved = updated;
+    });
+    if (!saved) throw new InvalidLocalTrackingDataError('Session could not be updated.');
+    return saved;
+  }
+
+  async deleteSession(id: string): Promise<void> {
+    await this.database.transaction(async (transaction) => {
+      const workspace = await this.workspace(transaction);
+      const session = await this.requireSession(transaction, id);
+      if (session.status !== 'COMPLETED') {
+        throw new InvalidLocalTrackingDataError('Only finished work can be deleted.');
+      }
+      await this.changeHabitWork(transaction, workspace, session, null, async () => {
+        await transaction.run('DELETE FROM local_work_sessions WHERE id = ? AND workspace_id = ?', [id, workspace.id]);
+      });
+    });
+  }
+
+  /** Runs `change` on the work of `before`'s habit and keeps each affected day's entry in line. */
+  private async changeHabitWork(
+    executor: LocalSqlExecutor,
+    workspace: WorkspaceRow,
+    before: LocalWorkSession,
+    after: LocalWorkSession | null,
+    change: () => Promise<void>,
+  ): Promise<void> {
+    if (!before.habitId) {
+      await change();
+      return;
+    }
+    const habit = await this.requireHabit(executor, workspace.id, before.habitId);
+    const days = [...new Set([before, after].filter((item) => item !== null).map((item) => localDateInTimezone(workspace.timezone, item.startedAt)))];
+    const recordedBefore = new Map<string, number | null>();
+    for (const day of days) recordedBefore.set(day, await this.recordedForDay(executor, workspace, habit, day));
+    await change();
+    const now = this.clock();
+    for (const localDate of days) {
+      const existing = await executor.first<HabitEntryRow>(
+        'SELECT * FROM local_habit_entries WHERE workspace_id = ? AND habit_id = ? AND local_date = ?',
+        [workspace.id, habit.id, localDate],
+      );
+      const next = resyncHabitEntry(
+        habit,
+        existing ? { status: existing.status, value: existing.value } : null,
+        recordedBefore.get(localDate) ?? null,
+        await this.recordedForDay(executor, workspace, habit, localDate),
+      );
+      if (next === 'delete' && existing) {
+        await executor.run('DELETE FROM local_habit_entries WHERE id = ? AND workspace_id = ?', [existing.id, workspace.id]);
+      } else if (next && next !== 'delete' && existing) {
+        await executor.run(
+          `UPDATE local_habit_entries SET status = ?, value = ?, skip_reason = NULL, updated_at = ?
+           WHERE id = ? AND workspace_id = ?`,
+          [next.status, next.value, now, existing.id, workspace.id],
+        );
+      } else if (next && next !== 'delete') {
+        await executor.run(
+          `INSERT INTO local_habit_entries (
+            id, workspace_id, habit_id, local_date, status, value, note,
+            skip_reason, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)`,
+          [this.idFactory(), workspace.id, habit.id, localDate, next.status, next.value, now, now],
+        );
+      }
+    }
   }
 
   async listHabitEntries(

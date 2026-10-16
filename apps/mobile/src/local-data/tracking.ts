@@ -89,6 +89,14 @@ export type CreateLocalManualSession = {
   resultNote?: string | null;
 };
 
+/** A correction of finished work: its minutes, its local day or its result. */
+export type EditLocalSession = {
+  durationMinutes?: number;
+  /** Moves the work to this local day at the same time of day. */
+  localDate?: string;
+  resultNote?: string | null;
+};
+
 export type UpsertLocalHabitEntry = Pick<
   LocalHabitEntry,
   'habitId' | 'localDate' | 'status'
@@ -113,6 +121,10 @@ export interface LocalTrackingRepository {
   completeSession(id: string, input?: CompleteLocalSession): Promise<LocalWorkSession>;
   abandonSession(id: string): Promise<LocalWorkSession>;
   createManualSession(input: CreateLocalManualSession): Promise<LocalWorkSession>;
+  /** Corrects a completed session; the habit day follows the work recorded for it. */
+  editSession(id: string, input: EditLocalSession): Promise<LocalWorkSession>;
+  /** Removes a completed session; the habit day follows the work that is left. */
+  deleteSession(id: string): Promise<void>;
 
   listHabitEntries(
     habitId: string,

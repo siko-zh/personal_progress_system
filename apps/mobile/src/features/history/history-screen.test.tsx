@@ -46,7 +46,10 @@ describe('HistoryScreen', () => {
     expect(await findByText(/Pomodoro · 3 focus cycles/)).toBeOnTheScreen();
     expect(await findByText('→ Consumer implemented')).toBeOnTheScreen();
     expect(await findByText('No target')).toBeOnTheScreen();
-    expect(await findByText(/Manual/)).toBeOnTheScreen();
+    // Grouped by day with the day's total; a record opens for a correction.
+    expect(await findByText(/September 21 · 30m/)).toBeOnTheScreen();
+    fireEvent.press(await findByText('No target'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/session-edit', params: { id: expect.any(String) } });
   });
 
   it('shows an empty state without sessions', async () => {

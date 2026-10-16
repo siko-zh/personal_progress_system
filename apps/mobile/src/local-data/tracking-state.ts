@@ -7,6 +7,7 @@ import {
   type LocalSkipReason,
   type LocalTodayProvider,
   type LocalWorkSession,
+  type EditLocalSession,
   type UpsertLocalHabitEntry,
 } from './tracking';
 import { localTimeOf, startOfLocalDay, zonedDateTimeToUtc } from './time';
@@ -317,6 +318,68 @@ export function recordedHabitProgress(
   }
   if (habit.measurementType === 'COUNT') return completed.length;
   return null;
+}
+
+/**
+ * A completed session after a correction: other minutes, another local day
+ * (same time of day, never in the future) or another result.
+ */
+export function editedLocalSession(
+  session: LocalWorkSession,
+  input: EditLocalSession,
+  context: { timezone: string; now: string },
+): LocalWorkSession {
+  if (session.status !== 'COMPLETED') {
+    throw new InvalidLocalTrackingDataError('Only finished work can be corrected.');
+  }
+  const updated = { ...session, updatedAt: context.now };
+  if (input.durationMinutes !== undefined) {
+    assertSessionMinutes(input.durationMinutes);
+    updated.durationMinutes = input.durationMinutes;
+  }
+  if (input.resultNote !== undefined) updated.resultNote = input.resultNote?.trim() || null;
+  if (input.localDate !== undefined) {
+    if (!isValidLocalDate(input.localDate)) {
+      throw new InvalidLocalTrackingDataError('Entry date must use a valid YYYY-MM-DD value.');
+    }
+    const shift =
+      Date.parse(zonedDateTimeToUtc(input.localDate, localTimeOf(session.startedAt, context.timezone), context.timezone)) -
+      Date.parse(session.startedAt);
+    updated.startedAt = new Date(Date.parse(session.startedAt) + shift).toISOString();
+    updated.endedAt = session.endedAt ? new Date(Date.parse(session.endedAt) + shift).toISOString() : null;
+    updated.phaseStartedAt = updated.startedAt;
+    if (Date.parse(updated.startedAt) > Date.parse(context.now)) {
+      throw new InvalidLocalTrackingDataError('Session cannot start in the future.');
+    }
+  }
+  return updated;
+}
+
+/**
+ * The day's entry after work was corrected or removed (`before` → `after`
+ * recorded). More work raises the level as usual; a level that came from the
+ * changed work follows it down, while a manual mark or a skip stays.
+ * `null` keeps the entry, `'delete'` removes it.
+ */
+export function resyncHabitEntry(
+  habit: Pick<LocalHabit, 'measurementType' | 'normalTarget' | 'minimumTarget'>,
+  existing: Pick<LocalHabitEntry, 'status' | 'value'> | null,
+  before: number | null,
+  after: number | null,
+): { status: Exclude<LocalHabitEntryStatus, 'SKIPPED'>; value: number } | 'delete' | null {
+  const raised = reconcileHabitEntry(habit, existing, after);
+  if (raised) return raised;
+  if (!existing || existing.status === 'SKIPPED' || existing.value === null || before === null) return null;
+  if (existing.value > before) return null;
+  const recorded = after ?? 0;
+  const reached =
+    habit.normalTarget !== null && recorded >= habit.normalTarget
+      ? 'DONE'
+      : habit.minimumTarget !== null && recorded >= habit.minimumTarget
+        ? 'MINIMUM'
+        : null;
+  if (reached === null) return 'delete';
+  return reached === existing.status && recorded === existing.value ? null : { status: reached, value: recorded };
 }
 
 /**

@@ -365,4 +365,7 @@ export const ru: Record<string, string> = {
   'I want to read 20 minutes every evening': 'Хочу читать по 20 минут каждый вечер', 'On weekdays I am free after 18:00': 'По будням свободен после 18:00',
   'Find time today for my habits': 'Найди сегодня время для моих привычек', 'Make reading 30 minutes': 'Сделай чтение по 30 минут',
   'The AI service rejected the key or the model name. Check them in AI settings.': 'Сервис ИИ не принял ключ или имя модели. Проверьте их в настройках ИИ.',
+  'Correct the record': 'Исправить запись', 'Delete the record': 'Удалить запись', 'Delete': 'Удалить', 'Keep': 'Оставить',
+  'Delete {{0}} of work? Momentum and statistics will be recalculated.': 'Удалить {{0}} работы? Темп и статистика пересчитаются.',
+  'This record no longer exists.': 'Этой записи уже нет.', 'Tap a record to correct or delete it.': 'Нажмите на запись, чтобы исправить или удалить её.',
 };

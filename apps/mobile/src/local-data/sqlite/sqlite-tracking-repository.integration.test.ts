@@ -150,6 +150,76 @@ describe('habit entries follow recorded work', () => {
   });
 });
 
+describe('correcting recorded work', () => {
+  async function seedLoggedWork() {
+    // 22:00 in Prague on 22 September.
+    const data = await createTestLocalData({ now: '2026-09-22T20:00:00.000Z', timezone: 'Europe/Prague' });
+    data.useIds('habit-1');
+    await data.repositories.planning.createHabit({
+      title: 'Java',
+      measurementType: 'TIME',
+      frequencyType: 'DAILY',
+      normalTarget: 60,
+      minimumTarget: 20,
+      targetUnit: 'MINUTES',
+    });
+    // A typo: 310 minutes instead of 31.
+    const session = await data.repositories.tracking.createManualSession({
+      habitId: 'habit-1',
+      startedAt: '2026-09-22T08:00:00.000Z',
+      durationMinutes: 310,
+    });
+    return { data, session };
+  }
+
+  it('lowers the day the typo raised and moves work to another day', async () => {
+    const { data, session } = await seedLoggedWork();
+    const { tracking } = data.repositories;
+    expect(await tracking.listHabitEntries('habit-1')).toEqual([
+      expect.objectContaining({ localDate: '2026-09-22', status: 'DONE', value: 310 }),
+    ]);
+
+    await expect(tracking.editSession(session.id, { durationMinutes: 31, resultNote: '  Filters  ' })).resolves.toMatchObject({
+      durationMinutes: 31,
+      resultNote: 'Filters',
+    });
+    expect(await tracking.listHabitEntries('habit-1')).toEqual([
+      expect.objectContaining({ localDate: '2026-09-22', status: 'MINIMUM', value: 31 }),
+    ]);
+
+    // Same time of day on the 21st; the 22nd keeps no work and no entry.
+    await expect(tracking.editSession(session.id, { localDate: '2026-09-21' })).resolves.toMatchObject({
+      startedAt: '2026-09-21T08:00:00.000Z',
+    });
+    expect(await tracking.listHabitEntries('habit-1')).toEqual([
+      expect.objectContaining({ localDate: '2026-09-21', status: 'MINIMUM', value: 31 }),
+    ]);
+    await expect(tracking.editSession(session.id, { localDate: '2026-09-23' })).rejects.toThrow('Session cannot start in the future.');
+    await expect(tracking.editSession(session.id, { durationMinutes: 0 })).rejects.toThrow('between 1 and 1440');
+  });
+
+  it('deletes work, its day follows, a manual mark stays', async () => {
+    const { data, session } = await seedLoggedWork();
+    const { tracking } = data.repositories;
+
+    await tracking.deleteSession(session.id);
+    expect(await tracking.listSessions()).toEqual([]);
+    expect(await tracking.listHabitEntries('habit-1')).toEqual([]);
+
+    // A day marked by hand is not undone by removing other work.
+    const other = await tracking.createManualSession({ habitId: 'habit-1', startedAt: '2026-09-22T09:00:00.000Z', durationMinutes: 5 });
+    await tracking.upsertHabitEntry({ habitId: 'habit-1', localDate: '2026-09-22', status: 'DONE', value: 60 });
+    await tracking.deleteSession(other.id);
+    expect(await tracking.listHabitEntries('habit-1')).toEqual([
+      expect.objectContaining({ status: 'DONE', value: 60 }),
+    ]);
+
+    const running = await tracking.startSession({ habitId: 'habit-1' });
+    await expect(tracking.deleteSession(running.id)).rejects.toThrow('Only finished work can be deleted.');
+    await expect(tracking.editSession(running.id, { durationMinutes: 5 })).rejects.toThrow('Only finished work can be corrected.');
+  });
+});
+
 describe('work logged afterwards', () => {
   it('places manual work on the chosen local day and never on the day before', async () => {
     // 22:00 in Prague on 22 September.
