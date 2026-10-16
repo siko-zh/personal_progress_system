@@ -53,7 +53,7 @@ describe('AiSettingsScreen', () => {
     await act(async () => fireEvent.changeText(keyField, 'wrong-key'));
     await act(async () => fireEvent.press(await findByTestId('ai-settings-save')));
 
-    expect(await findByTestId('ai-settings-error')).toHaveTextContent('Сервис AI не принял ключ или имя модели. Проверьте их в настройках AI.');
+    expect(await findByTestId('ai-settings-error')).toHaveTextContent('Сервис ИИ не принял ключ или имя модели. Проверьте их в настройках ИИ.');
     expect(useAiSettingsStore.getState().settings).toBeNull();
     expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
