@@ -55,7 +55,75 @@ export function adaptExpoDatabase(database: SQLiteDatabase): LocalDatabase {
   };
 }
 
+/** The Web Locks API surface this module needs (`navigator.locks`). */
+export type DatabaseLockManager = {
+  request(
+    name: string,
+    options: { signal?: AbortSignal },
+    callback: () => Promise<unknown>,
+  ): Promise<unknown>;
+};
+
+export class LocalDataInUseError extends Error {
+  readonly code = 'local_data_in_use';
+
+  constructor() {
+    super('Personal Progress is already open in another tab.');
+    this.name = 'LocalDataInUseError';
+  }
+}
+
+const DATABASE_LOCK_NAME = 'pps-local-database';
+let heldLock: Promise<void> | null = null;
+
+/**
+ * Web only. expo-sqlite keeps the OPFS files of its AccessHandlePoolVFS for
+ * the whole life of its worker, and Chrome may freeze a page we navigated
+ * away from in the back/forward cache with that worker still alive, so the
+ * next page cannot open the database. Holding a Web Lock for the page's life
+ * fixes this: when the next page asks for the lock, Chrome evicts the frozen
+ * page and its worker. A live tab keeps the lock, and waiting for it ends in
+ * a clear "open in another tab" error instead of an obscure open failure.
+ */
+export function holdDatabaseLock(
+  locks: DatabaseLockManager | undefined,
+  waitMs = 4000,
+): Promise<void> {
+  if (!locks) return Promise.resolve();
+  heldLock ??= new Promise<void>((resolve, reject) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), waitMs);
+    locks
+      .request(DATABASE_LOCK_NAME, { signal: controller.signal }, () => {
+        clearTimeout(timer);
+        resolve();
+        // Released only when the page itself goes away.
+        return new Promise<never>(() => {});
+      })
+      .catch(() => {
+        clearTimeout(timer);
+        heldLock = null;
+        reject(new LocalDataInUseError());
+      });
+  });
+  return heldLock;
+}
+
+/** The evicted page's worker may still be releasing the OPFS files for a moment. */
+async function openWithRetry(attempts = 5, delayMs = 250): Promise<SQLiteDatabase> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await openDatabaseAsync(LOCAL_DATABASE_NAME);
+    } catch (error) {
+      if (attempt >= attempts) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delayMs * attempt));
+    }
+  }
+}
+
 export async function openExpoLocalDatabase(): Promise<LocalDatabase> {
-  const database = await openDatabaseAsync(LOCAL_DATABASE_NAME);
-  return adaptExpoDatabase(database);
+  if (Platform.OS !== 'web') return adaptExpoDatabase(await openDatabaseAsync(LOCAL_DATABASE_NAME));
+  const locks = (globalThis as { navigator?: { locks?: DatabaseLockManager } }).navigator?.locks;
+  await holdDatabaseLock(locks);
+  return adaptExpoDatabase(await openWithRetry());
 }

@@ -93,3 +93,45 @@ describe('Expo SQLite local database adapter', () => {
     expect(raw.execAsync).not.toHaveBeenCalledWith('UPDATE example SET value = NULL');
   });
 });
+
+describe('holdDatabaseLock (web)', () => {
+  function load(): typeof import('./expo-database') {
+    let module: typeof import('./expo-database') | undefined;
+    jest.isolateModules(() => {
+      module = jest.requireActual('./expo-database');
+    });
+    return module!;
+  }
+
+  it('does nothing where the Web Locks API is missing', async () => {
+    await expect(load().holdDatabaseLock(undefined)).resolves.toBeUndefined();
+  });
+
+  it('takes the lock once and keeps it for the life of the page', async () => {
+    const { holdDatabaseLock } = load();
+    const request = jest.fn(async (_name: string, _options: object, callback: () => Promise<unknown>) => callback());
+
+    await holdDatabaseLock({ request });
+    await holdDatabaseLock({ request });
+
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith('pps-local-database', expect.anything(), expect.any(Function));
+  });
+
+  it('reports another open tab, and can try again once it is closed', async () => {
+    const { holdDatabaseLock, LocalDataInUseError } = load();
+    const busy = {
+      request: jest.fn(
+        (_name: string, options: { signal?: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            options.signal?.addEventListener('abort', () => reject(new Error('AbortError')));
+          }),
+      ),
+    };
+
+    await expect(holdDatabaseLock(busy, 10)).rejects.toBeInstanceOf(LocalDataInUseError);
+    const free = { request: jest.fn(async (_name: string, _options: object, callback: () => Promise<unknown>) => callback()) };
+    await expect(holdDatabaseLock(free, 10)).resolves.toBeUndefined();
+    expect(free.request).toHaveBeenCalledTimes(1);
+  });
+});

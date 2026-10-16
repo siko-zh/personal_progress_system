@@ -36,7 +36,19 @@ export function RootNavigator() {
   }
 
   if (workspace.error || !workspace.data) {
-    return <ThemedView style={{ flex: 1 }}><ErrorView message={t('Could not open local data. Your data has not been reset.')} onRetry={() => void workspace.refetch()} /></ThemedView>;
+    const inOtherTab = (workspace.error as { code?: string } | null)?.code === 'local_data_in_use';
+    return (
+      <ThemedView style={{ flex: 1 }}>
+        <ErrorView
+          message={
+            inOtherTab
+              ? t('Personal Progress is already open in another tab. Close it and try again.')
+              : t('Could not open local data. Your data has not been reset.')
+          }
+          onRetry={() => void workspace.refetch()}
+        />
+      </ThemedView>
+    );
   }
   const ready = localLaunchDestination(workspace.data) === 'today';
 

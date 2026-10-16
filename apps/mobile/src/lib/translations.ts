@@ -335,5 +335,7 @@ export const ru: Record<string, string> = {
   'Last worked yesterday': 'Последняя работа вчера', 'Last worked {{0}} ago': 'Последняя работа {{0}} назад',
   'No recorded work in the last {{0}}': 'Нет записанной работы за последние {{0}}', 'Outside tracks': 'Вне треков',
   'Calendar blocks': 'Блоки календаря', 'No work on it yet': 'Пока без работы',
+  // Web: one tab at a time (QA001)
+  'Personal Progress is already open in another tab. Close it and try again.': 'Personal Progress уже открыт в другой вкладке. Закройте её и попробуйте снова.',
   'Reasons given when skipping habits and tasks, last 90 days': 'Причины, указанные при пропуске привычек и задач за 90 дней',
 };
