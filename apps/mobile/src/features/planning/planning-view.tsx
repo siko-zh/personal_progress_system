@@ -1,6 +1,6 @@
 import { t, useTranslation, errorMessage } from '@/lib/i18n';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 
 import { Button } from '@/components/ui/button';
@@ -11,13 +11,21 @@ import { SectionHeader } from '@/components/design';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { formatLocalDate, localDateToday } from '@/lib/date';
-import { localDateOf, localTimeOf } from '@/local-data/time';
+import { localDateOf, localTimeOf, timeOfDay } from '@/local-data/time';
 import { useLocaleStore, localeTag } from '@/store/locale';
 import type { StartSessionTarget } from '@/features/today/use-today';
 import { aiAssistantAvailable } from '@/features/ai/availability';
 import { habitTargetMeta } from '@/features/habits/target-label';
 import { getPlanningCopy } from './copy';
-import { DAY_AXIS, dayAxisHeight, dayAxisTop, formatPlanningTime, planningMinutes } from './time';
+import {
+  axisMinuteAt,
+  DAY_AXIS,
+  dayAxisHeight,
+  dayAxisTop,
+  formatPlanningTime,
+  PLACE_STEP_MINUTES,
+  planningMinutes,
+} from './time';
 import { ProposalCard } from './proposal-card';
 import type { CalendarDayDto, PlanProposalDto } from './types';
 import { useApplyPlanProposal, useBuildPlan, usePlanningCalendar, usePlanningToday, useRejectPlanProposal, useUnscheduleAction } from './use-planning';
@@ -55,7 +63,10 @@ function timelineItems(day: CalendarDayDto, copy: ReturnType<typeof getPlanningC
       key: `task-${item.id}`,
       start: item.scheduledStart ? localTimeOf(item.scheduledStart, timezone) : '',
       end: item.scheduledEnd ? localTimeOf(item.scheduledEnd, timezone) : '',
-      title: item.title, meta: item.minimumMinutes === item.estimatedMinutes ? copy.minimumPlan : copy.progressAction,
+      title: item.title,
+      meta: day.outsideFreeTime.includes(item.id)
+        ? copy.outsideFreeTime
+        : item.minimumMinutes === item.estimatedMinutes ? copy.minimumPlan : copy.progressAction,
       kind: 'action' as const, taskId: item.id,
     })),
     ...day.freeWindows.map((item, index) => ({
@@ -104,14 +115,28 @@ function DayTimeline({ day, onStart, timezone }: { day: CalendarDayDto; onStart:
 
 const NOW_LINE_HEIGHT = 18;
 
+/**
+ * Where on the pressed view the press landed. Native press events carry
+ * `locationY`; on web `onPress` gets the DOM click, which has `offsetY`
+ * instead, and a keyboard click (`detail` 0) has no point at all.
+ */
+function pressY(event: GestureResponderEvent): number | undefined {
+  const native = event.nativeEvent as { locationY?: number; offsetY?: number; detail?: number };
+  if (Number.isFinite(native.locationY)) return native.locationY;
+  return native.detail ? native.offsetY : undefined;
+}
+
 function VerticalDayTimeline({
   day,
   now,
   timezone,
+  onPlaceAt,
 }: {
   day: CalendarDayDto;
   now: string;
   timezone: string;
+  /** Tapping an empty spot offers to put a habit or task at that time. */
+  onPlaceAt?: (time: string) => void;
 }) {
   const theme = useTheme();
   const router = useRouter();
@@ -129,9 +154,28 @@ function VerticalDayTimeline({
   const hours = Array.from({ length: endHour - startHour + 1 }, (_, index) => startHour + index);
   // The rule is centred in its row, so the row starts half a row above the current minute.
   const nowTop = dayAxisTop(nowMinutes, startHour) - NOW_LINE_HEIGHT / 2;
+  // A screen reader press has no point: offer the next quarter hour today, else the morning.
+  const fallbackMinute = isToday
+    ? Math.ceil(nowMinutes / PLACE_STEP_MINUTES) * PLACE_STEP_MINUTES
+    : 9 * 60;
+  const placeAt = (y: number | undefined) => {
+    const minute = Number.isFinite(y)
+      ? axisMinuteAt(y!, startHour, endHour)
+      : Math.min(Math.max(fallbackMinute, startHour * 60), endHour * 60 - PLACE_STEP_MINUTES);
+    onPlaceAt?.(timeOfDay(minute));
+  };
 
   return (
     <View style={[styles.dayAxis, { height: dayAxisHeight(startHour, endHour) }]} testID="calendar-day-axis">
+      {onPlaceAt ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={copy.placeOnDay}
+          onPress={(event) => placeAt(pressY(event))}
+          style={styles.placeLayer}
+          testID="calendar-place-layer"
+        />
+      ) : null}
       {hours.map((hour) => (
         <View key={hour} style={[styles.hourLine, { top: dayAxisTop(hour * 60, startHour), borderColor: theme.colors.separator }]} testID={`calendar-hour-${hour}`}>
           <ThemedText variant="caption" color="textTertiary" style={styles.hourLabel}>
@@ -150,18 +194,32 @@ function VerticalDayTimeline({
           : item.kind === 'fixed'
             ? { backgroundColor: theme.colors.backgroundElevated, borderColor: theme.colors.textTertiary }
             : { backgroundColor: theme.colors.backgroundSecondary, borderColor: theme.colors.statusSuccess };
+        const label = `${item.title}, ${formatPlanningTime(item.start, localeTag(locale))}–${formatPlanningTime(item.end, localeTag(locale))}`;
+        const body = (
+          <>
+            <ThemedText variant="small" numberOfLines={1}>{item.title}</ThemedText>
+            {height >= 52 ? <ThemedText variant="caption" color="textSecondary" numberOfLines={1}>{item.meta}</ThemedText> : null}
+          </>
+        );
+        const blockStyle = [styles.calendarBlock, colors, { top, height, zIndex: item.kind === 'free' ? 1 : 3 }];
+        if (!item.taskId) {
+          // Free time lets a tap through to the placing layer; busy time keeps it.
+          return (
+            <View key={item.key} accessibilityLabel={label} style={[blockStyle, item.kind === 'free' && styles.passThrough]}>
+              {body}
+            </View>
+          );
+        }
         return (
           <Pressable
             key={item.key}
-            accessibilityRole={item.taskId ? 'button' : undefined}
-            accessibilityLabel={`${item.title}, ${formatPlanningTime(item.start, localeTag(locale))}–${formatPlanningTime(item.end, localeTag(locale))}`}
-            disabled={!item.taskId}
-            hitSlop={item.taskId ? { top: 7, bottom: 7, left: 0, right: 0 } : undefined}
-            onPress={() => item.taskId && router.push({ pathname: '/planner/schedule', params: { taskId: item.taskId, date: day.date } } as unknown as Href)}
-            style={[styles.calendarBlock, colors, { top, height, zIndex: item.kind === 'free' ? 1 : 3 }]}
-            testID={item.taskId ? `calendar-block-${item.taskId}` : undefined}>
-            <ThemedText variant="small" numberOfLines={1}>{item.title}</ThemedText>
-            {height >= 52 ? <ThemedText variant="caption" color="textSecondary" numberOfLines={1}>{item.meta}</ThemedText> : null}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            hitSlop={{ top: 7, bottom: 7, left: 0, right: 0 }}
+            onPress={() => router.push({ pathname: '/planner/schedule', params: { taskId: item.taskId, date: day.date } } as unknown as Href)}
+            style={blockStyle}
+            testID={`calendar-block-${item.taskId}`}>
+            {body}
           </Pressable>
         );
       })}
@@ -174,7 +232,11 @@ function VerticalDayTimeline({
           <View style={[styles.nowRule, { backgroundColor: theme.colors.accentPrimary }]} />
         </View>
       ) : null}
-      {items.length === 0 ? <ThemedText variant="small" color="textSecondary" style={styles.axisEmpty}>{copy.noContext}</ThemedText> : null}
+      {items.length === 0 ? (
+        <View style={styles.axisEmpty}>
+          <ThemedText variant="small" color="textSecondary">{copy.noContext}</ThemedText>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -375,7 +437,15 @@ export function PlanningView({
             onPress={() => setSelected(data.days[selectedIndex + 1].date)}
           />
         </View>
-      <VerticalDayTimeline day={day} now={data.now} timezone={data.timezone} />
+        <ThemedText variant="caption" color="textTertiary" style={styles.placeHint}>{copy.tapToPlace}</ThemedText>
+        <VerticalDayTimeline
+          day={day}
+          now={data.now}
+          timezone={data.timezone}
+          onPlaceAt={(time) =>
+            router.push({ pathname: '/planner/place', params: { date: day.date, time } } as unknown as Href)
+          }
+        />
         <ScheduledActionControls day={day} onStart={onStart} timezone={data.timezone} />
       </>
     ) : (
@@ -423,13 +493,16 @@ const styles = StyleSheet.create({
   dayNavigation: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   dayNavigationTitle: { flex: 1, textAlign: 'center' },
   dayAxis: { position: 'relative', overflow: 'hidden' },
-  hourLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth },
+  hourLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth, pointerEvents: 'none' },
   hourLabel: { width: 52, marginTop: -DAY_AXIS.labelOffset },
   calendarBlock: { position: 'absolute', left: 62, right: 0, borderLeftWidth: 3, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' },
-  nowLine: { position: 'absolute', left: 52, right: 0, height: NOW_LINE_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 5, zIndex: 2 },
+  nowLine: { position: 'absolute', left: 52, right: 0, height: NOW_LINE_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 5, zIndex: 2, pointerEvents: 'none' },
   nowDot: { width: 9, height: 9, borderRadius: 5 },
   nowRule: { height: 2, flex: 1 },
-  axisEmpty: { position: 'absolute', left: 62, top: DAY_AXIS.inset + 20 },
+  axisEmpty: { position: 'absolute', left: 62, top: DAY_AXIS.inset + 20, pointerEvents: 'none' },
+  placeLayer: { position: 'absolute', left: 62, right: 0, top: 0, bottom: 0 },
+  passThrough: { pointerEvents: 'none' },
+  placeHint: { textAlign: 'center' },
   weekList: { gap: 10 },
   weekDay: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 14, gap: 5 },
   weekDayHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },

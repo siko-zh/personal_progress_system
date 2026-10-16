@@ -6,14 +6,18 @@ import type { TaskDto } from '@/features/today/types';
 import {
   applyPlanProposal,
   createPlanProposals,
+  loadPlacementOptions,
   loadPlanningCalendar,
   loadPlanningToday,
+  placeAction,
   rejectPlanProposal,
   scheduleAction,
   unscheduleAction,
 } from './planning-read-model';
 import type {
   ApplyPlanProposalInput,
+  PlaceActionInput,
+  PlacementOptionDto,
   PlanProposalDto,
   PlanningCalendarDto,
   ScheduleActionInput,
@@ -52,6 +56,22 @@ export function useScheduleAction() {
   return useMutation({
     mutationFn: (input: ScheduleActionInput): Promise<TaskDto> =>
       withLocalData((context) => scheduleAction(context, input)),
+    onSuccess: () => invalidateLocalQueries(queryClient),
+  });
+}
+
+export function usePlacementOptions() {
+  return useQuery({
+    queryKey: ['planning', 'placement-options'],
+    queryFn: (): Promise<PlacementOptionDto[]> => withLocalData(loadPlacementOptions),
+  });
+}
+
+export function usePlaceAction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PlaceActionInput): Promise<TaskDto> =>
+      withLocalData((context) => placeAction(context, input)),
     onSuccess: () => invalidateLocalQueries(queryClient),
   });
 }

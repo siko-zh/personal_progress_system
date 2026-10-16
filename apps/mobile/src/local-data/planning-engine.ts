@@ -165,6 +165,43 @@ export function canPlace(
   );
 }
 
+export type ManualPlacement = {
+  /** False when the time overlaps a fixed commitment or another planned action. */
+  fits: boolean;
+  /** True when the time lies outside the marked free time (allowed, only noted). */
+  outsideFreeTime: boolean;
+};
+
+/**
+ * A time the user picks themselves (owner decision 2026-10-16): it must not
+ * overlap fixed commitments or other planned actions, but it may lie outside
+ * the marked free time. Generated proposals keep the stricter `canPlace`.
+ */
+export function checkManualPlacement(
+  date: string,
+  startTime: string,
+  endTime: string,
+  constraints: PlanningConstraints,
+  excludedTaskId: string | null = null,
+): ManualPlacement {
+  const placed = interval(startTime, endTime);
+  if (placed.end <= placed.start) return { fits: false, outsideFreeTime: false };
+  const taken: Interval[] = constraints.commitments
+    .filter((commitment) => commitmentApplies(commitment, date))
+    .map((commitment) => interval(commitment.startTime, commitment.endTime));
+  for (const task of constraints.tasks) {
+    if (!occupiesCalendar(task) || task.id === excludedTaskId) continue;
+    const occupied = taskInterval(task, date, constraints.timezone);
+    if (occupied) taken.push(occupied);
+  }
+  const overlaps = taken.some((busy) => busy.start < placed.end && placed.start < busy.end);
+  const freeTimeOnly = { ...constraints, commitments: [], tasks: [] };
+  return {
+    fits: !overlaps,
+    outsideFreeTime: !canPlace(date, startTime, endTime, freeTimeOnly),
+  };
+}
+
 /**
  * The earliest `durationMinutes` slot on `date` that starts at or after
  * `notBefore` (minutes since midnight) and fits one usable window.
@@ -193,14 +230,27 @@ export function scheduledOnDate(task: LocalTask, date: string, timezone: string)
   return occupiesCalendar(task) && localDateOf(task.scheduledStart!, timezone) === date;
 }
 
-/** A scheduled task that no longer fits availability or overlaps other plans. */
-export function hasConflict(task: LocalTask, constraints: PlanningConstraints): boolean {
-  const date = localDateOf(task.scheduledStart!, constraints.timezone);
+/** The local date, start and end (24:00 when it runs past midnight) of a scheduled task. */
+function localPlacement(task: LocalTask, timezone: string): { date: string; startTime: string; endTime: string } {
+  const date = localDateOf(task.scheduledStart!, timezone);
   const end = taskScheduledEnd(task);
-  const endTime = localDateOf(end, constraints.timezone) === date
-    ? localTimeOf(end, constraints.timezone)
-    : '24:00';
-  return !canPlace(date, localTimeOf(task.scheduledStart!, constraints.timezone), endTime, constraints, task.id);
+  return {
+    date,
+    startTime: localTimeOf(task.scheduledStart!, timezone),
+    endTime: localDateOf(end, timezone) === date ? localTimeOf(end, timezone) : '24:00',
+  };
+}
+
+/** A scheduled task that overlaps fixed time or another plan. Outside free time is not a conflict. */
+export function hasConflict(task: LocalTask, constraints: PlanningConstraints): boolean {
+  const { date, startTime, endTime } = localPlacement(task, constraints.timezone);
+  return !checkManualPlacement(date, startTime, endTime, constraints, task.id).fits;
+}
+
+/** A scheduled task placed outside the marked free time. */
+export function isOutsideFreeTime(task: LocalTask, constraints: PlanningConstraints): boolean {
+  const { date, startTime, endTime } = localPlacement(task, constraints.timezone);
+  return checkManualPlacement(date, startTime, endTime, constraints, task.id).outsideFreeTime;
 }
 
 // ---------------------------------------------------------------------------

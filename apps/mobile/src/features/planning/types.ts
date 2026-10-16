@@ -22,6 +22,8 @@ export type CalendarDayDto = {
   freeWindows: CalendarFreeWindowDto[];
   availableMinutes: number;
   overloaded: boolean;
+  /** Ids of actions the user put outside the marked free time (allowed, only noted). */
+  outsideFreeTime: string[];
 };
 
 export type UnscheduledHabitDto = {
@@ -53,6 +55,21 @@ export type ScheduleActionInput = {
   startTime: string;
   endTime: string;
   targetVersion: 'NORMAL' | 'MINIMUM';
+};
+
+/** Put a habit (as a new planned session) or a task on a start time, keeping its length. */
+export type PlaceActionInput = {
+  taskId?: string;
+  habitId?: string;
+  date: string;
+  startTime: string;
+};
+
+export type PlacementOptionDto = {
+  kind: 'habit' | 'task';
+  id: string;
+  title: string;
+  minutes: number;
 };
 
 export type PlanCandidateDto = {

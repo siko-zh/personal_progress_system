@@ -3,8 +3,10 @@ import {
   applyPlanProposal,
   createPlanProposal,
   createPlanProposals,
+  loadPlacementOptions,
   loadPlanningCalendar,
   loadPlanningToday,
+  placeAction,
   rejectPlanProposal,
   scheduleAction,
   unscheduleAction,
@@ -66,7 +68,7 @@ describe('local planning read model', () => {
     );
   });
 
-  it('schedules habits and tasks only into free local time and unschedules them', async () => {
+  it('schedules habits and tasks anywhere but taken time and unschedules them', async () => {
     const data = await seedPlanning();
 
     const habitTask = await scheduleAction(data, {
@@ -88,7 +90,7 @@ describe('local planning read model', () => {
     });
     await expect(
       scheduleAction(data, { taskId: 'task-1', date: '2026-09-21', startTime: '09:30', endTime: '10:15', targetVersion: 'NORMAL' }),
-    ).rejects.toThrow('fit planning availability without conflicts');
+    ).rejects.toThrow('overlaps busy time or another plan');
     await expect(
       scheduleAction(data, { habitId: 'habit-java', date: '2026-09-21', startTime: '10:00', endTime: '10:15', targetVersion: 'NORMAL' }),
     ).rejects.toThrow('shorter than the requested target version');
@@ -107,6 +109,56 @@ describe('local planning read model', () => {
 
     const unscheduled = await unscheduleAction(data, 'task-1');
     expect(unscheduled).toMatchObject({ scheduledStart: null, scheduledEnd: null, scheduleSource: null });
+  });
+
+  it('lets the user place work outside free time, but never on fixed time', async () => {
+    const data = await seedPlanning();
+
+    // Monday evening is not marked as free: allowed, and the calendar notes it.
+    const evening = await scheduleAction(data, {
+      taskId: 'task-1',
+      date: '2026-09-21',
+      startTime: '18:00',
+      endTime: '18:45',
+      targetVersion: 'NORMAL',
+    });
+    expect(evening.scheduledStart).toBe('2026-09-21T16:00:00.000Z');
+    const calendar = await loadPlanningCalendar(data, '2026-09-21', '2026-09-21');
+    expect(calendar.days[0]).toMatchObject({ outsideFreeTime: ['task-1'], overloaded: false });
+
+    // Tuesday's lecture is fixed time.
+    await expect(
+      scheduleAction(data, { habitId: 'habit-java', date: '2026-09-22', startTime: '10:00', endTime: '11:00', targetVersion: 'NORMAL' }),
+    ).rejects.toThrow('overlaps busy time or another plan');
+  });
+
+  it('puts a habit or a task on a chosen start time, keeping its length', async () => {
+    const data = await seedPlanning();
+
+    expect(await loadPlacementOptions(data)).toEqual([
+      { kind: 'habit', id: 'habit-read', title: 'Read', minutes: 30 },
+      { kind: 'habit', id: 'habit-java', title: 'Java', minutes: 60 },
+      { kind: 'task', id: 'task-1', title: 'Write report', minutes: 45 },
+    ]);
+
+    const java = await placeAction(data, { habitId: 'habit-java', date: '2026-09-21', startTime: '13:00' });
+    expect(java).toMatchObject({
+      habitId: 'habit-java',
+      scheduledStart: '2026-09-21T11:00:00.000Z',
+      scheduledEnd: '2026-09-21T12:00:00.000Z',
+      estimatedMinutes: 60,
+    });
+    // A scheduled task is no longer offered; a placed habit still is (another session).
+    const report = await placeAction(data, { taskId: 'task-1', date: '2026-09-21', startTime: '14:15' });
+    expect(report.scheduledEnd).toBe('2026-09-21T13:00:00.000Z');
+    expect((await loadPlacementOptions(data)).map((option) => option.id)).toEqual(['habit-read', 'habit-java']);
+
+    await expect(
+      placeAction(data, { habitId: 'habit-read', date: '2026-09-21', startTime: '13:30' }),
+    ).rejects.toThrow('overlaps busy time or another plan');
+    await expect(
+      placeAction(data, { habitId: 'habit-java', date: '2026-09-21', startTime: '23:30' }),
+    ).rejects.toThrow('end after midnight');
   });
 
   it('proposes spaced candidate slots without writing anything', async () => {

@@ -11,9 +11,11 @@ import {
 import {
   canPlace,
   carveSeeds,
+  checkManualPlacement,
   commitmentApplies,
   freeWindows,
   hasConflict,
+  isOutsideFreeTime,
   minimumSlotMinutes,
   occupiesCalendar,
   scheduledOnDate,
@@ -25,12 +27,14 @@ import {
 import { requireWorkspace } from '@/local-data/progress/evidence';
 import { countsAsHabitProgress } from '@/local-data/progress/activity';
 import { pinnedWeekdays } from '@/local-data/habit-frequency';
-import { addDays, daysBetween, isoDayOfWeek, localDateOf, localTimeOf, minutesOfDay, zonedDateTimeToUtc } from '@/local-data/time';
+import { addDays, daysBetween, isoDayOfWeek, localDateOf, localTimeOf, minutesOfDay, timeOfDay, zonedDateTimeToUtc } from '@/local-data/time';
 import type { LocalHabitEntry } from '@/local-data/tracking';
 import { loadRecoveryStatus } from '@/features/recovery/recovery-read-model';
 import type {
   ApplyPlanProposalInput,
   CalendarDayDto,
+  PlaceActionInput,
+  PlacementOptionDto,
   PlanningCalendarDto,
   PlanProposalDto,
   ScheduleActionInput,
@@ -111,6 +115,10 @@ async function loadConstraints(context: LocalDataContext): Promise<PlanningConst
   return { timezone: workspace.timezone, rules, commitments, tasks };
 }
 
+function hasAvailability(constraints: PlanningConstraints): boolean {
+  return constraints.rules.some((rule) => rule.active && rule.kind === 'AVAILABLE');
+}
+
 function day(date: string, constraints: PlanningConstraints): CalendarDayDto {
   const actions = constraints.tasks
     .filter((task) => scheduledOnDate(task, date, constraints.timezone))
@@ -137,6 +145,10 @@ function day(date: string, constraints: PlanningConstraints): CalendarDayDto {
     })),
     availableMinutes: windows.reduce((sum, window) => sum + window.durationMinutes, 0),
     overloaded: actions.some((task) => hasConflict(task, constraints)),
+    // Only worth saying once free time is marked; otherwise every action would be "outside".
+    outsideFreeTime: hasAvailability(constraints)
+      ? actions.filter((task) => isOutsideFreeTime(task, constraints)).map((task) => task.id)
+      : [],
   };
 }
 
@@ -175,7 +187,7 @@ export async function loadPlanningCalendar(
     to,
     timezone: constraints.timezone,
     now: context.clock(),
-    hasAvailability: constraints.rules.some((rule) => rule.active && rule.kind === 'AVAILABLE'),
+    hasAvailability: hasAvailability(constraints),
     days,
     unscheduledTasks: newestFirst(
       constraints.tasks.filter(
@@ -214,9 +226,12 @@ function taskMinimum(habit: LocalHabit, plannedMinutes: number): number | null {
   return Math.min(habit.minimumTarget, plannedMinutes);
 }
 
+const TAKEN_TIME = 'This time overlaps busy time or another plan';
+
 /**
- * Manual scheduling: validates the slot against availability, fixed time and
- * other plans, then schedules the task (or a new habit task) atomically.
+ * Manual scheduling: the user's own choice may lie outside the marked free
+ * time but never on fixed time or another plan (owner decision 2026-10-16).
+ * Schedules the task (or a new habit task) atomically.
  */
 export async function scheduleAction(
   context: LocalDataContext,
@@ -237,10 +252,8 @@ export async function scheduleAction(
   if (input.taskId) {
     const task = await planning.getTask(input.taskId);
     if (!task) throw new LocalPlanningEntityNotFoundError('Task', input.taskId);
-    if (!canPlace(input.date, input.startTime, input.endTime, constraints, task.id)) {
-      throw new InvalidLocalPlanningDataError(
-        'Scheduled action must fit planning availability without conflicts',
-      );
+    if (!checkManualPlacement(input.date, input.startTime, input.endTime, constraints, task.id).fits) {
+      throw new InvalidLocalPlanningDataError(TAKEN_TIME);
     }
     return planning.updateTask(task.id, { scheduledStart, scheduledEnd, scheduleSource: 'MANUAL' });
   }
@@ -253,10 +266,8 @@ export async function scheduleAction(
       'Selected slot is shorter than the requested target version',
     );
   }
-  if (!canPlace(input.date, input.startTime, input.endTime, constraints)) {
-    throw new InvalidLocalPlanningDataError(
-      'Scheduled action must fit planning availability without conflicts',
-    );
+  if (!checkManualPlacement(input.date, input.startTime, input.endTime, constraints).fits) {
+    throw new InvalidLocalPlanningDataError(TAKEN_TIME);
   }
   return planning.createTask({
     title: habit.title,
@@ -275,6 +286,76 @@ export async function unscheduleAction(context: LocalDataContext, taskId: string
   return context.repositories.planning.updateTask(taskId, {
     scheduledStart: null,
     scheduledEnd: null,
+  });
+}
+
+const DEFAULT_TASK_MINUTES = 60;
+
+/** How long a task stays when it is placed: its planned length, else its estimate. */
+function taskMinutes(task: LocalTask): number {
+  if (task.scheduledStart && task.scheduledEnd) {
+    return Math.round((Date.parse(task.scheduledEnd) - Date.parse(task.scheduledStart)) / 60_000);
+  }
+  return task.estimatedMinutes ?? DEFAULT_TASK_MINUTES;
+}
+
+/** A habit is placed at its normal target, or at its minimum when only that is set. */
+function habitPlacement(habit: LocalHabit): { minutes: number; targetVersion: ScheduleActionInput['targetVersion'] } {
+  if (habit.measurementType !== 'TIME') return { minutes: NON_TIME_SLOT_MINUTES, targetVersion: 'NORMAL' };
+  if (habit.normalTarget === null && habit.minimumTarget !== null) {
+    return { minutes: habit.minimumTarget, targetVersion: 'MINIMUM' };
+  }
+  return { minutes: habit.normalTarget ?? NON_TIME_SLOT_MINUTES, targetVersion: 'NORMAL' };
+}
+
+/** Habits and tasks without a time that can be put on a chosen time of the Calendar. */
+export async function loadPlacementOptions(context: LocalDataContext): Promise<PlacementOptionDto[]> {
+  const { planning } = context.repositories;
+  const [habits, tasks] = await Promise.all([planning.listHabits({ active: true }), planning.listTasks()]);
+  return [
+    ...newestFirst(habits).map((habit) => ({
+      kind: 'habit' as const,
+      id: habit.id,
+      title: habit.title,
+      minutes: habitPlacement(habit).minutes,
+    })),
+    ...newestFirst(tasks.filter((task) => task.status === 'TODO' && task.scheduledStart === null)).map((task) => ({
+      kind: 'task' as const,
+      id: task.id,
+      title: task.title,
+      minutes: taskMinutes(task),
+    })),
+  ];
+}
+
+/**
+ * Puts a habit (as a new planned session) or a task on `startTime`, keeping
+ * its length; validated like any manual scheduling.
+ */
+export async function placeAction(context: LocalDataContext, input: PlaceActionInput): Promise<LocalTask> {
+  if (Boolean(input.taskId) === Boolean(input.habitId)) {
+    throw new InvalidLocalPlanningDataError('Exactly one of taskId or habitId must be provided');
+  }
+  const { planning } = context.repositories;
+  let minutes: number;
+  let targetVersion: ScheduleActionInput['targetVersion'] = 'NORMAL';
+  if (input.taskId) {
+    const task = await planning.getTask(input.taskId);
+    if (!task) throw new LocalPlanningEntityNotFoundError('Task', input.taskId);
+    minutes = taskMinutes(task);
+  } else {
+    const habit = await planning.getHabit(input.habitId!);
+    if (!habit) throw new LocalPlanningEntityNotFoundError('Habit', input.habitId!);
+    ({ minutes, targetVersion } = habitPlacement(habit));
+  }
+  const end = minutesOfDay(input.startTime) + minutes;
+  if (end > 24 * 60) throw new InvalidLocalPlanningDataError('The action would end after midnight');
+  return scheduleAction(context, {
+    ...(input.taskId ? { taskId: input.taskId } : { habitId: input.habitId }),
+    date: input.date,
+    startTime: input.startTime,
+    endTime: timeOfDay(end),
+    targetVersion,
   });
 }
 

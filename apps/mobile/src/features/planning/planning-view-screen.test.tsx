@@ -68,6 +68,28 @@ describe('PlanningView calendar modes', () => {
     client.clear();
   });
 
+  it('offers to put something at the quarter hour of a tap on the day axis', async () => {
+    const today = localDateToday();
+    const { findByTestId, findByText, client, unmount } = await renderPlanningView();
+
+    expect(await findByText('Tap an empty spot to put a habit or task there.')).toBeOnTheScreen();
+    const layer = await findByTestId('calendar-place-layer');
+    // The axis opens at 07:00: 14 px inset, 72 px per hour → 18:07 is 14 + 11h7m.
+    await act(async () =>
+      fireEvent.press(layer, { nativeEvent: { locationY: 14 + (11 + 7 / 60) * 72 } }),
+    );
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/planner/place', params: { date: today, time: '18:00' } });
+
+    // On web the press is a DOM click with offsetY instead of locationY.
+    await act(async () =>
+      fireEvent.press(layer, { nativeEvent: { locationY: undefined, offsetY: 14 + (12 + 31 / 60) * 72, detail: 1 } }),
+    );
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/planner/place', params: { date: today, time: '19:30' } });
+
+    unmount();
+    client.clear();
+  });
+
   it('hides natural-language planning when no AI relay is configured', async () => {
     const { findByTestId, queryByTestId, client, unmount } = await renderPlanningView();
 

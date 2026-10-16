@@ -342,4 +342,7 @@ export const ru: Record<string, string> = {
   'Missed': 'Пропущено', 'Planned for {{0}}': 'Планировалось на {{0}}', 'Yesterday · {{0}}': 'Вчера · {{0}}',
   'Later today · {{0}}': 'Позже сегодня · {{0}}', 'Tomorrow · {{0}}': 'Завтра · {{0}}',
   'Show all ({{0}})': 'Показать все ({{0}})', 'Show fewer': 'Свернуть',
+  // Placing work on the Calendar (CAL006)
+  'This time overlaps busy time or another plan': 'Это время занято или пересекается с другим планом',
+  'The action would end after midnight': 'Действие закончится после полуночи — выберите время пораньше',
 };

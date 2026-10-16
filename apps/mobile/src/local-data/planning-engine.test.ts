@@ -2,6 +2,7 @@ import type { LocalAvailabilityRule, LocalFixedCommitment, LocalTask } from './p
 import {
   canPlace,
   carveSeeds,
+  checkManualPlacement,
   earliestSlot,
   freeWindows,
   hasConflict,
@@ -159,9 +160,30 @@ describe('deterministic planning engine', () => {
     expect(canPlace(MONDAY, '09:30', '10:30', planning)).toBe(false);
     expect(canPlace(MONDAY, '09:30', '10:30', planning, 'task-1')).toBe(true);
     expect(hasConflict(planning.tasks[0], planning)).toBe(false);
+    // Outside free time is the user's choice, not a conflict; overlapping another plan is.
     expect(
       hasConflict(task('outside', '2026-09-21T13:00:00.000Z', '2026-09-21T14:00:00.000Z'), planning),
+    ).toBe(false);
+    expect(
+      hasConflict(task('overlap', '2026-09-21T09:30:00.000Z', '2026-09-21T10:30:00.000Z'), planning),
     ).toBe(true);
+  });
+
+  it('checks a manual placement against fixed time and plans, and notes when it is outside free time', () => {
+    const planning = constraints({
+      rules: [rule(1, '09:00', '12:00'), rule(1, '11:00', '12:00', 'AVOID')],
+      commitments: [fixed('Gym', '18:00', '19:00', null, 1)],
+      tasks: [task('task-1', '2026-09-21T09:00:00.000Z', '2026-09-21T10:00:00.000Z')],
+    });
+
+    expect(checkManualPlacement(MONDAY, '10:00', '11:00', planning)).toEqual({ fits: true, outsideFreeTime: false });
+    expect(checkManualPlacement(MONDAY, '20:00', '21:00', planning)).toEqual({ fits: true, outsideFreeTime: true });
+    // An avoid window is still the user's own call.
+    expect(checkManualPlacement(MONDAY, '11:00', '11:30', planning)).toEqual({ fits: true, outsideFreeTime: true });
+    expect(checkManualPlacement(MONDAY, '18:30', '19:30', planning).fits).toBe(false);
+    expect(checkManualPlacement(MONDAY, '09:30', '10:30', planning).fits).toBe(false);
+    expect(checkManualPlacement(MONDAY, '09:30', '10:30', planning, 'task-1').fits).toBe(true);
+    expect(checkManualPlacement(MONDAY, '10:00', '09:30', planning).fits).toBe(false);
   });
 
   it('prefers preferred windows and spreads sessions across days', () => {

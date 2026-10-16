@@ -1,4 +1,4 @@
-import { DAY_AXIS, dayAxisHeight, dayAxisTop, formatPlanningTime, planningMinutes } from './time';
+import { axisMinuteAt, DAY_AXIS, dayAxisHeight, dayAxisTop, formatPlanningTime, planningMinutes } from './time';
 
 describe('day axis layout', () => {
   it('leaves room for the first and the last hour label', () => {
@@ -9,6 +9,15 @@ describe('day axis layout', () => {
     expect(firstLabelTop).toBeGreaterThanOrEqual(0);
     expect(lastLabelBottom).toBeLessThanOrEqual(dayAxisHeight(8, 21));
     expect(dayAxisTop(9 * 60 + 30, 8) - dayAxisTop(8 * 60, 8)).toBe(1.5 * DAY_AXIS.hourHeight);
+  });
+
+  it('turns a tap into the quarter hour under it, inside the axis', () => {
+    const at = (minutes: number) => dayAxisTop(minutes, 8);
+
+    expect(axisMinuteAt(at(18 * 60 + 7), 8, 22)).toBe(18 * 60);
+    expect(axisMinuteAt(at(18 * 60 + 15), 8, 22)).toBe(18 * 60 + 15);
+    expect(axisMinuteAt(0, 8, 22)).toBe(8 * 60);
+    expect(axisMinuteAt(dayAxisHeight(8, 22), 8, 22)).toBe(22 * 60 - 15);
   });
 });
 
