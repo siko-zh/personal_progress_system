@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { t, useTranslation } from '@/lib/i18n';
+import { countOf, t, useTranslation } from '@/lib/i18n';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
@@ -119,7 +119,7 @@ export function MomentumCard({
           </ThemedText>
           <ThemedText variant="caption" color="textTertiary" testID="momentum-streak">
             {streak > 0
-              ? t("Streak · {{0}} {{1}}", streak, streak === 1 ? 'day' : 'days')
+              ? t("Streak · {{0}}", countOf(streak, 'day'))
               : t("Pace is built action by action")}
           </ThemedText>
         </View>
