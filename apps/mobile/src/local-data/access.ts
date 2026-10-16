@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+import { refreshWidgets } from '@/widgets';
 import type { LocalDataContext } from './bootstrap';
 import { getDeviceLocalData } from './native';
 import type { LocalDataRepositories } from './workspace';
@@ -18,7 +19,9 @@ export async function localRepositories(): Promise<LocalDataRepositories> {
 /**
  * Every screen is a projection of the same local database, so a write makes
  * all cached projections stale; only mounted queries refetch immediately.
+ * The home-screen widget is one more projection and redraws in the background.
  */
 export function invalidateLocalQueries(queryClient: QueryClient): Promise<void> {
+  void refreshWidgets();
   return queryClient.invalidateQueries();
 }

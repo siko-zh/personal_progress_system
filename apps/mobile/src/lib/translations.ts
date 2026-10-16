@@ -345,4 +345,7 @@ export const ru: Record<string, string> = {
   // Placing work on the Calendar (CAL006)
   'This time overlaps busy time or another plan': 'Это время занято или пересекается с другим планом',
   'The action would end after midnight': 'Действие закончится после полуночи — выберите время пораньше',
+  // Home-screen widget (WID001)
+  '{{0}} of {{1}} done': 'Сделано {{0}} из {{1}}', 'Nothing planned for today yet.': 'На сегодня пока ничего не запланировано.',
+  'Open Personal Progress to start.': 'Откройте Personal Progress, чтобы начать.',
 };

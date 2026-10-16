@@ -1,4 +1,4 @@
-import { t, useTranslation, enumLabel, systemMessage, errorMessage, currentLocaleTag } from '@/lib/i18n';
+import { t, useTranslation, systemMessage, errorMessage, currentLocaleTag } from '@/lib/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
@@ -25,6 +25,7 @@ import { formatElapsed, useElapsedSeconds } from '@/lib/elapsed';
 import { hapticCommit, hapticSuccess } from '@/lib/haptics';
 import { useLogHabitEntry, useUndoHabitEntry } from '@/features/habits/use-habits';
 import { useProfile } from '@/features/profile/use-profile';
+import { habitProgressLabel } from './habit-progress';
 import { MissedActionsSection } from './missed-actions-section';
 import {
   useStartSession,
@@ -122,21 +123,6 @@ function taskMeta(task: TaskDto): string | null {
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
-function unitLabel(unit: string | null): string {
-  switch ((unit ?? 'MINUTES').toUpperCase()) {
-    case 'MINUTES':
-      return t("min");
-    case 'HOURS':
-      return enumLabel('HOURS');
-    case 'TASKS':
-      return enumLabel('TASKS');
-    case 'TIMES':
-      return t("times");
-    default:
-      return (unit ?? t("min")).toLowerCase();
-  }
-}
-
 function habitRatio(habit: TodayHabitDto): number {
   const target = habit.normalTarget ?? habit.minimumTarget;
   if (target == null || target <= 0) return habit.todayValue > 0 ? 1 : 0;
@@ -160,21 +146,7 @@ function habitCanMinimum(habit: TodayHabitDto): boolean {
   );
 }
 
-function progressLine(habit: TodayHabitDto): string {
-  if (habit.measurementType === 'BOOLEAN' || habit.measurementType === 'OPTIONAL_RESULT') {
-    return habit.entryStatus === 'DONE'
-      ? t("Done")
-      : habit.entryStatus === 'MINIMUM'
-        ? t("Minimum")
-        : habit.entryStatus === 'SKIPPED'
-          ? t("Skipped")
-          : t("Not marked");
-  }
-  const unit = unitLabel(habit.targetUnit);
-  const target = habit.normalTarget ?? habit.minimumTarget;
-  if (target == null) return `${habit.todayValue} ${unit}`;
-  return `${habit.todayValue} / ${target} ${unit}`;
-}
+const progressLine = habitProgressLabel;
 
 function habitStatus(habit: TodayHabitDto): 'open' | 'done' | 'minimum' | 'skipped' {
   if (habit.entryStatus === 'DONE') return 'done';
