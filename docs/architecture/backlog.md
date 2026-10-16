@@ -2150,7 +2150,10 @@ recovery verified; mobile build/tests/CI green; release evidence updated.
       mobile-only. Branch metadata reports protection disabled / no required
       contexts. Detailed protection/ruleset endpoints are not accessible to the
       integration; repository settings were not modified.
-- [ ] Final LF010 checkpoint commit CI must pass after push.
+- [x] Final LF010 checkpoint commit CI passes after push: `5cf61bf`
+      (run 38293332558) and current `main` `5778c06` (run 38866268539), all
+      mobile steps green. Runs cancelled on 2026-10-15 were superseded by the
+      next push (`cancel-in-progress`); every later run is green.
 - [ ] Review remaining high/moderate dependency advisories before release;
       several upstream leaf packages have no published fixed release. No
       incompatible SDK downgrade, forced override or silent risk acceptance.

@@ -88,5 +88,19 @@ not proof of the shipped application's cold-start behavior. Windows currently
 has no discovered Android SDK/emulator or macOS/iOS simulator; adding cloud/native
 build infrastructure or provider credentials needs the owner's explicit choice.
 
-Final checkpoint CI after push is pending. LF010 remains `[~]` until mandatory
-native and release criteria are satisfied or the owner explicitly changes scope.
+## CI after push
+
+Checked 2026-10-16 with an authenticated `gh` session:
+
+- [Checkpoint run 38293332558](https://github.com/siko-zh/personal_progress_system/actions/runs/38293332558)
+  for `5cf61bf` succeeds.
+- [Run 38866268539](https://github.com/siko-zh/personal_progress_system/actions/runs/38866268539)
+  for the current `main` (`5778c06`, after the UX audit 2026-10 track)
+  succeeds: critical-advisory check, lint, typecheck, tests, web export and
+  Android/iOS JS export.
+- Five runs on 2026-10-15 show `cancelled`: the workflow cancels a run when a
+  newer commit is pushed to the same branch. The commits they covered are
+  included in the next run, and every run after them is green.
+
+LF010 remains `[~]` until mandatory native and release criteria are satisfied
+or the owner explicitly changes scope.
