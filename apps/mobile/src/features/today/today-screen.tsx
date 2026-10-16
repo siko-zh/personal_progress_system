@@ -16,6 +16,7 @@ import {
   ProgressRail,
   SectionHeader,
 } from '@/components/design';
+import { useAiAssistantAvailable } from '@/features/ai/availability';
 import { RecoveryCard } from '@/features/recovery/recovery-card';
 import { MomentumBreakdownView } from '@/features/progress/momentum-breakdown';
 import { PlanningView } from '@/features/planning/planning-view';
@@ -355,6 +356,7 @@ function TodayHabitItem({
 export function TodayScreen() {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
+  const aiAvailable = useAiAssistantAvailable();
   const dashboard = useTodayDashboard();
   const profile = useProfile();
   const startSession = useStartSession();
@@ -491,6 +493,20 @@ export function TodayScreen() {
             <ThemedText variant="small" color="textTertiary">
               {todayLabel()} {t("· keep building what matters")}</ThemedText>
           </View>
+          {aiAvailable ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('Assistant')}
+              onPress={() => router.push('/assistant' as Href)}
+              style={({ pressed }) => [
+                styles.profileButton,
+                { backgroundColor: theme.colors.accentFaint, borderColor: theme.colors.accentBorder },
+                pressed && styles.profilePressed,
+              ]}
+              testID="open-assistant">
+              <Ionicons name="sparkles-outline" size={22} color={theme.colors.accentPrimary} />
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('Profile')}

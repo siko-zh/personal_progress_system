@@ -15,7 +15,6 @@ import { hapticSuccess } from '@/lib/haptics';
 import { localDateOf, localTimeOf, timeOfDay } from '@/local-data/time';
 import { useLocaleStore, localeTag } from '@/store/locale';
 import type { StartSessionTarget } from '@/features/today/use-today';
-import { useAiAssistantAvailable } from '@/features/ai/availability';
 import { habitTargetMeta } from '@/features/habits/target-label';
 import { getPlanningCopy } from './copy';
 import {
@@ -339,7 +338,6 @@ export function PlanningView({
   excludeTaskIds?: readonly string[];
 }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
-  const aiAvailable = useAiAssistantAvailable();
   useTranslation();
   const router = useRouter();
   const locale = useLocaleStore((state) => state.locale);
@@ -385,15 +383,6 @@ export function PlanningView({
       </View>
     ) : null}
     {compact || needsAvailability ? null : <View style={styles.actions}>
-      {!compact && aiAvailable ? <Button
-        title={copy.planWithAi}
-        size="sm"
-        onPress={() => router.push({
-          pathname: '/ai-plan',
-          params: { date: day.date, horizonDays: dayPlanning ? '1' : '7' },
-        } as unknown as Href)}
-        testID="plan-with-ai"
-      /> : null}
       <Button
         title={dayPlanning ? copy.planMyDay : copy.buildMyWeek}
         size="sm"

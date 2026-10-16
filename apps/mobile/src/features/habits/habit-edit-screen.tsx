@@ -1,10 +1,9 @@
-import { t, useTranslation, enumLabel, systemMessage, errorMessage, changeValue } from '@/lib/i18n';
+import { t, useTranslation, enumLabel, errorMessage } from '@/lib/i18n';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
-import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -15,15 +14,7 @@ import { SectionLabel } from '@/components/section-label';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
-import {
-  useConfirmChange,
-  useProposeChange,
-  useRejectChange,
-  type ChangeProposalDto,
-} from '@/features/ai/use-ai';
 import { useGoals } from '@/features/goals/use-goals';
-import { useAiAssistantAvailable } from '@/features/ai/availability';
-import { ProposalFields } from '@/features/ai/proposal-fields';
 import { useHabit, useHabitEntries, useUpdateHabit } from './use-habits';
 import { HabitAdvancedFields, HabitTargetFields } from './habit-settings-fields';
 import { habitFieldsFromForm, habitFormFromHabit, habitSchema, type HabitForm } from './validation';
@@ -260,7 +251,6 @@ function HabitEditForm({ habit }: { habit: HabitDto }) {
 
 export function HabitEditScreen() {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
-  const aiAvailable = useAiAssistantAvailable();
   useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const habit = useHabit(id ?? null);
@@ -312,141 +302,8 @@ export function HabitEditScreen() {
         </View>
 
         <HabitEditForm habit={habit.data} />
-
-        {aiAvailable ? <NaturalLanguageChange habitId={habit.data.id} /> : null}
       </FormScrollView>
     </Screen>
-  );
-}
-
-const changeSchema = z.object({
-  text: z.string().trim().min(1, 'Describe the change').max(2000),
-});
-
-type ChangeForm = z.infer<typeof changeSchema>;
-
-function NaturalLanguageChange({ habitId }: { habitId: string }) {
-  "use no memo"; // Formatting helpers read the current language; do not cache their output.
-  useTranslation();
-  const router = useRouter();
-  const propose = useProposeChange();
-  const confirm = useConfirmChange();
-  const reject = useRejectChange();
-  const [proposal, setProposal] = useState<ChangeProposalDto | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [changes, setChanges] = useState<Record<string, unknown> | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-  const { control, handleSubmit } = useForm<ChangeForm>({
-    resolver: zodResolver(changeSchema),
-    defaultValues: { text: '' },
-  });
-
-  const onPropose = (values: ChangeForm) => {
-    setFailure(null);
-    setProposal(null);
-    setEditing(false);
-    setChanges(null);
-    propose.mutate(
-      { entityId: habitId, text: values.text },
-      {
-        onSuccess: (response) => setProposal(response),
-        onError: (error) =>
-          setFailure(error instanceof Error ? errorMessage(error) : t("Request failed")),
-      },
-    );
-  };
-
-  const onConfirm = () => {
-    if (!proposal) return;
-    setFailure(null);
-    confirm.mutate(changes ? { ...proposal, requestedChanges: changes } : proposal, {
-      onSuccess: () => router.back(),
-      onError: (error) => setFailure(error instanceof Error ? errorMessage(error) : t("Confirm failed")),
-    });
-  };
-
-  const onReject = () => {
-    if (!proposal) return;
-    setFailure(null);
-    reject.mutate(proposal, {
-      onSuccess: () => setProposal(null),
-      onError: (error) => setFailure(error instanceof Error ? errorMessage(error) : t("Reject failed")),
-    });
-  };
-
-  const changedFields = proposal
-    ? Object.keys(proposal.requestedChanges ?? {})
-    : [];
-  const valid = proposal?.validationResult?.valid ?? false;
-
-  return (
-    <Card tone="raised">
-      <SectionHeading>{t("Describe change")}</SectionHeading>
-      <ThemedText variant="small" color="textSecondary">
-        {t('When you submit, your request and the current habit title, targets and recurrence are sent to the configured AI service. History is not sent.')}
-      </ThemedText>
-      <Controller
-        control={control}
-        name="text"
-        render={({ field: { value, onChange } }) => (
-          <TextField
-            label={t("In your own words")}
-            value={value}
-            onChangeText={onChange}
-            placeholder={t("Make it 90 minutes instead of 60")}
-            testID="habit-change-input"
-          />
-        )}
-      />
-      <Button
-        title={t("Propose change")}
-        variant="secondary"
-        onPress={handleSubmit(onPropose)}
-        loading={propose.isPending}
-        testID="habit-change-submit"
-      />
-      {propose.isPending ? <LoadingView text={t("Understanding the change…")} /> : null}
-      {failure ? (
-        <ThemedText variant="small" color="statusError">
-          {failure}
-        </ThemedText>
-      ) : null}
-      {proposal ? (
-        <View style={styles.list}>
-          {changedFields.map((field) => (
-            <ThemedText key={field} variant="body" testID={`change-diff-${field}`}>
-              {enumLabel(field)}: {changeValue(field, proposal.beforeSnapshot?.[field])} →{' '}
-              {changeValue(field, proposal.afterSnapshot?.[field])}
-            </ThemedText>
-          ))}
-          {!valid
-            ? (proposal.validationResult?.errors ?? []).map((error) => (
-                <ThemedText key={error} variant="small" color="statusWarning">
-                  {systemMessage(error)}
-                </ThemedText>
-              ))
-            : null}
-          {editing ? <ProposalFields values={changes ?? proposal.requestedChanges} onChange={setChanges} prefix="change-field" /> : null}
-          <Button title={t('Edit')} variant="secondary" onPress={() => setEditing(true)} testID="change-edit" />
-          {valid || editing ? (
-            <Button
-              title={t("Confirm change")}
-              onPress={onConfirm}
-              loading={confirm.isPending}
-              testID="change-confirm"
-              style={styles.stretch}
-            />
-          ) : null}
-          <Button
-            title={t("Reject")}
-            variant="ghost"
-            onPress={onReject}
-            loading={reject.isPending}
-            testID="change-reject"
-          />
-        </View>
-      ) : null}
-    </Card>
   );
 }
 

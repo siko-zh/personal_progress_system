@@ -19,7 +19,6 @@ import {
   useRestoreGoal,
   useToggleTask,
 } from './use-goals';
-import { useAiAssistantAvailable } from '@/features/ai/availability';
 import { useGoalHabits } from '@/features/habits/use-habits';
 import type { AreaHistoryDto } from '@/features/progress/use-history';
 import { useHistory } from '@/features/progress/use-history';
@@ -205,7 +204,6 @@ function GoalCard({
 }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
-  const aiAvailable = useAiAssistantAvailable();
   const theme = useTheme();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -303,16 +301,6 @@ function GoalCard({
               }
               testID={`add-goal-habit-${goal.id}`}
             />
-            {aiAvailable ? (
-              <Button
-                title={t("Describe in words")}
-                variant="ghost"
-                onPress={() =>
-                  router.push(`/ai-habit?${new URLSearchParams({ goalId: goal.id }).toString()}`)
-                }
-                testID={`ai-goal-habit-${goal.id}`}
-              />
-            ) : null}
           </View>
 
           <TrackTasks goalId={goal.id} />

@@ -2,7 +2,6 @@ import { act, fireEvent, waitFor } from '@testing-library/react-native';
 
 import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import { useLocaleStore } from '@/store/locale';
-import { mockAiRelay } from '@/testing/ai-relay';
 import { renderWithClient } from '@/testing/render';
 import { HabitEditScreen } from './habit-edit-screen';
 
@@ -101,44 +100,6 @@ describe('HabitEditScreen', () => {
 
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(await data.repositories.planning.getHabit('habit-1')).toMatchObject({ active: false });
-  });
-
-  it('proposes and confirms a natural-language change', async () => {
-    const data = await seedHabit();
-    mockAiRelay(() => ({ changes: { normalTarget: 90 } }));
-
-    const { findByTestId } = await renderWithClient(<HabitEditScreen />);
-
-    fireEvent.changeText(await findByTestId('habit-change-input'), 'Make it 90 minutes');
-    fireEvent.press(await findByTestId('habit-change-submit'));
-
-    expect(await findByTestId('change-diff-normalTarget')).toBeOnTheScreen();
-    fireEvent.press(await findByTestId('change-edit'));
-    fireEvent.changeText(await findByTestId('change-field-normalTarget'), '95');
-    fireEvent.press(await findByTestId('change-confirm'));
-
-    await waitFor(() => expect(mockBack).toHaveBeenCalled());
-    expect(await data.repositories.planning.getHabit('habit-1')).toMatchObject({ normalTarget: 95 });
-    expect((await data.repositories.tracking.listHabitEntries('habit-1')).map((entry) => entry.value)).toEqual([60, 25]);
-  });
-
-  it('rejects a stale natural-language change instead of overwriting a newer edit', async () => {
-    const data = await seedHabit();
-    mockAiRelay(() => ({ changes: { normalTarget: 90 } }));
-    const { findByText, findByTestId } = await renderWithClient(<HabitEditScreen />);
-
-    fireEvent.changeText(await findByTestId('habit-change-input'), 'Make it 90 minutes');
-    fireEvent.press(await findByTestId('habit-change-submit'));
-    expect(await findByTestId('change-diff-normalTarget')).toBeOnTheScreen();
-
-    await data.repositories.planning.updateHabit('habit-1', { normalTarget: 75 });
-    fireEvent.press(await findByTestId('change-confirm'));
-
-    expect(
-      await findByText('The habit changed after this proposal was created. Request a new proposal.'),
-    ).toBeOnTheScreen();
-    expect(mockBack).not.toHaveBeenCalled();
-    expect(await data.repositories.planning.getHabit('habit-1')).toMatchObject({ normalTarget: 75 });
   });
 
   it('moves a daily habit to chosen weekdays and records the revision', async () => {

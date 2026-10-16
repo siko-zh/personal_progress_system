@@ -9,6 +9,7 @@ import {
 } from './model';
 import {
   proposeHabitChange,
+  validateAssistantRoute,
   selectHabitsForPlan,
   validateAvailabilityProposal,
   validateHabitChange,
@@ -276,5 +277,17 @@ describe('AI relay adapter', () => {
     expect(() => createRelayModel('http://relay.example')).toThrow(AiUnavailableError);
     expect(() => createRelayModel('file:///tmp/relay')).toThrow(AiUnavailableError);
     expect(() => createRelayModel('http://127.0.0.1:8787')).not.toThrow();
+  });
+});
+
+describe('assistant routing', () => {
+  it('accepts only known actions and a change of a habit that exists', () => {
+    const ids = ['habit-1'];
+    expect(validateAssistantRoute('{"action":"plan","horizonDays":7}', ids)).toEqual({ action: 'plan', habitId: null, horizonDays: 7 });
+    expect(validateAssistantRoute('{"action":"CREATE_HABIT","horizonDays":3}', ids)).toEqual({ action: 'create_habit', habitId: null, horizonDays: 1 });
+    expect(validateAssistantRoute('{"action":"change_habit","habitId":"habit-1"}', ids)).toEqual({ action: 'change_habit', habitId: 'habit-1', horizonDays: 1 });
+    expect(validateAssistantRoute('{"action":"change_habit","habitId":"invented"}', ids)).toEqual({ action: 'unknown', habitId: null, horizonDays: 1 });
+    expect(() => validateAssistantRoute('{"action":"delete_everything"}', ids)).toThrow(InvalidAiProposalError);
+    expect(() => validateAssistantRoute('not json', ids)).toThrow(InvalidAiProposalError);
   });
 });

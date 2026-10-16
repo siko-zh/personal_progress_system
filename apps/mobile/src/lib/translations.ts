@@ -356,5 +356,13 @@ export const ru: Record<string, string> = {
   'Check and save': 'Проверить и сохранить', 'Turn off and remove the key': 'Выключить и удалить ключ', 'Close': 'Закрыть',
   'API key': 'API-ключ', 'Saved. Enter a new key to replace it': 'Сохранён. Введите новый, чтобы заменить', 'Service address': 'Адрес сервиса', 'Model': 'Модель',
   'The exact model name from your provider console, e.g. mimo-v2.6-pro': 'Точное имя модели из консоли провайдера, например mimo-v2.6-pro',
+  // Assistant (AST001)
+  'Assistant': 'Ассистент', 'What can I help with?': 'Чем помочь?', 'Your request': 'Ваш запрос', 'Send': 'Отправить',
+  'Thinking…': 'Думаю…', 'Done.': 'Готово.', 'Dismissed. Nothing changed.': 'Отклонено. Ничего не изменилось.',
+  'Ask in your own words: a habit, free time, a plan': 'Своими словами: привычка, свободное время, план',
+  'Your request and the names and targets of your habits go to the AI service. History and the rest of your data stay on this device. Nothing changes until you apply it.': 'Запрос и названия с целями ваших привычек уходят в сервис ИИ. История и остальные данные остаются на устройстве. Ничего не меняется, пока вы не примените предложение.',
+  'I can create a habit, note your free time, plan your day or week, or change a habit. Try one of the examples.': 'Я могу создать привычку, записать свободное время, спланировать день или неделю и изменить привычку. Попробуйте один из примеров.',
+  'I want to read 20 minutes every evening': 'Хочу читать по 20 минут каждый вечер', 'On weekdays I am free after 18:00': 'По будням свободен после 18:00',
+  'Find time today for my habits': 'Найди сегодня время для моих привычек', 'Make reading 30 minutes': 'Сделай чтение по 30 минут',
   'The AI service rejected the key or the model name. Check them in AI settings.': 'Сервис ИИ не принял ключ или имя модели. Проверьте их в настройках ИИ.',
 };

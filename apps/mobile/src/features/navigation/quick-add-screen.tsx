@@ -75,6 +75,15 @@ export function QuickAddScreen() {
           onPress={() => act(() => router.push('/focus/new' as Href))}
           testID="quick-start-focus"
         />
+        {aiAvailable ? (
+          <QuickAction
+            title={t('Assistant')}
+            detail={t('Ask in your own words: a habit, free time, a plan')}
+            icon="sparkles-outline"
+            onPress={() => act(() => router.push('/assistant' as Href))}
+            testID="quick-assistant"
+          />
+        ) : null}
         <QuickAction
           title={t('Add habit')}
           detail={t('A small regular action in a track')}
@@ -105,11 +114,7 @@ export function QuickAddScreen() {
         />
         <QuickAction
           title={t('Set free time')}
-          detail={
-            aiAvailable
-              ? t('When you can work — by hand or in your own words')
-              : t('Set when you can work during the week')
-          }
+          detail={t('Set when you can work during the week')}
           icon="hourglass-outline"
           onPress={() => act(() => router.push('/ai-availability'))}
           testID="quick-ask-pps"

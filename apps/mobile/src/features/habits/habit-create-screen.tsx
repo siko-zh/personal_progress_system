@@ -10,7 +10,6 @@ import { SheetScreen } from '@/components/ui/sheet';
 import { LoadingView } from '@/components/ui/states';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
-import { useAiAssistantAvailable } from '@/features/ai/availability';
 import { habitMinuteDefaults } from '@/features/profile/session-defaults';
 import { useProfile } from '@/features/profile/use-profile';
 import { hapticSuccess } from '@/lib/haptics';
@@ -35,7 +34,6 @@ export function HabitCreateScreen() {
 
 function HabitCreateForm({ defaults }: { defaults: { normal: number; minimum: number } }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
-  const aiAvailable = useAiAssistantAvailable();
   useTranslation();
   const router = useRouter();
   const { goalId, areaId, title, normal, minimum } = useLocalSearchParams<{
@@ -120,21 +118,6 @@ function HabitCreateForm({ defaults }: { defaults: { normal: number; minimum: nu
         <ThemedText variant="small" color="statusError">
           {serverError}
         </ThemedText>
-      ) : null}
-      {aiAvailable ? (
-        <Button
-          title={t("Describe in words")}
-          variant="secondary"
-          onPress={() =>
-            router.push(
-              `/ai-habit?${new URLSearchParams({
-                ...(goalId ? { goalId } : {}),
-                ...(areaId ? { areaId } : {}),
-              }).toString()}`,
-            )
-          }
-          testID="habit-ai"
-        />
       ) : null}
     </SheetScreen>
   );
