@@ -91,6 +91,11 @@ keyboard or real-device observation.
 
 ## Current-tree web evidence
 
+> Historical (APS009, 2026-10-11). The auth shell shown below was removed with
+> the accountless onboarding (LF007). Current web evidence is the QA001
+> re-check: `docs/qa/ux-audit-2026-10-recheck.md` and its `qa001-*.png`
+> screenshots.
+
 The unauthenticated shell was rendered from the current Expo Web export in
 headless Chrome. Each run used a fresh browser context with an explicit locale,
 colour scheme, viewport and motion preference. All four runs had matching
