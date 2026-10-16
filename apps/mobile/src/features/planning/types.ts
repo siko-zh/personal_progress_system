@@ -65,6 +65,25 @@ export type PlaceActionInput = {
   startTime: string;
 };
 
+/** What the scheduling screen needs for one day: length, free windows, current time. */
+export type ScheduleDraftDto = {
+  title: string;
+  /** The day shown: the requested one, else the task's planned day, else today. */
+  date: string;
+  today: string;
+  /** Planned length; a habit is planned at `version`. */
+  minutes: number;
+  version: 'NORMAL' | 'MINIMUM';
+  /** A time habit's shorter minimum, offered when it differs from `minutes`. */
+  minimumMinutes: number | null;
+  /** Free time of `date` left after busy time and other plans. */
+  windows: { startTime: string; endTime: string }[];
+  /** Minute of `date` already passed (0 for a future day). */
+  notBefore: number;
+  /** A planned task's current start, when it is moved. */
+  current: { date: string; startTime: string } | null;
+};
+
 export type PlacementOptionDto = {
   kind: 'habit' | 'task';
   id: string;

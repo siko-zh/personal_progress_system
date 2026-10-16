@@ -143,7 +143,7 @@ describe('Week schedule', () => {
 
     expect(await screen.findByTestId('commitment-title')).toHaveDisplayValue('Работа');
     await act(async () => fireEvent.press(screen.getByText('Один раз')));
-    await type(screen, 'commitment-date', '2026-10-19');
+    await press(screen, 'commitment-date-2026-10-19');
     await press(screen, 'commitment-save');
 
     await waitFor(async () =>

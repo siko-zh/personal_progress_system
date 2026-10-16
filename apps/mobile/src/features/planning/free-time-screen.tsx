@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SheetScreen } from '@/components/ui/sheet';
 import { LoadingView } from '@/components/ui/states';
-import { TextField } from '@/components/ui/text-field';
+import { TimeField } from '@/components/ui/time-field';
 import { errorMessage } from '@/lib/i18n';
 import type { LocalAvailabilityKind, LocalAvailabilityRule } from '@/local-data/planning';
 import { useLocaleStore } from '@/store/locale';
@@ -106,12 +106,12 @@ function FreeTimeForm({ rule }: { rule?: LocalAvailabilityRule }) {
       <View style={styles.row}>
         <View style={styles.flex}>
           <Controller control={control} name="startTime" render={({ field }) => (
-            <TextField label={copy.startTime} value={field.value} onChangeText={field.onChange} error={errors.startTime?.message} testID="free-time-start" />
+            <TimeField label={copy.startTime} value={field.value} onChangeText={field.onChange} error={errors.startTime?.message} testID="free-time-start" />
           )} />
         </View>
         <View style={styles.flex}>
           <Controller control={control} name="endTime" render={({ field }) => (
-            <TextField label={copy.endTime} value={field.value} onChangeText={field.onChange} error={errors.endTime?.message} testID="free-time-end" />
+            <TimeField label={copy.endTime} value={field.value} onChangeText={field.onChange} error={errors.endTime?.message} testID="free-time-end" />
           )} />
         </View>
       </View>

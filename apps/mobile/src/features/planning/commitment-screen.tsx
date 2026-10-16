@@ -11,14 +11,15 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SheetScreen } from '@/components/ui/sheet';
 import { LoadingView } from '@/components/ui/states';
 import { TextField } from '@/components/ui/text-field';
+import { TimeField } from '@/components/ui/time-field';
 import { ThemedText } from '@/components/themed-text';
-import { localDateToday } from '@/lib/date';
 import type { LocalFixedCommitment } from '@/local-data/planning';
 import { isoDayOfWeek } from '@/local-data/time';
 import { useLocaleStore } from '@/store/locale';
 import { getPlanningCopy } from './copy';
+import { DateChips } from './date-chips';
 import { DayChips } from './day-chips';
-import { useDeleteBusyTime, useSaveBusyTime, useWeekSchedule } from './use-planning';
+import { useDeleteBusyTime, usePlanningToday, useSaveBusyTime, useWeekSchedule } from './use-planning';
 
 const createSchema = (copy: ReturnType<typeof getPlanningCopy>) => z.object({
   title: z.string().trim().min(1, copy.titleRequired).max(255),
@@ -34,23 +35,24 @@ export function CommitmentScreen() {
   const params = useLocalSearchParams<{ date?: string; id?: string }>();
   const copy = getPlanningCopy(useLocaleStore((state) => state.locale));
   const schedule = useWeekSchedule();
+  const today = usePlanningToday();
   const found = params.id ? schedule.data?.commitments.find((item) => item.id === params.id) : undefined;
   // A deleted block stays on screen until the screen closes.
   const [last, setLast] = useState(found);
   if (found && found !== last) setLast(found);
   const commitment = found ?? last;
-  if (params.id && !commitment) {
+  if (!today.data || (params.id && !commitment)) {
     // Cached data can miss a just-added block until the refetch lands.
     return (
       <SheetScreen eyebrow={copy.busyTime} title={copy.busyTimeTitle}>
-        {schedule.isFetching ? <LoadingView /> : <ThemedText color="textSecondary">{copy.notInSchedule}</ThemedText>}
+        {!today.data || schedule.isFetching ? <LoadingView /> : <ThemedText color="textSecondary">{copy.notInSchedule}</ThemedText>}
       </SheetScreen>
     );
   }
-  return <CommitmentForm key={commitment?.id ?? 'new'} commitment={commitment} date={params.date ?? localDateToday()} />;
+  return <CommitmentForm key={commitment?.id ?? 'new'} commitment={commitment} today={today.data} date={params.date ?? today.data} />;
 }
 
-function CommitmentForm({ commitment, date }: { commitment?: LocalFixedCommitment; date: string }) {
+function CommitmentForm({ commitment, today, date }: { commitment?: LocalFixedCommitment; today: string; date: string }) {
   const router = useRouter();
   const copy = getPlanningCopy(useLocaleStore((state) => state.locale));
   const save = useSaveBusyTime(commitment?.id);
@@ -118,18 +120,18 @@ function CommitmentForm({ commitment, date }: { commitment?: LocalFixedCommitmen
         />
       ) : (
         <Controller control={control} name="date" render={({ field }) => (
-          <TextField label={copy.date} value={field.value} onChangeText={field.onChange} error={errors.date?.message} testID="commitment-date" />
+          <DateChips from={today} count={14} value={field.value} onChange={field.onChange} testID="commitment-date" />
         )} />
       )}
       <View style={styles.row}>
         <View style={styles.flex}>
           <Controller control={control} name="startTime" render={({ field }) => (
-            <TextField label={copy.startTime} value={field.value} onChangeText={field.onChange} error={errors.startTime?.message} testID="commitment-start" />
+            <TimeField label={copy.startTime} value={field.value} onChangeText={field.onChange} error={errors.startTime?.message} testID="commitment-start" />
           )} />
         </View>
         <View style={styles.flex}>
           <Controller control={control} name="endTime" render={({ field }) => (
-            <TextField label={copy.endTime} value={field.value} onChangeText={field.onChange} error={errors.endTime?.message} testID="commitment-end" />
+            <TimeField label={copy.endTime} value={field.value} onChangeText={field.onChange} error={errors.endTime?.message} testID="commitment-end" />
           )} />
         </View>
       </View>

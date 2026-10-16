@@ -1,4 +1,4 @@
-import { localTimeOf } from '@/local-data/time';
+import { localTimeOf, minutesOfDay, timeOfDay } from '@/local-data/time';
 
 export function formatPlanningTime(value: string, locale: string, timezone?: string): string {
   const localTime = /^(\d{2}):(\d{2})/.exec(value);
@@ -28,6 +28,18 @@ export function dayAxisTop(minutes: number, startHour: number): number {
 
 export function dayAxisHeight(startHour: number, endHour: number): number {
   return (endHour - startHour) * DAY_AXIS.hourHeight + DAY_AXIS.inset * 2;
+}
+
+/**
+ * The earliest start in each free window that fits `minutes`, not before
+ * `notBefore` (rounded up to 5 minutes): ["18:30", "20:00"].
+ */
+export function fittingStarts(windows: readonly { startTime: string; endTime: string }[], minutes: number, notBefore = 0): string[] {
+  const earliest = Math.ceil(notBefore / 5) * 5;
+  return windows.flatMap((window) => {
+    const start = Math.max(minutesOfDay(window.startTime), earliest);
+    return start + minutes <= minutesOfDay(window.endTime) ? [timeOfDay(start)] : [];
+  });
 }
 
 /** Placement on the axis snaps to quarter hours. */

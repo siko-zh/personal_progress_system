@@ -38,6 +38,7 @@ import type {
   PlanningCalendarDto,
   PlanProposalDto,
   ScheduleActionInput,
+  ScheduleDraftDto,
   UnscheduledHabitDto,
 } from './types';
 
@@ -306,6 +307,45 @@ function habitPlacement(habit: LocalHabit): { minutes: number; targetVersion: Sc
     return { minutes: habit.minimumTarget, targetVersion: 'MINIMUM' };
   }
   return { minutes: habit.normalTarget ?? NON_TIME_SLOT_MINUTES, targetVersion: 'NORMAL' };
+}
+
+/** Length, free windows and the current time for choosing when a habit or task happens. */
+export async function loadScheduleDraft(
+  context: LocalDataContext,
+  input: { taskId?: string; habitId?: string; date: string | null },
+): Promise<ScheduleDraftDto> {
+  const constraints = await loadConstraints(context);
+  const { planning } = context.repositories;
+  const { timezone } = constraints;
+  const now = context.clock();
+  const today = localDateOf(now, timezone);
+  const task = input.taskId ? await planning.getTask(input.taskId) : null;
+  if (input.taskId && !task) throw new LocalPlanningEntityNotFoundError('Task', input.taskId);
+  const current = task?.scheduledStart
+    ? { date: localDateOf(task.scheduledStart, timezone), startTime: localTimeOf(task.scheduledStart, timezone) }
+    : null;
+  const date = input.date ?? (current && current.date >= today ? current.date : today);
+  assertDateOrder(date, null);
+  const day = {
+    date,
+    today,
+    windows: freeWindows(date, constraints, task?.id ?? null).map(({ startTime, endTime }) => ({ startTime, endTime })),
+    notBefore: date === today ? minutesOfDay(localTimeOf(now, timezone)) : 0,
+    current,
+  };
+  if (task) return { ...day, title: task.title, minutes: taskMinutes(task), version: 'NORMAL', minimumMinutes: null };
+
+  const habit = await planning.getHabit(input.habitId ?? '');
+  if (!habit) throw new LocalPlanningEntityNotFoundError('Habit', input.habitId ?? '');
+  const { minutes, targetVersion } = habitPlacement(habit);
+  const minimum = targetVersion === 'NORMAL' ? taskMinimum(habit, minutes) : null;
+  return {
+    ...day,
+    title: habit.title,
+    minutes,
+    version: targetVersion,
+    minimumMinutes: minimum !== null && minimum < minutes ? minimum : null,
+  };
 }
 
 /** Habits and tasks without a time that can be put on a chosen time of the Calendar. */

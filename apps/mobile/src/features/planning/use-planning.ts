@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { invalidateLocalQueries, withLocalData } from '@/local-data/access';
 import type { LocalAvailabilityKind, LocalAvailabilityRule, LocalFixedCommitment } from '@/local-data/planning';
@@ -9,6 +9,7 @@ import {
   loadPlacementOptions,
   loadPlanningCalendar,
   loadPlanningToday,
+  loadScheduleDraft,
   placeAction,
   rejectPlanProposal,
   scheduleAction,
@@ -21,6 +22,7 @@ import type {
   PlanProposalDto,
   PlanningCalendarDto,
   ScheduleActionInput,
+  ScheduleDraftDto,
 } from './types';
 
 export function usePlanningCalendar(from: string, to: string) {
@@ -107,6 +109,15 @@ export function useDeleteBusyTime() {
     mutationFn: (id: string) =>
       withLocalData(({ repositories: { planning } }) => planning.deleteFixedCommitment(id)),
     onSuccess: () => invalidateLocalQueries(queryClient),
+  });
+}
+
+/** The previous day stays on screen while another day loads. */
+export function useScheduleDraft(input: { taskId?: string; habitId?: string; date: string | null }) {
+  return useQuery({
+    queryKey: ['planning', 'schedule-draft', input.taskId, input.habitId, input.date],
+    queryFn: (): Promise<ScheduleDraftDto> => withLocalData((context) => loadScheduleDraft(context, input)),
+    placeholderData: keepPreviousData,
   });
 }
 

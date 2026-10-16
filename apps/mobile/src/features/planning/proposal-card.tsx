@@ -3,9 +3,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { TextField } from '@/components/ui/text-field';
+import { TIME_PATTERN, TimeField } from '@/components/ui/time-field';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { minutesOfDay, timeOfDay } from '@/local-data/time';
 import { errorMessage, systemMessage } from '@/lib/i18n';
 import { localeTag, useLocaleStore } from '@/store/locale';
 import { getPlanningCopy } from './copy';
@@ -97,12 +98,19 @@ export function ProposalCard({ proposal, applying, rejecting, error, onApply, on
             </View>
             {editing ? (
               <View style={styles.editor} testID={`proposal-editor-${candidate.id}`}>
-                <TextField label={copy.date} value={draft.date} onChangeText={(date) => updateDraft(candidate.id, { date })} />
-                <View style={styles.row}>
-                  <View style={styles.flex}><TextField label={copy.startTime} value={draft.startTime} onChangeText={(startTime) => updateDraft(candidate.id, { startTime })} /></View>
-                  <View style={styles.flex}><TextField label={copy.endTime} value={draft.endTime} onChangeText={(endTime) => updateDraft(candidate.id, { endTime })} /></View>
-                </View>
-                <ThemedText variant="caption" color="textTertiary">{copy.preserveDuration(candidate.durationMinutes)}</ThemedText>
+                <TimeField
+                  label={copy.startTime}
+                  value={draft.startTime}
+                  // The slot keeps its length: the end follows the start.
+                  onChangeText={(startTime) => updateDraft(candidate.id, {
+                    startTime,
+                    ...(TIME_PATTERN.test(startTime)
+                      ? { endTime: timeOfDay(minutesOfDay(startTime) + candidate.durationMinutes) }
+                      : {}),
+                  })}
+                  hint={copy.lengthUntil(candidate.durationMinutes, draft.endTime)}
+                  testID={`proposal-start-${candidate.id}`}
+                />
               </View>
             ) : null}
           </View>

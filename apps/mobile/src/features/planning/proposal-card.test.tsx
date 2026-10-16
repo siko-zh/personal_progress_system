@@ -37,12 +37,9 @@ describe('ProposalCard', () => {
       fireEvent.press(within(getByTestId('proposal-slot-slot-1')).getByRole('button', { name: 'Edit' }));
     });
     const editor = within(await findByTestId('proposal-editor-slot-1'));
-    const start = editor.getByDisplayValue('14:00');
-    const end = editor.getByDisplayValue('15:00');
-    await act(async () => {
-      fireEvent.changeText(start, '15:00');
-      fireEvent.changeText(end, '16:00');
-    });
+    // Only the start is typed ("1500" → "15:00"); the slot keeps its hour.
+    await act(async () => fireEvent.changeText(editor.getByDisplayValue('14:00'), '1500'));
+    expect(editor.getByText('60 min · until 16:00')).toBeOnTheScreen();
     fireEvent.press(getByTestId('proposal-apply-selected-proposal-1'));
 
     expect(onApply).toHaveBeenCalledWith({
