@@ -276,7 +276,7 @@ export function ProgressScreen() {
             testID="open-profile"
             style={[styles.settingsButton, { borderColor: theme.colors.separator, borderRadius: theme.radius.full }]}
           >
-            <Ionicons name="settings-outline" size={21} color={theme.colors.textSecondary} />
+            <Ionicons name="person-outline" size={22} color={theme.colors.textPrimary} />
           </Pressable>
         </View>
 

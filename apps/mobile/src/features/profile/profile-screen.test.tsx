@@ -46,11 +46,13 @@ describe('ProfileScreen', () => {
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
-  it('shows system counts', async () => {
-    const { findByText } = await renderProfile();
+  it('shows system counts and opens the tracks from their count', async () => {
+    const { findByText, findByTestId } = await renderProfile();
 
-    expect(await findByText('Tracks')).toBeOnTheScreen();
+    expect(await findByText('Tracks ›')).toBeOnTheScreen();
     expect(await findByText('Habits')).toBeOnTheScreen();
+    fireEvent.press(await findByTestId('profile-open-tracks'));
+    expect(mockPush).toHaveBeenCalledWith('/goals');
   });
 
   it('switches the theme mode', async () => {

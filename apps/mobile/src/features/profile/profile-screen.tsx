@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ActionRow } from '@/components/ui/action-row';
+import { BackButton } from '@/components/ui/back-button';
 import { ErrorView } from '@/components/ui/states';
 import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { OptionRow } from '@/components/option-row';
@@ -113,6 +114,7 @@ export function ProfileScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.list}>
+        <BackButton />
         <View
           style={[
             styles.identity,
@@ -139,7 +141,15 @@ export function ProfileScreen() {
             </ThemedText>
           </View>
           <View style={[styles.stats, { borderTopColor: theme.colors.separator }]}>
-            <View style={styles.stat}><ThemedText variant="metric">{goalCount}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Tracks")}</ThemedText></View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${goalCount} ${t("Tracks")}`}
+              onPress={() => router.push('/goals')}
+              style={({ pressed }) => [styles.stat, pressed && styles.pressed]}
+              testID="profile-open-tracks">
+              <ThemedText variant="metric" color="accentPrimary">{goalCount}</ThemedText>
+              <ThemedText variant="caption" color="accentPrimary">{t("Tracks")} ›</ThemedText>
+            </Pressable>
             <View style={styles.stat}><ThemedText variant="metric">{habitCount}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Habits")}</ThemedText></View>
           </View>
         </View>
@@ -233,6 +243,7 @@ export function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  pressed: { opacity: 0.6 },
   list: { gap: 32, paddingBottom: 48 },
   identity: { gap: 16, padding: 20, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   identityMark: { width: 56, height: 56, borderRadius: 28, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },

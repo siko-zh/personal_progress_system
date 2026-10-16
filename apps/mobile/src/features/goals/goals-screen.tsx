@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/design';
 import { ErrorView } from '@/components/ui/states';
@@ -430,6 +431,7 @@ export function GoalsScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.list}>
+        <BackButton />
         <View style={styles.header}>
           <View style={styles.headerCopy}>
             <ThemedText variant="section" color="accentPrimary">{t("Tracks")}</ThemedText>

@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { EmptyView, ErrorView } from '@/components/ui/states';
 import { LoadingSkeleton } from '@/components/ui/skeleton';
@@ -123,6 +124,7 @@ export function HistoryScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.list}>
+        <BackButton />
         <View style={styles.header}>
           <View>
             <ThemedText variant="title">{t("History")}</ThemedText>

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Screen } from '@/components/ui/screen';
@@ -285,6 +286,7 @@ export function HabitEditScreen() {
   return (
     <Screen>
       <FormScrollView contentContainerStyle={styles.list} contentStyle={styles.content}>
+        <BackButton />
         <HabitSummary habit={habit.data} entries={entryList} />
 
         <View style={styles.historySection}>

@@ -9,6 +9,8 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      // Back from Tracks or Profile returns to the tab they were opened from.
+      backBehavior="history"
       tabBar={(props) => <AdaptiveTabBar {...props} />}
       screenOptions={{
         headerShown: false,
