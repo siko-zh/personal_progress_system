@@ -17,7 +17,7 @@ import type { StartSessionTarget } from '@/features/today/use-today';
 import { aiAssistantAvailable } from '@/features/ai/availability';
 import { habitTargetMeta } from '@/features/habits/target-label';
 import { getPlanningCopy } from './copy';
-import { formatPlanningTime, planningMinutes } from './time';
+import { DAY_AXIS, dayAxisHeight, dayAxisTop, formatPlanningTime, planningMinutes } from './time';
 import { ProposalCard } from './proposal-card';
 import type { CalendarDayDto, PlanProposalDto } from './types';
 import { useApplyPlanProposal, useBuildPlan, usePlanningCalendar, usePlanningToday, useRejectPlanProposal, useUnscheduleAction } from './use-planning';
@@ -102,7 +102,7 @@ function DayTimeline({ day, onStart, timezone }: { day: CalendarDayDto; onStart:
   </View>;
 }
 
-const HOUR_HEIGHT = 72;
+const NOW_LINE_HEIGHT = 18;
 
 function VerticalDayTimeline({
   day,
@@ -126,13 +126,14 @@ function VerticalDayTimeline({
   const latest = Math.max(...ends, isToday ? nowMinutes : 21 * 60);
   const startHour = Math.max(0, Math.min(8, Math.floor(earliest / 60) - 1));
   const endHour = Math.min(24, Math.max(21, Math.ceil(latest / 60) + 1));
-  const axisHeight = (endHour - startHour) * HOUR_HEIGHT;
   const hours = Array.from({ length: endHour - startHour + 1 }, (_, index) => startHour + index);
+  // The rule is centred in its row, so the row starts half a row above the current minute.
+  const nowTop = dayAxisTop(nowMinutes, startHour) - NOW_LINE_HEIGHT / 2;
 
   return (
-    <View style={[styles.dayAxis, { height: axisHeight }]} testID="calendar-day-axis">
+    <View style={[styles.dayAxis, { height: dayAxisHeight(startHour, endHour) }]} testID="calendar-day-axis">
       {hours.map((hour) => (
-        <View key={hour} style={[styles.hourLine, { top: (hour - startHour) * HOUR_HEIGHT, borderColor: theme.colors.separator }]}>
+        <View key={hour} style={[styles.hourLine, { top: dayAxisTop(hour * 60, startHour), borderColor: theme.colors.separator }]} testID={`calendar-hour-${hour}`}>
           <ThemedText variant="caption" color="textTertiary" style={styles.hourLabel}>
             {String(hour).padStart(2, '0')}:00
           </ThemedText>
@@ -142,8 +143,8 @@ function VerticalDayTimeline({
         const start = planningMinutes(item.start);
         const end = planningMinutes(item.end);
         if (start === null || end === null || end <= start) return null;
-        const top = ((start - startHour * 60) / 60) * HOUR_HEIGHT;
-        const height = Math.max(34, ((end - start) / 60) * HOUR_HEIGHT - 4);
+        const top = dayAxisTop(start, startHour);
+        const height = Math.max(34, ((end - start) / 60) * DAY_AXIS.hourHeight - 4);
         const colors = item.kind === 'action'
           ? { backgroundColor: theme.colors.accentSoft, borderColor: theme.colors.accentPrimary }
           : item.kind === 'fixed'
@@ -167,7 +168,7 @@ function VerticalDayTimeline({
       {isToday && nowMinutes >= startHour * 60 && nowMinutes <= endHour * 60 ? (
         <View
           accessibilityLabel={copy.currentTime}
-          style={[styles.nowLine, { top: ((nowMinutes - startHour * 60) / 60) * HOUR_HEIGHT }]}
+          style={[styles.nowLine, { top: nowTop }]}
           testID="calendar-now-line">
           <View style={[styles.nowDot, { backgroundColor: theme.colors.accentPrimary }]} />
           <View style={[styles.nowRule, { backgroundColor: theme.colors.accentPrimary }]} />
@@ -423,12 +424,12 @@ const styles = StyleSheet.create({
   dayNavigationTitle: { flex: 1, textAlign: 'center' },
   dayAxis: { position: 'relative', overflow: 'hidden' },
   hourLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth },
-  hourLabel: { width: 52, marginTop: -8 },
+  hourLabel: { width: 52, marginTop: -DAY_AXIS.labelOffset },
   calendarBlock: { position: 'absolute', left: 62, right: 0, borderLeftWidth: 3, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' },
-  nowLine: { position: 'absolute', left: 52, right: 0, height: 18, flexDirection: 'row', alignItems: 'center', gap: 5, zIndex: 2 },
+  nowLine: { position: 'absolute', left: 52, right: 0, height: NOW_LINE_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 5, zIndex: 2 },
   nowDot: { width: 9, height: 9, borderRadius: 5 },
   nowRule: { height: 2, flex: 1 },
-  axisEmpty: { position: 'absolute', left: 62, top: 20 },
+  axisEmpty: { position: 'absolute', left: 62, top: DAY_AXIS.inset + 20 },
   weekList: { gap: 10 },
   weekDay: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 14, gap: 5 },
   weekDayHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },

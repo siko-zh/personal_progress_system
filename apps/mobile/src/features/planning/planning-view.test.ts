@@ -1,4 +1,16 @@
-import { formatPlanningTime, planningMinutes } from './time';
+import { DAY_AXIS, dayAxisHeight, dayAxisTop, formatPlanningTime, planningMinutes } from './time';
+
+describe('day axis layout', () => {
+  it('leaves room for the first and the last hour label', () => {
+    // An 08:00–21:00 axis: labels are centred on their lines.
+    const firstLabelTop = dayAxisTop(8 * 60, 8) - DAY_AXIS.labelOffset;
+    const lastLabelBottom = dayAxisTop(21 * 60, 8) + DAY_AXIS.labelOffset;
+
+    expect(firstLabelTop).toBeGreaterThanOrEqual(0);
+    expect(lastLabelBottom).toBeLessThanOrEqual(dayAxisHeight(8, 21));
+    expect(dayAxisTop(9 * 60 + 30, 8) - dayAxisTop(8 * 60, 8)).toBe(1.5 * DAY_AXIS.hourHeight);
+  });
+});
 
 describe('formatPlanningTime', () => {
   it('keeps local-time values compact', () => {

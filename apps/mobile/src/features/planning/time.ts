@@ -14,6 +14,22 @@ export function formatPlanningTime(value: string, locale: string, timezone?: str
   });
 }
 
+/**
+ * Vertical layout of the Calendar day axis. Hour labels sit centred on their
+ * line, so the axis keeps `inset` above the first hour and below the last one;
+ * without it the axis clips half of both labels.
+ */
+export const DAY_AXIS = Object.freeze({ hourHeight: 72, inset: 14, labelOffset: 8 });
+
+/** Distance from the top of the axis to a local minute of the day. */
+export function dayAxisTop(minutes: number, startHour: number): number {
+  return DAY_AXIS.inset + ((minutes - startHour * 60) / 60) * DAY_AXIS.hourHeight;
+}
+
+export function dayAxisHeight(startHour: number, endHour: number): number {
+  return (endHour - startHour) * DAY_AXIS.hourHeight + DAY_AXIS.inset * 2;
+}
+
 export function planningMinutes(value: string, timezone?: string): number | null {
   const localTime = /^(\d{2}):(\d{2})/.exec(value);
   if (localTime) return Number(localTime[1]) * 60 + Number(localTime[2]);

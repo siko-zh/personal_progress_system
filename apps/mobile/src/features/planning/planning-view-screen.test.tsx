@@ -50,6 +50,9 @@ describe('PlanningView calendar modes', () => {
     const { findByTestId, getByTestId, client, unmount } = await renderPlanningView();
 
     expect(await findByTestId('calendar-day-axis')).toBeOnTheScreen();
+    // Free time starts at 08:00, so the axis opens at 07:00, below its top edge:
+    // the first label is not cut in half.
+    expect(await findByTestId('calendar-hour-7')).toHaveStyle({ top: 14 });
     expect(await findByTestId('calendar-now-line')).toBeOnTheScreen();
     expect(await findByTestId('calendar-block-task-1')).toHaveProp('hitSlop', {
       top: 7,
