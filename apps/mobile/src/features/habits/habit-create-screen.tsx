@@ -12,6 +12,7 @@ import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { habitMinuteDefaults } from '@/features/profile/session-defaults';
 import { useProfile } from '@/features/profile/use-profile';
+import { TrackChips, useTrackChoice } from '@/features/goals/track-chips';
 import { hapticSuccess } from '@/lib/haptics';
 import { useCreateHabit } from './use-habits';
 import { HabitAdvancedFields, HabitTargetFields } from './habit-settings-fields';
@@ -36,14 +37,14 @@ function HabitCreateForm({ defaults }: { defaults: { normal: number; minimum: nu
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const router = useRouter();
-  const { goalId, areaId, title, normal, minimum } = useLocalSearchParams<{
+  const { goalId, title, normal, minimum } = useLocalSearchParams<{
     goalId?: string;
-    areaId?: string;
     title?: string;
     normal?: string;
     minimum?: string;
   }>();
   const createHabit = useCreateHabit();
+  const [trackId, setTrackId] = useTrackChoice(goalId);
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     control,
@@ -63,8 +64,7 @@ function HabitCreateForm({ defaults }: { defaults: { normal: number; minimum: nu
     createHabit.mutate(
       {
         title: values.title,
-        goalId: goalId || undefined,
-        areaId: areaId || undefined,
+        goalId: trackId ?? undefined,
         ...habitFieldsFromForm(values),
       },
       {
@@ -108,6 +108,7 @@ function HabitCreateForm({ defaults }: { defaults: { normal: number; minimum: nu
           />
         )}
       />
+      <TrackChips value={trackId} onChange={setTrackId} testID="habit-track" />
       <HabitTargetFields
         control={control}
         errors={errors}

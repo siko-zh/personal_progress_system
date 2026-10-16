@@ -15,6 +15,7 @@ import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { useGoals } from '@/features/goals/use-goals';
+import { TrackChips } from '@/features/goals/track-chips';
 import { useHabit, useHabitEntries, useUpdateHabit } from './use-habits';
 import { HabitAdvancedFields, HabitTargetFields } from './habit-settings-fields';
 import { habitFieldsFromForm, habitFormFromHabit, habitSchema, type HabitForm } from './validation';
@@ -178,6 +179,7 @@ function HabitEditForm({ habit }: { habit: HabitDto }) {
   useTranslation();
   const router = useRouter();
   const updateHabit = useUpdateHabit();
+  const [trackId, setTrackId] = useState<string | null>(habit.goalId);
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     control,
@@ -196,6 +198,8 @@ function HabitEditForm({ habit }: { habit: HabitDto }) {
         payload: {
           title: values.title,
           ...habitFieldsFromForm(values),
+          // Moving to another track drops the hidden legacy area of the old one.
+          ...(trackId === habit.goalId ? {} : { goalId: trackId, areaId: null }),
           ...(active === undefined ? {} : { active }),
         },
       },
@@ -224,6 +228,7 @@ function HabitEditForm({ habit }: { habit: HabitDto }) {
           />
         )}
       />
+      <TrackChips value={trackId} onChange={setTrackId} testID="habit-track" />
       <HabitTargetFields control={control} errors={errors} />
       <HabitAdvancedFields control={control} errors={errors} />
       {serverError ? (

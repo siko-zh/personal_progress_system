@@ -17,7 +17,8 @@ export type CreateHabitPayload = {
 
 export type UpdateHabitPayload = {
   title?: string;
-  goalId?: string;
+  goalId?: string | null;
+  areaId?: string | null;
   measurementType?: CreateHabitPayload['measurementType'];
   frequencyType?: CreateHabitPayload['frequencyType'];
   frequencyConfig?: string | null;

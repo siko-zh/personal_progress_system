@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
+import { TrackChips, useTrackChoice } from '@/features/goals/track-chips';
 import { useCreateHabit } from '@/features/habits/use-habits';
 import { getPlanningCopy } from '@/features/planning/copy';
 import { ProposalCard } from '@/features/planning/proposal-card';
@@ -46,6 +47,7 @@ export function HabitProposalCard({
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const createHabit = useCreateHabit();
+  const [trackId, setTrackId] = useTrackChoice(undefined);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<string, unknown>>({
     title: proposal.title, measurementType: proposal.measurementType,
@@ -69,7 +71,9 @@ export function HabitProposalCard({
     createHabit.mutate(
       {
         title: validated.title,
-        areaId: proposal.areaId ?? undefined,
+        goalId: trackId ?? undefined,
+        // A suggested legacy area only stands without a chosen track.
+        areaId: trackId ? undefined : proposal.areaId ?? undefined,
         measurementType: validated.measurementType,
         frequencyType: validated.frequencyType,
         frequencyConfig:
@@ -102,6 +106,7 @@ export function HabitProposalCard({
       ))}
       {serverError ? <ThemedText variant="small" color="statusError">{serverError}</ThemedText> : null}
       {editing ? <ProposalFields values={draft} onChange={setDraft} prefix="habit-proposal" /> : null}
+      <TrackChips value={trackId} onChange={setTrackId} testID="proposal-track" />
       <Button title={t("Create habit")} onPress={onCreate} loading={createHabit.isPending} testID="proposal-create" />
       <Button title={t("Edit")} variant="secondary" onPress={() => setEditing(true)} testID="proposal-edit" />
       <Button title={t('Reject')} variant="ghost" onPress={onReject} disabled={createHabit.isPending} testID="proposal-reject" />

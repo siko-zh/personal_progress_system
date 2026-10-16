@@ -53,6 +53,19 @@ describe('HabitEditScreen', () => {
     mockBack.mockClear();
   });
 
+  it('moves the habit to another track', async () => {
+    const data = await seedHabit();
+    data.useIds('goal-2');
+    await data.repositories.planning.createGoal({ title: 'English' });
+
+    const { findByTestId } = await renderWithClient(<HabitEditScreen />);
+    await press(await findByTestId('habit-track-goal-2'));
+    await press(await findByTestId('habit-save'));
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await data.repositories.planning.getHabit('habit-1')).toMatchObject({ goalId: 'goal-2', areaId: null });
+  });
+
   it('shows the goal link and accumulated local entries', async () => {
     await seedHabit();
 

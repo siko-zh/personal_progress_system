@@ -7,9 +7,10 @@ import { renderWithClient } from '@/testing/render';
 import { HabitCreateScreen } from './habit-create-screen';
 
 const mockBack = jest.fn();
+let mockParams: Record<string, string> = { goalId: 'goal-1' };
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), back: mockBack }),
-  useLocalSearchParams: () => ({ areaId: 'area-1' }),
+  useLocalSearchParams: () => mockParams,
 }));
 
 async function seedArea() {
@@ -31,6 +32,7 @@ describe('HabitCreateScreen', () => {
   beforeEach(() => {
     useLocaleStore.setState({ locale: 'en' });
     mockBack.mockClear();
+    mockParams = { goalId: 'goal-1' };
   });
 
   it("suggests the person's own session lengths from onboarding", async () => {
@@ -46,7 +48,7 @@ describe('HabitCreateScreen', () => {
     expect(await findByTestId('habit-normal')).toHaveProp('selectTextOnFocus', true);
   });
 
-  it('creates a TIME habit with targets in the chosen area', async () => {
+  it('creates a TIME habit with targets in the track it was opened from', async () => {
     const data = await seedArea();
 
     const { findByText, findByTestId } = await renderWithClient(<HabitCreateScreen />);
@@ -58,7 +60,7 @@ describe('HabitCreateScreen', () => {
     expect(await data.repositories.planning.listHabits()).toEqual([
       expect.objectContaining({
         title: 'Study Java',
-        areaId: 'area-1',
+        goalId: 'goal-1',
         measurementType: 'TIME',
         frequencyType: 'DAILY',
         normalTarget: 60,
@@ -66,6 +68,25 @@ describe('HabitCreateScreen', () => {
         targetUnit: 'MINUTES',
         active: true,
       }),
+    ]);
+  });
+
+  it('asks for the track when opened from quick add with several tracks', async () => {
+    const data = await seedArea();
+    data.useIds('goal-2');
+    await data.repositories.planning.createGoal({ title: 'English' });
+    mockParams = {};
+
+    const { findByText, findByTestId } = await renderWithClient(<HabitCreateScreen />);
+
+    expect(await findByTestId('habit-track-none')).toHaveProp('accessibilityState', expect.objectContaining({ selected: true }));
+    fireEvent.changeText(await findByTestId('habit-title'), 'Words');
+    await press(await findByTestId('habit-track-goal-2'));
+    fireEvent.press(await findByText('Create habit'));
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await data.repositories.planning.listHabits()).toEqual([
+      expect.objectContaining({ title: 'Words', goalId: 'goal-2' }),
     ]);
   });
 
