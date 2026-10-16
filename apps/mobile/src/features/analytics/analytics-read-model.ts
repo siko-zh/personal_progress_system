@@ -1,7 +1,7 @@
 import type { LocalDataContext } from '@/local-data/bootstrap';
 import type { LocalTask } from '@/local-data/planning';
 import { countsAsCompletedSession, countsAsHabitProgress, isActiveDay } from '@/local-data/progress/activity';
-import { allocateTime } from '@/local-data/progress/allocation';
+import { allocateTime, type TimeAllocation } from '@/local-data/progress/allocation';
 import {
   ANALYTICS_RULES,
   bestDay,
@@ -13,13 +13,20 @@ import { loadEvidence, localToday, type LocalEvidence } from '@/local-data/progr
 import { validSkipReasons } from '@/local-data/tracking-state';
 import {
   addDays,
+  daysBetween,
   isoWeek,
   localDateOf,
   mondayOf,
   startOfLocalDay,
 } from '@/local-data/time';
 import type { LocalSkipReason } from '@/local-data/tracking';
-import type { PatternDto, SkipReasonDto, WeeklyReportDto, WeeklyRhythmDto } from './types';
+import type {
+  PatternDto,
+  SkipReasonDto,
+  WeeklyReportDto,
+  WeeklyRhythmDto,
+  WeeklyTrackDto,
+} from './types';
 
 type Totals = WeeklyReportDto['totals'];
 
@@ -96,6 +103,48 @@ function realResults(evidence: LocalEvidence, from: string, to: string): string[
   return [...results];
 }
 
+/**
+ * Every active track's week from the allocation, with the last day it was
+ * worked on (a session or completed task in the track, as Momentum counts it).
+ */
+function weeklyTracks(
+  evidence: LocalEvidence,
+  allocation: readonly TimeAllocation[],
+  today: string,
+): WeeklyTrackDto[] {
+  const lastWork = new Map<string, string>();
+  for (const [date, daily] of evidence.activity) {
+    if (date > today) continue;
+    for (const goalId of daily.goals) {
+      const known = lastWork.get(goalId);
+      if (!known || date > known) lastWork.set(goalId, date);
+    }
+  }
+  return evidence.goals
+    .filter((goal) => goal.status === 'ACTIVE')
+    .map((goal) => {
+      const buckets = allocation.filter((item) => item.goalId === goal.id);
+      const sum = (key: 'workMinutes' | 'sessions' | 'tasksCompleted' | 'results') =>
+        buckets.reduce((total, item) => total + item[key], 0);
+      return {
+        goalId: goal.id,
+        title: goal.title,
+        workMinutes: sum('workMinutes'),
+        sessions: sum('sessions'),
+        tasksCompleted: sum('tasksCompleted'),
+        results: sum('results'),
+        lastWorkDate: lastWork.get(goal.id) ?? null,
+        createdOn: localDateOf(goal.createdAt, evidence.timezone),
+      };
+    })
+    .sort(
+      (left, right) =>
+        right.workMinutes - left.workMinutes ||
+        (right.lastWorkDate ?? '').localeCompare(left.lastWorkDate ?? '') ||
+        left.title.localeCompare(right.title),
+    );
+}
+
 const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 /** Deterministic, English system copy; the screen localizes it via systemMessage. */
@@ -161,6 +210,8 @@ export async function loadWeeklyReport(
     dateInRange(session.startedAt, timezone, patternStart, today),
   );
   const { week, year } = isoWeek(weekStart);
+  const allocation = allocateTime(evidence.sources, evidence.goals, timezone, weekStart, weekEnd);
+  const untracked = allocation.filter((item) => item.goalId === null);
 
   return {
     weekNumber: week,
@@ -170,7 +221,14 @@ export async function loadWeeklyReport(
     totals: current,
     previousTotals: previous,
     workChangePercent,
-    byArea: allocateTime(evidence.sources, evidence.goals, timezone, weekStart, weekEnd),
+    byArea: allocation,
+    byTrack: weeklyTracks(evidence, allocation, today),
+    untracked: {
+      workMinutes: untracked.reduce((total, item) => total + item.workMinutes, 0),
+      sessions: untracked.reduce((total, item) => total + item.sessions, 0),
+    },
+    today,
+    trackHistoryDays: daysBetween(windowStart, today) + 1,
     bestDay: strongestDay,
     bestTime: strongestTime,
     rhythm: weeklyRhythm(evidence, weekStart, weekEnd, Date.parse(context.clock())),

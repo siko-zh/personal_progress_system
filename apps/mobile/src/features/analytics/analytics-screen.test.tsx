@@ -76,6 +76,9 @@ describe('AnalyticsScreen', () => {
     expect(await findByText('+11% vs last week')).toBeOnTheScreen();
     expect(await findByText('3 of 7 active days')).toBeOnTheScreen();
     expect(await findByText('Missed blocks')).toBeOnTheScreen();
+    // "Missed" counts calendar blocks; skip reasons come from habits and tasks.
+    expect(await findByText('Calendar blocks')).toBeOnTheScreen();
+    expect(await findByText('Reasons given when skipping habits and tasks, last 90 days')).toBeOnTheScreen();
     expect(await findByText('Shipped calendar conflict checks')).toBeOnTheScreen();
     expect(await findByText('Mondays')).toBeOnTheScreen();
     // 14 Monday sessions of 90 min vs 11 other sessions averaging 47.7 min.
@@ -83,6 +86,62 @@ describe('AnalyticsScreen', () => {
     expect(await findByText('No time')).toBeOnTheScreen();
     expect(await findByText('08:00–11:00')).toBeOnTheScreen();
     expect(await findByText(/Schedule demanding work on Monday: historically your best day/)).toBeOnTheScreen();
+  });
+
+  it('breaks the week down by track with when each was last worked on', async () => {
+    const data = await setupTestLocalData({ now: NOW });
+    const { planning, tracking } = data.repositories;
+    data.useIds('goal-english', 'goal-java', 'goal-diploma', 'goal-piano', 'habit-java', 'habit-diploma');
+    // English is older than the 56-day lookup; Piano was created today.
+    data.setNow('2026-07-01T09:00:00.000Z');
+    await planning.createGoal({ title: 'English' });
+    data.setNow(NOW);
+    await planning.createGoal({ title: 'Java' });
+    await planning.createGoal({ title: 'Diploma' });
+    await planning.createGoal({ title: 'Piano' });
+    for (const [goalId, title] of [['goal-java', 'Spring'], ['goal-diploma', 'Chapter 2']] as const) {
+      await planning.createHabit({
+        title,
+        goalId,
+        measurementType: 'TIME',
+        frequencyType: 'DAILY',
+        normalTarget: 60,
+        targetUnit: 'MINUTES',
+      });
+    }
+    await tracking.createManualSession({
+      habitId: 'habit-java',
+      startedAt: '2026-09-22T08:00:00.000Z',
+      durationMinutes: 60,
+      resultNote: 'JWT filter',
+    });
+    await tracking.createManualSession({
+      habitId: 'habit-diploma',
+      startedAt: '2026-09-14T08:00:00.000Z',
+      durationMinutes: 45,
+    });
+    await tracking.createManualSession({ startedAt: '2026-09-23T07:00:00.000Z', durationMinutes: 30 });
+
+    const { findByTestId, getAllByTestId } = await renderWithClient(<AnalyticsScreen />);
+
+    expect(await findByTestId('weekly-track-goal-java')).toHaveTextContent(
+      /Java.*1h.*1 session · 1 result · Last worked yesterday/,
+    );
+    expect(await findByTestId('weekly-track-goal-diploma')).toHaveTextContent(
+      /Diploma.*No work on it this week · Last worked 9 days ago/,
+    );
+    // The lookup reaches as far back as the report's evidence: 56 days.
+    expect(await findByTestId('weekly-track-goal-english')).toHaveTextContent(
+      /English.*No recorded work in the last 56 days/,
+    );
+    expect(await findByTestId('weekly-track-goal-piano')).toHaveTextContent(/Piano.*No work on it yet/);
+    expect(await findByTestId('weekly-untracked')).toHaveTextContent(/Outside tracks/);
+    expect(getAllByTestId(/^weekly-track-/).map((row) => row.props.testID)).toEqual([
+      'weekly-track-goal-java',
+      'weekly-track-goal-diploma',
+      'weekly-track-goal-english',
+      'weekly-track-goal-piano',
+    ]);
   });
 
   it('shows honest placeholders without data', async () => {

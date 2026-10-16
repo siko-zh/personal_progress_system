@@ -330,4 +330,10 @@ export const ru: Record<string, string> = {
   'Today is at full pace. Coming back tomorrow keeps it.': 'Сегодня темп на максимуме. Завтрашний шаг его сохранит.',
   'A step in a track you have not touched this week adds about {{0}}.': 'Шаг в треке, который на этой неделе не затронут, добавит около {{0}}.',
   'Another 30 minutes of focus adds about {{0}}.': 'Ещё 30 минут работы добавят около {{0}}.',
+  // Tracks of the week (STAT001)
+  'No work on it this week': 'На этой неделе без работы', 'Last worked today': 'Последняя работа сегодня',
+  'Last worked yesterday': 'Последняя работа вчера', 'Last worked {{0}} ago': 'Последняя работа {{0}} назад',
+  'No recorded work in the last {{0}}': 'Нет записанной работы за последние {{0}}', 'Outside tracks': 'Вне треков',
+  'Calendar blocks': 'Блоки календаря', 'No work on it yet': 'Пока без работы',
+  'Reasons given when skipping habits and tasks, last 90 days': 'Причины, указанные при пропуске привычек и задач за 90 дней',
 };

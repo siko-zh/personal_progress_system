@@ -11,9 +11,18 @@ export type TimeAllocation = {
   workMinutes: number;
   sessions: number;
   tasksCompleted: number;
+  /** Sessions that recorded a result note. */
+  results: number;
 };
 
-type Bucket = { areaId: string | null; goalId: string | null; workMinutes: number; sessions: number; tasksCompleted: number };
+type Bucket = {
+  areaId: string | null;
+  goalId: string | null;
+  workMinutes: number;
+  sessions: number;
+  tasksCompleted: number;
+  results: number;
+};
 
 /**
  * Allocates completed sessions and tasks of [from, to] (local dates). A task
@@ -37,7 +46,7 @@ export function allocateTime(
     const key = `${areaId ?? '-'}|${goalId ?? '-'}`;
     let bucket = buckets.get(key);
     if (!bucket) {
-      bucket = { areaId, goalId, workMinutes: 0, sessions: 0, tasksCompleted: 0 };
+      bucket = { areaId, goalId, workMinutes: 0, sessions: 0, tasksCompleted: 0, results: 0 };
       buckets.set(key, bucket);
     }
     return bucket;
@@ -60,6 +69,7 @@ export function allocateTime(
     const bucket = bucketFor(areaId, directGoalId);
     bucket.workMinutes += session.durationMinutes ?? 0;
     bucket.sessions += 1;
+    if (session.resultNote?.trim()) bucket.results += 1;
   }
 
   for (const task of sources.tasks) {
@@ -80,6 +90,7 @@ export function allocateTime(
         workMinutes: bucket.workMinutes,
         sessions: bucket.sessions,
         tasksCompleted: bucket.tasksCompleted,
+        results: bucket.results,
       };
     })
     .sort((left, right) => right.workMinutes - left.workMinutes);

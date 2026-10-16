@@ -6,6 +6,21 @@ export type TimeAllocationDto = {
   workMinutes: number;
   sessions: number;
   tasksCompleted: number;
+  results: number;
+};
+
+/** One active track's week (STAT001): effort plus when it was last worked on. */
+export type WeeklyTrackDto = {
+  goalId: string;
+  title: string;
+  workMinutes: number;
+  sessions: number;
+  tasksCompleted: number;
+  results: number;
+  /** Local date of the last session or completed task in the track, within `trackHistoryDays`. */
+  lastWorkDate: string | null;
+  /** Local date the track was created; a newer track has simply not been worked on yet. */
+  createdOn: string;
 };
 
 export type WeeklyRhythmDto = {
@@ -25,6 +40,13 @@ export type WeeklyReportDto = {
   previousTotals: { workMinutes: number; sessions: number; tasksCompleted: number; habitsLogged: number };
   workChangePercent: number | null;
   byArea: TimeAllocationDto[];
+  /** Every active track, most worked first; tracks without work this week stay listed. */
+  byTrack: WeeklyTrackDto[];
+  /** Effort this week that belongs to no track. */
+  untracked: { workMinutes: number; sessions: number };
+  /** The local date "N days ago" is counted from, and how far back last work is looked up. */
+  today: string;
+  trackHistoryDays: number;
   bestDay: { date: string; workMinutes: number } | null;
   bestTime: { startTime: string; endTime: string; workMinutes: number } | null;
   rhythm: WeeklyRhythmDto;

@@ -1,4 +1,4 @@
-import { t, useTranslation, enumLabel, systemMessage, errorMessage, currentLocaleTag, plural } from '@/lib/i18n';
+import { t, useTranslation, enumLabel, systemMessage, errorMessage, currentLocaleTag, plural, countOf } from '@/lib/i18n';
 import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -11,6 +11,8 @@ import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { weekdayName } from '@/lib/date';
+import { daysBetween } from '@/local-data/time';
+import type { WeeklyTrackDto } from './types';
 import { usePatterns, useSkipReasons, useWeeklyReport, useAllAreas } from './use-analytics';
 
 function capitalize(word: string): string {
@@ -29,6 +31,19 @@ function formatCondition(condition: string, areaTitles: Map<string, string>): st
 
 function formatComparison(comparison: string): string {
   return enumLabel(comparison, comparison.replace(/_/g, ' '));
+}
+
+/** When a track was last worked on, as a plain fact (spec §1.4: no pressure). */
+function lastWorkLine(track: WeeklyTrackDto, today: string, historyDays: number): string {
+  if (!track.lastWorkDate) {
+    return daysBetween(track.createdOn, today) < historyDays
+      ? t('No work on it yet')
+      : t('No recorded work in the last {{0}}', countOf(historyDays, 'day'));
+  }
+  const days = daysBetween(track.lastWorkDate, today);
+  if (days <= 0) return t('Last worked today');
+  if (days === 1) return t('Last worked yesterday');
+  return t('Last worked {{0}} ago', countOf(days, 'day'));
 }
 
 function formatMinutes(minutes: number): string {
@@ -84,6 +99,7 @@ export function AnalyticsScreen() {
   const activeDayPercent = report.rhythm.periodDays === 0
     ? 0
     : Math.min(100, Math.round((report.rhythm.activeDays / report.rhythm.periodDays) * 100));
+  const busiestTrackMinutes = Math.max(1, ...report.byTrack.map((track) => track.workMinutes));
   const change = report.workChangePercent == null
     ? null
     : t("{{0}}{{1}}% vs last week", report.workChangePercent >= 0 ? '+' : '', Math.round(report.workChangePercent));
@@ -170,6 +186,7 @@ export function AnalyticsScreen() {
                     ]}
                   />
                 </View>
+                <ThemedText variant="caption" color="textSecondary">{t("Calendar blocks")}</ThemedText>
                 <View style={[styles.rhythmStats, { borderTopColor: theme.colors.separator }]}>
                   <View style={[styles.stat, styles.metricStat]}><ThemedText variant="subtitle">{report.rhythm.scheduledBlocks}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Scheduled blocks")}</ThemedText></View>
                   <View style={[styles.stat, styles.metricStat]}><ThemedText variant="subtitle">{report.rhythm.completedBlocks}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Completed blocks")}</ThemedText></View>
@@ -196,6 +213,45 @@ export function AnalyticsScreen() {
                 <ThemedText variant="small" color="textSecondary">{t("No result notes recorded this week.")}</ThemedText>
               )}
             </View>
+
+            {report.byTrack.length > 0 ? (
+              <View style={styles.section} testID="weekly-tracks">
+                <SectionLabel>{t("Tracks this week")}</SectionLabel>
+                {report.byTrack.map((track) => (
+                  <View key={track.goalId} style={styles.trackRow} testID={`weekly-track-${track.goalId}`}>
+                    <View style={styles.patternTop}>
+                      <ThemedText variant="body" style={styles.trackTitle}>{track.title}</ThemedText>
+                      <ThemedText variant="body" color="textSecondary">
+                        {track.workMinutes > 0 ? formatMinutes(track.workMinutes) : '—'}
+                      </ThemedText>
+                    </View>
+                    {track.workMinutes > 0 ? (
+                      <View style={[styles.skipTrack, { backgroundColor: theme.colors.progressTrack, borderRadius: theme.radius.full }]}>
+                        <View style={[styles.skipFill, { width: `${Math.round((track.workMinutes / busiestTrackMinutes) * 100)}%`, backgroundColor: theme.colors.accentPrimary, borderRadius: theme.radius.full }]} />
+                      </View>
+                    ) : null}
+                    <ThemedText variant="caption" color="textTertiary">
+                      {[
+                        track.sessions > 0
+                          ? countOf(track.sessions, 'session')
+                          : track.lastWorkDate
+                            ? t('No work on it this week')
+                            : null,
+                        track.tasksCompleted > 0 ? countOf(track.tasksCompleted, 'task') : null,
+                        track.results > 0 ? countOf(track.results, 'result') : null,
+                        lastWorkLine(track, report.today, report.trackHistoryDays),
+                      ].filter(Boolean).join(' · ')}
+                    </ThemedText>
+                  </View>
+                ))}
+                {report.untracked.workMinutes > 0 ? (
+                  <View style={styles.patternTop} testID="weekly-untracked">
+                    <ThemedText variant="body" color="textSecondary">{t('Outside tracks')}</ThemedText>
+                    <ThemedText variant="body" color="textSecondary">{formatMinutes(report.untracked.workMinutes)}</ThemedText>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
 
             {hasInsightEvidence && (report.bestTime || report.bestDay) ? (
               <View style={styles.section}>
@@ -259,6 +315,8 @@ export function AnalyticsScreen() {
         {!learning && skipList.length > 0 ? (
           <View style={styles.section}>
             <SectionLabel>{t("What interrupted the plan")}</SectionLabel>
+            {/* Not the calendar's "Missed": these are the reasons given when skipping habits and tasks. */}
+            <ThemedText variant="caption" color="textTertiary">{t("Reasons given when skipping habits and tasks, last 90 days")}</ThemedText>
             {skipList.map((item) => {
               const max = Math.max(...skipList.map((skip) => skip.count));
               return (
@@ -284,6 +342,8 @@ const styles = StyleSheet.create({
   list: { gap: 24, paddingBottom: 48 },
   header: { gap: 3 },
   section: { gap: 12 },
+  trackRow: { gap: 6 },
+  trackTitle: { flex: 1 },
   learning: { gap: 16, paddingVertical: 8 },
   dormantSignal: { height: 84, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   signalBar: { flex: 1, minHeight: 8 },
