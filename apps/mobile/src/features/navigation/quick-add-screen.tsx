@@ -75,6 +75,13 @@ export function QuickAddScreen() {
           onPress={() => act(() => router.push('/focus/new' as Href))}
           testID="quick-start-focus"
         />
+        <QuickAction
+          title={t('Log work')}
+          detail={t('Add work you did without the timer')}
+          icon="create-outline"
+          onPress={() => act(() => router.push('/log' as Href))}
+          testID="quick-log-work"
+        />
         {aiAvailable ? (
           <QuickAction
             title={t('Assistant')}
@@ -106,15 +113,15 @@ export function QuickAddScreen() {
           testID="quick-schedule-focus"
         />
         <QuickAction
-          title={t('Add Calendar Event')}
-          detail={t('Protect a fixed commitment')}
+          title={t('Add busy time')}
+          detail={t('Work, classes, a meeting')}
           icon="calendar-outline"
           onPress={() => act(() => router.push('/planner/commitment'))}
           testID="quick-add-event"
         />
         <QuickAction
-          title={t('Set free time')}
-          detail={t('Set when you can work during the week')}
+          title={t('Week schedule')}
+          detail={t('Free and busy time by weekday')}
           icon="hourglass-outline"
           onPress={() => act(() => router.push('/schedule'))}
           testID="quick-ask-pps"

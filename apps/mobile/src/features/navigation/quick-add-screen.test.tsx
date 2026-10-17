@@ -44,12 +44,14 @@ describe('QuickAddScreen', () => {
     await fireEvent.press(getByTestId('quick-add-task'));
     await fireEvent.press(getByTestId('quick-add-event'));
     await fireEvent.press(getByTestId('quick-ask-pps'));
+    await fireEvent.press(getByTestId('quick-log-work'));
 
     expect(mockDismissTo).toHaveBeenCalledWith('/calendar');
     expect(mockPush).toHaveBeenCalledWith('/habits/new');
     expect(mockPush).toHaveBeenCalledWith('/tasks/new');
     expect(mockPush).toHaveBeenCalledWith('/planner/commitment');
     expect(mockPush).toHaveBeenCalledWith('/schedule');
+    expect(mockPush).toHaveBeenCalledWith('/log');
     await unmount();
     client.clear();
   });

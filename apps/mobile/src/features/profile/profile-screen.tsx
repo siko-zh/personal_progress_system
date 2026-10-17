@@ -167,8 +167,8 @@ export function ProfileScreen() {
           />
           <SystemRow
             icon="calendar-outline"
-            label={t("Availability")}
-            value={t("Set when you can work during the week")}
+            label={t("Week schedule")}
+            value={t("Free and busy time by weekday")}
             onPress={() => router.push('/schedule')}
             testID="open-availability"
           />

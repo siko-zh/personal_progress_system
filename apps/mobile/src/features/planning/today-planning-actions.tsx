@@ -102,7 +102,7 @@ export function TodayPlanningActions() {
       ) : null}
       <SecondaryActionRow
         title={copy.addCommitment}
-        description={t('Time that is already taken, like work or classes')}
+        description={t('Work, classes, a meeting')}
         icon="calendar-outline"
         onPress={() =>
           router.push({ pathname: '/planner/commitment', params: { date: today } } as unknown as Href)
@@ -112,7 +112,7 @@ export function TodayPlanningActions() {
       {needsAvailability ? null : (
         <SecondaryActionRow
           title={copy.setAvailability}
-          description={t('When you are usually free to work')}
+          description={t('Free and busy time by weekday')}
           icon="options-outline"
           onPress={() => router.push('/schedule')}
           testID="planning-availability"

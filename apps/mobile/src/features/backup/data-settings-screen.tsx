@@ -108,7 +108,7 @@ export function DataSettingsScreen() {
         <ThemedText variant="small">{t('Records: {{0}}', importFile.preview.totalRecords)}</ThemedText>
         <ThemedText variant="small">{t('Tracks: {{0}} · habits: {{1}} · tasks: {{2}}', importFile.preview.counts.local_goals, importFile.preview.counts.local_habits, importFile.preview.counts.local_tasks)}</ThemedText>
         <ThemedText variant="small">{t('Sessions: {{0}} · habit entries: {{1}} · revisions: {{2}}', importFile.preview.counts.local_work_sessions, importFile.preview.counts.local_habit_entries, importFile.preview.counts.local_habit_revisions)}</ThemedText>
-        <ThemedText variant="small">{t('Areas: {{0}} · availability rules: {{1}} · fixed commitments: {{2}}', importFile.preview.counts.local_areas, importFile.preview.counts.local_availability_rules, importFile.preview.counts.local_fixed_commitments)}</ThemedText>
+        <ThemedText variant="small">{t('Free time: {{0}} · busy time: {{1}}', importFile.preview.counts.local_availability_rules, importFile.preview.counts.local_fixed_commitments)}</ThemedText>
         <ThemedText variant="small">{t('Timezone: {{0}} · language: {{1}}', importFile.preview.document.workspace.record.timezone, importFile.preview.document.workspace.record.locale)}</ThemedText>
       </> : null}
       <ThemedText color="textSecondary">{t(importFile ? 'This replaces ALL current local data. It does not merge plans. Export a copy first if you want to keep your current data.' : 'Your current plan, profile and history will be deleted. This cannot be undone without a saved backup.')}</ThemedText>
