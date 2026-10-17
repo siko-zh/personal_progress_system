@@ -1,4 +1,4 @@
-import { t, useTranslation, enumLabel, systemMessage, errorMessage, currentLocaleTag, plural, countOf } from '@/lib/i18n';
+import { t, useTranslation, enumLabel, systemMessage, errorMessage, currentLocaleTag, plural, countOf, formatMinutes } from '@/lib/i18n';
 import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -44,13 +44,6 @@ function lastWorkLine(track: WeeklyTrackDto, today: string, historyDays: number)
   if (days <= 0) return t('Last worked today');
   if (days === 1) return t('Last worked yesterday');
   return t('Last worked {{0}} ago', countOf(days, 'day'));
-}
-
-function formatMinutes(minutes: number): string {
-  if (minutes < 60) return t("{{0}}m", Math.round(minutes));
-  const hours = Math.floor(minutes / 60);
-  const rest = Math.round(minutes % 60);
-  return rest === 0 ? t("{{0}}h", hours) : t("{{0}}h {{1}}m", hours, rest);
 }
 
 export function AnalyticsScreen() {

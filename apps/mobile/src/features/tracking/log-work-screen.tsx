@@ -1,6 +1,6 @@
 import { currentLocaleTag, t, useTranslation, errorMessage } from '@/lib/i18n';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
@@ -56,12 +56,13 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const router = useRouter();
+  const params = useLocalSearchParams<{ habitId?: string }>();
   const habits = useAllHabits();
   const tasks = useAllTasks();
   const today = useLocalToday();
   const logWork = useLogWork();
   const [serverError, setServerError] = useState<string | null>(null);
-  const [habitId, setHabitId] = useState<string | null>(null);
+  const [habitId, setHabitId] = useState<string | null>(params.habitId ?? null);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const {
@@ -97,6 +98,9 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
     );
   }
 
+  // Minutes make no sense for a yes / no habit; finished tasks take no more work.
+  const habitOptions = (habits.data ?? []).filter((habit) => habit.measurementType !== 'BOOLEAN');
+  const taskOptions = (tasks.data ?? []).filter((task) => task.status === 'TODO' || task.status === 'IN_PROGRESS');
   const todayDate = today.data as string;
   const days = Array.from({ length: LOGGABLE_DAYS }, (_, offset) => addDays(todayDate, -offset));
   const selectedDay = day ?? todayDate;
@@ -138,10 +142,10 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
         </>
       }>
       <SectionLabel>{t("Habit")}</SectionLabel>
-      {(habits.data ?? []).length === 0 ? (
+      {habitOptions.length === 0 ? (
         <ThemedText variant="small" color="textSecondary">{t("No active habits")}</ThemedText>
       ) : (
-        (habits.data ?? []).map((habit) => (
+        habitOptions.map((habit) => (
           <OptionRow
             key={habit.id}
             title={habit.title}
@@ -154,10 +158,10 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
       )}
 
       <SectionLabel>{t("Task")}</SectionLabel>
-      {(tasks.data ?? []).length === 0 ? (
+      {taskOptions.length === 0 ? (
         <ThemedText variant="small" color="textSecondary">{t("No tasks")}</ThemedText>
       ) : (
-        (tasks.data ?? []).map((task) => (
+        taskOptions.map((task) => (
           <OptionRow
             key={task.id}
             title={task.title}

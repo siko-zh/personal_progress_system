@@ -6,8 +6,10 @@ import { renderWithClient } from '@/testing/render';
 import { LogWorkScreen } from './log-work-screen';
 
 const mockBack = jest.fn();
+let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), back: mockBack }),
+  useLocalSearchParams: () => mockParams,
 }));
 
 const NOW = '2026-09-22T18:00:00.000Z';
@@ -36,6 +38,22 @@ describe('LogWorkScreen', () => {
   beforeEach(() => {
     useLocaleStore.setState({ locale: 'en' });
     mockBack.mockClear();
+    mockParams = {};
+  });
+
+  it('starts with the habit it was opened from and offers no yes / no habits or finished tasks', async () => {
+    const data = await seed();
+    data.useIds('habit-sleep', 'task-done');
+    await data.repositories.planning.createHabit({ title: 'Sleep early', measurementType: 'BOOLEAN', frequencyType: 'DAILY' });
+    await data.repositories.planning.createTask({ title: 'Shipped' });
+    await data.repositories.planning.updateTask('task-done', { status: 'COMPLETED' });
+    mockParams = { habitId: 'habit-1' };
+
+    const { findByTestId, queryByTestId } = await renderWithClient(<LogWorkScreen />);
+
+    expect(await findByTestId('log-habit-habit-1')).toHaveProp('accessibilityState', expect.objectContaining({ selected: true }));
+    expect(queryByTestId('log-habit-habit-sleep')).toBeNull();
+    expect(queryByTestId('log-task-task-done')).toBeNull();
   });
 
   it('suggests the usual session length and localizes habit targets', async () => {

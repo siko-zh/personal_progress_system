@@ -15,7 +15,8 @@ import { TextField } from '@/components/ui/text-field';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSuccess } from '@/lib/haptics';
 import { spacing } from '@/theme/spacing';
-import { useAbandonSession, useCompleteSession } from './use-today';
+import { habitProgressLabel } from './habit-progress';
+import { useAbandonSession, useCompleteSession, useTodayDashboard } from './use-today';
 import type { WorkSessionDto } from './types';
 
 const resultSchema = z.object({
@@ -66,6 +67,7 @@ export function SessionCompleteScreen() {
       focusedMinutes?: string;
     }>();
   const completeSession = useCompleteSession();
+  const dashboard = useTodayDashboard();
   const abandonSession = useAbandonSession();
   const [serverError, setServerError] = useState<string | null>(null);
   const [saved, setSaved] = useState<WorkSessionDto | null>(null);
@@ -120,6 +122,8 @@ export function SessionCompleteScreen() {
   if (saved) {
     const savedTarget = sessionTitle ?? habitTitle ?? taskTitle ?? t("Focused session");
     const savedDuration = formatDuration(saved.durationMinutes);
+    // Where the habit stands today after this work: "26 / 60 min", "Done".
+    const dayHabit = saved.habitId ? dashboard.data?.todayHabits.find((habit) => habit.id === saved.habitId) : undefined;
     return (
       <Screen>
         <CompletionMoment
@@ -127,7 +131,7 @@ export function SessionCompleteScreen() {
           targetTitle={savedTarget}
           goalTitle={goalTitle}
           resultNote={saved.resultNote}
-          contributionLines={[t("+{{0}} contributed", savedDuration)]}
+          contributionLines={[t("+{{0}} contributed", savedDuration), ...(dayHabit ? [t("Today: {{0}}", habitProgressLabel(dayHabit))] : [])]}
           testID="session-saved-moment">
           <Button
             title={t("Back to Today")}

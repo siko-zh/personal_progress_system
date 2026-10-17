@@ -80,7 +80,8 @@ function timelineItems(day: CalendarDayDto, copy: ReturnType<typeof getPlanningC
   ].sort((left, right) => (planningMinutes(left.start) ?? 0) - (planningMinutes(right.start) ?? 0));
 }
 
-function DayTimeline({ day, onStart, timezone }: { day: CalendarDayDto; onStart: (target: StartSessionTarget) => void; timezone: string }) {
+/** `after`: the minute of today already passed; what ended before it is not "later". */
+function DayTimeline({ day, onStart, timezone, after = 0 }: { day: CalendarDayDto; onStart: (target: StartSessionTarget) => void; timezone: string; after?: number }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const theme = useTheme();
@@ -89,7 +90,10 @@ function DayTimeline({ day, onStart, timezone }: { day: CalendarDayDto; onStart:
   const locale = useLocaleStore((state) => state.locale);
   const copy = getPlanningCopy(locale);
   const dateLocale = localeTag(locale);
-  const items = useMemo<TimelineItem[]>(() => timelineItems(day, copy, timezone), [copy, day, timezone]);
+  const items = useMemo<TimelineItem[]>(
+    () => timelineItems(day, copy, timezone).filter((item) => (planningMinutes(item.end) ?? 0) > after),
+    [after, copy, day, timezone],
+  );
 
   if (items.length === 0) {
     return <ThemedText variant="small" color="textSecondary">{copy.noContext}</ThemedText>;
@@ -440,7 +444,12 @@ export function PlanningView({
     {compact ? (
       <View style={styles.section}>
         <SectionHeader title={timelineTitle ?? copy.todaysTimeline} />
-        <DayTimeline day={{ ...day, scheduledActions: day.scheduledActions.filter((task) => !excludeTaskIds.includes(task.id)) }} onStart={onStart} timezone={data.timezone} />
+        <DayTimeline
+          day={{ ...day, scheduledActions: day.scheduledActions.filter((task) => !excludeTaskIds.includes(task.id)) }}
+          onStart={onStart}
+          timezone={data.timezone}
+          after={day.date === localDateOf(data.now, data.timezone) ? planningMinutes(localTimeOf(data.now, data.timezone)) ?? 0 : 0}
+        />
       </View>
     ) : calendarMode === 'DAY' ? (
       <>

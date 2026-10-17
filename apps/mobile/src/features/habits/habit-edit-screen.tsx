@@ -1,4 +1,4 @@
-import { t, useTranslation, enumLabel, errorMessage } from '@/lib/i18n';
+import { t, useTranslation, enumLabel, errorMessage, formatMinutes } from '@/lib/i18n';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -15,6 +15,8 @@ import { SectionLabel } from '@/components/section-label';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { formatLocalDate } from '@/lib/date';
+import { useStartSession } from '@/features/today/use-today';
 import { useGoals } from '@/features/goals/use-goals';
 import { TrackChips } from '@/features/goals/track-chips';
 import { useHabit, useHabitEntries, useUpdateHabit } from './use-habits';
@@ -84,12 +86,17 @@ function HistoryStrip({ entries }: { entries: HabitEntryDto[] }) {
   );
 }
 
-function entryLine(entry: HabitEntryDto): string {
+/** Minutes read as time («1 ч 5 мин»), other units keep their label («3 ×»). */
+function amountOf(value: number, unit: string | null): string {
+  return (unit ?? 'MINUTES').toUpperCase() === 'MINUTES' ? formatMinutes(value) : `${value} ${unitLabel(unit)}`;
+}
+
+function entryLine(entry: HabitEntryDto, unit: string | null): string {
   const status =
     entry.status === 'DONE' ? t("Done") : entry.status === 'MINIMUM' ? t("Minimum") : t("Skipped");
-  const value = entry.value != null ? ` · ${entry.value}` : '';
+  const value = entry.value != null ? ` · ${amountOf(entry.value, unit)}` : '';
   const reason = entry.skipReason ? ` · ${enumLabel(entry.skipReason)}` : '';
-  return `${entry.localDate} · ${status}${value}${reason}`;
+  return `${formatLocalDate(entry.localDate, { month: 'short' })} · ${status}${value}${reason}`;
 }
 
 function HabitSummary({ habit, entries }: { habit: HabitDto; entries: HabitEntryDto[] }) {
@@ -106,9 +113,8 @@ function HabitSummary({ habit, entries }: { habit: HabitDto; entries: HabitEntry
   const minimumCount = entries.filter((entry) => entry.status === 'MINIMUM').length;
   const skipCount = entries.filter((entry) => entry.status === 'SKIPPED').length;
   const totalValue = entries.reduce((total, entry) => total + (entry.value ?? 0), 0);
-  const unit = unitLabel(habit.targetUnit);
   const measured = habit.measurementType !== 'BOOLEAN';
-  const amount = (value: number | null) => (value == null ? '—' : `${value} ${unit}`);
+  const amount = (value: number | null) => (value == null ? '—' : amountOf(value, habit.targetUnit));
 
   return (
     <View
@@ -140,8 +146,8 @@ function HabitSummary({ habit, entries }: { habit: HabitDto; entries: HabitEntry
       {measured ? (
         <>
           <View style={styles.accumulated}>
-            <ThemedText variant="hero" color="accentPrimary">{totalValue}</ThemedText>
-            <ThemedText variant="small" color="textSecondary">{unit}{" "}{t("accumulated in recorded entries")}</ThemedText>
+            <ThemedText variant="hero" color="accentPrimary">{amountOf(totalValue, habit.targetUnit)}</ThemedText>
+            <ThemedText variant="small" color="textSecondary">{t("accumulated in recorded entries")}</ThemedText>
           </View>
 
           <View style={[styles.targetRow, { borderTopColor: theme.colors.separator }]}>
@@ -171,6 +177,35 @@ function HabitSummary({ habit, entries }: { habit: HabitDto; entries: HabitEntry
           <ThemedText variant="caption" color="textTertiary">{t("skipped")}</ThemedText>
         </View>
       </View>
+    </View>
+  );
+}
+
+/** The page of a habit is also where it is done: a focus session or work logged afterwards. */
+function HabitActions({ habit }: { habit: HabitDto }) {
+  "use no memo"; // Copy follows the current locale.
+  useTranslation();
+  const router = useRouter();
+  const startSession = useStartSession();
+  if (!habit.active) return null;
+  return (
+    <View style={styles.actions}>
+      {habit.measurementType === 'BOOLEAN' ? null : (
+        <Button
+          title={t("Start focus")}
+          loading={startSession.isPending}
+          onPress={() => startSession.mutate({ habitId: habit.id }, { onSuccess: () => router.push('/session') })}
+          fullWidth
+          testID="habit-start-focus"
+        />
+      )}
+      <Button
+        title={t("Log work")}
+        variant="secondary"
+        onPress={() => router.push({ pathname: '/log', params: { habitId: habit.id } })}
+        fullWidth
+        testID="habit-log-work"
+      />
     </View>
   );
 }
@@ -288,6 +323,7 @@ export function HabitEditScreen() {
       <FormScrollView contentContainerStyle={styles.list} contentStyle={styles.content}>
         <BackButton />
         <HabitSummary habit={habit.data} entries={entryList} />
+        <HabitActions habit={habit.data} />
 
         <View style={styles.historySection}>
           <SectionHeading>{t("Recent history")}</SectionHeading>
@@ -295,7 +331,7 @@ export function HabitEditScreen() {
           {entryList.length > 0 ? (
             [...entryList].reverse().slice(0, 8).map((entry) => (
               <ThemedText key={entry.id} variant="small" color="textSecondary">
-                {entryLine(entry)}
+                {entryLine(entry, habit.data.targetUnit)}
               </ThemedText>
             ))
           ) : (
@@ -333,6 +369,7 @@ const styles = StyleSheet.create({
   targetRow: { flexDirection: 'row', gap: 24, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth },
   targetMetric: { flex: 1, gap: 2 },
   historySection: { gap: 12 },
+  actions: { gap: 8 },
   recoveryNote: { gap: 6, paddingLeft: 16, borderLeftWidth: 2 },
   card: {
     gap: 10,

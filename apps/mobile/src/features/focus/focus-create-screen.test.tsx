@@ -27,6 +27,18 @@ describe('FocusCreateScreen', () => {
     useLocaleStore.setState({ locale: 'en' });
   });
 
+  it("plans the person's own session length and offers no yes / no habits", async () => {
+    const data = await seed();
+    await data.repositories.workspace.update({ profile: { defaultSessionMinutes: 50 } });
+    data.useIds('habit-sleep');
+    await data.repositories.planning.createHabit({ title: 'Sleep early', measurementType: 'BOOLEAN', frequencyType: 'DAILY' });
+
+    const { findByTestId, queryByTestId } = await renderWithClient(<FocusCreateScreen />);
+
+    expect(await findByTestId('focus-planned')).toHaveProp('value', '50');
+    expect(queryByTestId('focus-habit-habit-sleep')).toBeNull();
+  });
+
   it('starts a linked Pomodoro with configurable durations', async () => {
     const data = await seed();
 

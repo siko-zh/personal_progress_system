@@ -53,6 +53,14 @@ export function plural(count: number, noun: PluralNoun): string {
 }
 
 /** «1 сессия», «3 задачи», «12 results». */
+/** Minutes as «45 мин», «2 ч», «16 ч 25 мин». */
+export function formatMinutes(minutes: number): string {
+  if (minutes < 60) return t("{{0}}m", Math.round(minutes));
+  const hours = Math.floor(minutes / 60);
+  const rest = Math.round(minutes % 60);
+  return rest === 0 ? t("{{0}}h", hours) : t("{{0}}h {{1}}m", hours, rest);
+}
+
 export function countOf(count: number, noun: PluralNoun): string {
   return `${count} ${plural(count, noun)}`;
 }

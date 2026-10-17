@@ -74,7 +74,7 @@ export function CompletionMoment({
           <View style={[styles.pathDestination, { borderColor: theme.colors.accentPrimary }]} />
         </View>
         <View style={styles.pathCopy}>
-          <ThemedText variant="caption" color="textTertiary">{t("Action → Track")}</ThemedText>
+          <ThemedText variant="caption" color="textTertiary">{t("Track")}</ThemedText>
           {goalTitle ? (
             <ThemedText variant="subtitle" numberOfLines={2}>{goalTitle}</ThemedText>
           ) : (

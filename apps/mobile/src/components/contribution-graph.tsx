@@ -1,5 +1,5 @@
 import { formatLocalDate, isoWeekdayShort, monthShort } from '@/lib/date';
-import { t, useTranslation } from '@/lib/i18n';
+import { formatMinutes, t, useTranslation } from '@/lib/i18n';
 import { useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -15,13 +15,6 @@ const LABEL_HEIGHT = 16;
 const WEEKDAY_LABEL_WIDTH = 24;
 /** Rows labelled like a paper calendar margin: Monday, Wednesday, Friday. */
 const LABELLED_ROWS = new Set([0, 2, 4]);
-
-function formatMinutes(minutes: number): string {
-  if (minutes < 60) return t("{{0}}m", Math.round(minutes));
-  const hours = Math.floor(minutes / 60);
-  const rest = Math.round(minutes % 60);
-  return rest === 0 ? t("{{0}}h", hours) : t("{{0}}h {{1}}m", hours, rest);
-}
 
 function cellColor(value: number, theme: ReturnType<typeof useTheme>): string {
   if (value <= 0) return theme.colors.heatmapEmpty;

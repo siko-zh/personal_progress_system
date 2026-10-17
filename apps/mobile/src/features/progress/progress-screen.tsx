@@ -1,4 +1,4 @@
-import { t, useTranslation, errorMessage, countOf, currentLocaleTag } from '@/lib/i18n';
+import { t, useTranslation, errorMessage, countOf, currentLocaleTag, formatMinutes } from '@/lib/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -35,13 +35,6 @@ const RANGES: { label: string; value: HistoryRangeParam }[] = [
   { label: '6M', value: 'SIX_MONTHS' },
   { label: '1Y', value: 'TWELVE_MONTHS' },
 ];
-
-function formatMinutes(minutes: number): string {
-  if (minutes < 60) return t("{{0}}m", Math.round(minutes));
-  const hours = Math.floor(minutes / 60);
-  const rest = Math.round(minutes % 60);
-  return rest === 0 ? t("{{0}}h", hours) : t("{{0}}h {{1}}m", hours, rest);
-}
 
 function SectionHeading({ children }: { children: string }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.

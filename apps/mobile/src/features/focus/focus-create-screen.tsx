@@ -12,6 +12,8 @@ import { TextField } from '@/components/ui/text-field';
 import { ErrorView, LoadingView } from '@/components/ui/states';
 import { useStartSession, type FocusSessionMode } from '@/features/today/use-today';
 import { habitTargetMeta } from '@/features/habits/target-label';
+import { loggedMinutesDefault } from '@/features/profile/session-defaults';
+import { useProfile } from '@/features/profile/use-profile';
 import { useAllHabits, useAllTasks } from '@/features/tracking/use-tracking';
 import { hapticSuccess } from '@/lib/haptics';
 import { errorMessage, t, useTranslation } from '@/lib/i18n';
@@ -27,6 +29,21 @@ function positiveInteger(value: string, max: number): number | null {
 export function FocusCreateScreen() {
   "use no memo"; // Copy follows the current locale.
   useTranslation();
+  const profile = useProfile();
+  // The suggested length is the person's own session length, so the form waits for it.
+  if (profile.isPending) {
+    return (
+      <SheetScreen title={t('Set up focus')} eyebrow={t('Focus session')}>
+        <LoadingView text={t('Loading options…')} />
+      </SheetScreen>
+    );
+  }
+  return <FocusCreateForm defaultPlanned={String(loggedMinutesDefault(profile.data))} />;
+}
+
+function FocusCreateForm({ defaultPlanned }: { defaultPlanned: string }) {
+  "use no memo"; // Copy follows the current locale.
+  useTranslation();
   const router = useRouter();
   const tasks = useAllTasks();
   const habits = useAllHabits();
@@ -36,7 +53,7 @@ export function FocusCreateScreen() {
   const [taskId, setTaskId] = useState<string | null>(null);
   const [habitId, setHabitId] = useState<string | null>(null);
   const [values, setValues] = useState<Record<NumberField, string>>({
-    planned: '45',
+    planned: defaultPlanned,
     focus: '25',
     shortBreak: '5',
     longBreak: '15',
@@ -139,7 +156,7 @@ export function FocusCreateScreen() {
         value={mode}
         onChange={(next) => {
           setMode(next);
-          if (next === 'POMODORO' && values.planned === '45') update('planned', '25');
+          if (next === 'POMODORO' && values.planned === defaultPlanned) update('planned', '25');
         }}
         testID="focus-mode"
       />
@@ -221,7 +238,7 @@ export function FocusCreateScreen() {
           />
         ))}
         <SectionLabel>{t('Related habit (optional)')}</SectionLabel>
-        {(habits.data ?? []).map((habit) => (
+        {(habits.data ?? []).filter((habit) => habit.measurementType !== 'BOOLEAN').map((habit) => (
           <OptionRow
             key={habit.id}
             title={habit.title}

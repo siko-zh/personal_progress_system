@@ -1,4 +1,4 @@
-import { t, useTranslation, errorMessage, currentLocaleTag, plural } from '@/lib/i18n';
+import { t, useTranslation, errorMessage, currentLocaleTag, plural, formatMinutes } from '@/lib/i18n';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,13 +28,6 @@ import type { GoalDto, GoalTaskDto } from './types';
 import { useSessions } from '@/features/history/use-history';
 import type { WorkSessionListItemDto } from '@/features/history/types';
 import { GoalEditFields } from './goal-edit-fields';
-
-function formatMinutes(minutes: number): string {
-  if (minutes < 60) return t("{{0}}m", Math.round(minutes));
-  const hours = Math.floor(minutes / 60);
-  const rest = Math.round(minutes % 60);
-  return rest === 0 ? t("{{0}}h", hours) : t("{{0}}h {{1}}m", hours, rest);
-}
 
 function TaskRow({ task }: { task: GoalTaskDto }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.

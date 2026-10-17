@@ -1,4 +1,4 @@
-import { t, useTranslation, errorMessage } from '@/lib/i18n';
+import { t, useTranslation, errorMessage, formatMinutes } from '@/lib/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -26,11 +26,7 @@ function localParts(iso: string): { day: string; time: string } {
 }
 
 export function formatDuration(minutes: number | null): string {
-  if (minutes === null || minutes === undefined) return '—';
-  if (minutes < 60) return t("{{0}}m", minutes);
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return rest === 0 ? t("{{0}}h", hours) : t("{{0}}h {{1}}m", hours, rest);
+  return minutes == null ? '—' : formatMinutes(minutes);
 }
 
 function SessionRow({ session }: { session: WorkSessionListItemDto }) {

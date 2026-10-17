@@ -73,9 +73,12 @@ describe('HabitEditScreen', () => {
 
     expect(await findByTestId('habit-summary-title')).toHaveTextContent('Study Java');
     expect(await findByTestId('habit-goal')).toHaveTextContent('Java Backend');
-    expect(await findByText('85')).toBeOnTheScreen();
+    // Minutes read as time, dates as days of the month.
+    expect(await findByText('1h 25m')).toBeOnTheScreen();
     expect(await findByTestId('history-2026-09-21')).toBeOnTheScreen();
-    expect(await findByText('2026-09-22 · Minimum · 25')).toBeOnTheScreen();
+    expect(await findByText('Sep 22 · Minimum · 25m')).toBeOnTheScreen();
+    expect(await findByTestId('habit-start-focus')).toBeOnTheScreen();
+    expect(await findByTestId('habit-log-work')).toBeOnTheScreen();
   });
 
   it('saves updated targets without rewriting recorded entries', async () => {

@@ -128,7 +128,7 @@ export const ru: Record<string, string> = {
   'Every session, habit and result fills this map — a missed day never erases the rest.': 'Каждая сессия, привычка и результат заполняют эту карту. Пропуск не стирает сделанное.',
   'Intensity: Momentum (0–100)': 'Насыщенность: темп (0–100)', 'Momentum': 'Темп', 'Focused': 'Работа',
   'Tasks': 'Задачи', 'Habits': 'Привычки', 'AI': 'ИИ', 'Proposal · you confirm': 'Предложение · решение за вами',
-  'Why this?': 'Почему так?', 'Session complete': 'Сессия завершена', 'Action → Track': 'Действие → Трек',
+  'Why this?': 'Почему так?', 'Session complete': 'Сессия завершена',
   'This effort is now part of your history.': 'Эта работа теперь в истории вашего прогресса.', 'Result recorded': 'Результат сохранён',
   'What matters now': 'Что важно сейчас', 'Builds toward': 'Вклад в трек', 'TRACK': 'ТРЕК', 'Built through': 'Шаги в треке',
   'steady this week': 'без изменений за неделю', 'Strong pace': 'Высокий темп', 'Steady pace': 'Устойчивый темп',
@@ -367,4 +367,5 @@ export const ru: Record<string, string> = {
   'Delete {{0}} of work? Momentum and statistics will be recalculated.': 'Удалить {{0}} работы? Темп и статистика пересчитаются.',
   'This record no longer exists.': 'Этой записи уже нет.', 'Tap a record to correct or delete it.': 'Нажмите на запись, чтобы исправить или удалить её.',
   'The requested recurrence is already covered in this horizon': 'На этот период привычка уже сделана или запланирована',
+  'Today: {{0}}': 'Сегодня: {{0}}',
 };
