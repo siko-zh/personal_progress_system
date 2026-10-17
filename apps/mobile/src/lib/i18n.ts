@@ -27,6 +27,7 @@ const pluralNouns = {
   habit: { en: ['habit', 'habits'], ru: ['привычка', 'привычки', 'привычек'] },
   result: { en: ['result', 'results'], ru: ['результат', 'результата', 'результатов'] },
   day: { en: ['day', 'days'], ru: ['день', 'дня', 'дней'] },
+  checkIn: { en: ['check-in', 'check-ins'], ru: ['отметка', 'отметки', 'отметок'] },
 } as const satisfies Record<string, { en: readonly [string, string]; ru: readonly [string, string, string] }>;
 
 export type PluralNoun = keyof typeof pluralNouns;
@@ -52,7 +53,6 @@ export function plural(count: number, noun: PluralNoun): string {
   return pluralNouns[noun][locale][pluralIndex(count, locale)];
 }
 
-/** «1 сессия», «3 задачи», «12 results». */
 /** Minutes as «45 мин», «2 ч», «16 ч 25 мин». */
 export function formatMinutes(minutes: number): string {
   if (minutes < 60) return t("{{0}}m", Math.round(minutes));
@@ -61,6 +61,7 @@ export function formatMinutes(minutes: number): string {
   return rest === 0 ? t("{{0}}h", hours) : t("{{0}}h {{1}}m", hours, rest);
 }
 
+/** «1 сессия», «3 задачи», «12 results». */
 export function countOf(count: number, noun: PluralNoun): string {
   return `${count} ${plural(count, noun)}`;
 }
@@ -109,13 +110,19 @@ export function changeValue(field: string, value: unknown): string {
 }
 
 /** Only call for application-generated system copy, never for user-authored data. */
+/** «на понедельник», «на среду»: the weekday as the object of "на". */
+const WEEKDAY_ACCUSATIVE_RU: Record<string, string> = {
+  Monday: 'понедельник', Tuesday: 'вторник', Wednesday: 'среду', Thursday: 'четверг',
+  Friday: 'пятницу', Saturday: 'субботу', Sunday: 'воскресенье',
+};
+
 export function systemMessage(message: string): string {
   if (useLocaleStore.getState().locale !== 'ru') return message;
   if (ru[message]) return t(message);
   const patterns: [RegExp, (...parts: string[]) => string][] = [
     [/^Only (\d+) of (\d+) planned sessions fit the availability$/, (a, b) => `В доступное время помещается сессий: ${a} из ${b}`],
     [/^Down (\d+)% vs last week — a short minimum day can rebuild rhythm\.$/, a => `На ${a}% меньше прошлой недели. Небольшой минимум на день поможет восстановить ритм.`],
-    [/^Schedule demanding work on (\w+): historically your best day\.$/, day => `Планируйте сложную работу на день «${t(day)}»: по вашей истории он самый продуктивный.`],
+    [/^Schedule demanding work on (\w+): historically your best day\.$/, day => `Планируйте сложную работу на ${WEEKDAY_ACCUSATIVE_RU[day] ?? t(day)}: по вашей истории это самый продуктивный день.`],
     [/^Your strongest hours are (.+)–(.+): protect them for deep work\.$/, (a,b) => `Ваше самое продуктивное время — ${a}–${b}. Сохраните его для сосредоточенной работы.`],
     [/^Area '(.+)' was not found; the habit can be created without an area$/, name => `Направление «${name}» не найдено. Привычку можно создать без направления.`],
     [/^Unknown field: '(.+)'$/, field => `Неизвестное поле: ${enumLabel(field)}`],

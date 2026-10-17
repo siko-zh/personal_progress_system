@@ -1,4 +1,4 @@
-import { t, useTranslation, errorMessage } from '@/lib/i18n';
+import { t, useTranslation, errorMessage, formatMinutes } from '@/lib/i18n';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
@@ -74,7 +74,7 @@ function timelineItems(day: CalendarDayDto, copy: ReturnType<typeof getPlanningC
     })),
     ...day.freeWindows.map((item, index) => ({
       key: `free-${index}`, start: item.startTime, end: item.endTime,
-      title: copy.minutesAvailable(item.durationMinutes), meta: item.preferred ? copy.preferredWindow : copy.available,
+      title: copy.minutesAvailable(formatMinutes(item.durationMinutes)), meta: item.preferred ? copy.preferredWindow : copy.available,
       kind: 'free' as const,
     })),
   ].sort((left, right) => (planningMinutes(left.start) ?? 0) - (planningMinutes(right.start) ?? 0));
@@ -343,7 +343,7 @@ function WeekOverview({ days, selected, onSelect }: { days: CalendarDayDto[]; se
           testID={`calendar-week-day-${day.date}`}>
           <View style={styles.weekDayHeader}>
             <ThemedText variant="subtitle">{dayLabel(day.date, dateLocale)}</ThemedText>
-            <ThemedText variant="caption" color={day.overloaded ? 'statusWarning' : 'textTertiary'}>{copy.minutesFree(day.availableMinutes)}</ThemedText>
+            <ThemedText variant="caption" color={day.overloaded ? 'statusWarning' : 'textTertiary'}>{copy.minutesFree(formatMinutes(day.availableMinutes))}</ThemedText>
           </View>
           <ThemedText variant="caption" color="textSecondary">
             {copy.fixedCount(day.fixedCommitments.length)} · {copy.actionCount(day.scheduledActions.length)}

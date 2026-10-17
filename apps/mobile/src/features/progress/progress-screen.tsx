@@ -247,7 +247,7 @@ export function ProgressScreen() {
       tasksCompleted: historyForGoal.reduce((sum, area) => sum + area.tasksCompleted, 0),
       weekMinutes: weekForGoal.reduce((sum, area) => sum + area.workMinutes, 0),
     };
-  });
+  }).sort((left, right) => right.weekMinutes - left.weekMinutes || right.workMinutes - left.workMinutes);
   const totalGoalMinutes = goalProgress.reduce((sum, item) => sum + item.workMinutes, 0);
   const milestones = (sessions.data ?? [])
     .filter((session) => session.status === 'COMPLETED' && session.goalId && session.resultNote?.trim())
@@ -303,14 +303,15 @@ export function ProgressScreen() {
             {[
               countOf(historyData.sessions, 'session'),
               countOf(historyData.tasksCompleted, 'task'),
-              countOf(historyData.habitsLogged, 'habit'),
+              countOf(historyData.habitsLogged, 'checkIn'),
               countOf(historyData.resultsRecorded, 'result'),
             ].join(' · ')}
           </ThemedText>
           <EffortRhythm days={heatmapData.days} />
-          {baselineDelta !== 0 ? (
-            <ThemedText variant="caption" color="textTertiary">{t("Average productive day")}{" "}{formatMinutes(historyData.baseline.thenAvgMinutes)} →{' '}
-              {formatMinutes(historyData.baseline.nowAvgMinutes)}
+          {/* Before / after only means something once the first half of the period has work. */}
+          {baselineDelta !== 0 && historyData.baseline.thenAvgMinutes > 0 ? (
+            <ThemedText variant="caption" color="textTertiary">
+              {t("Average working day, first → second half of the period: {{0}} → {{1}}", formatMinutes(historyData.baseline.thenAvgMinutes), formatMinutes(historyData.baseline.nowAvgMinutes))}
             </ThemedText>
           ) : null}
         </View> : (

@@ -69,9 +69,12 @@ function scheduledEnd(task: LocalTask): number {
   return Date.parse(task.scheduledStart!) + (task.estimatedMinutes ?? 60) * 60_000;
 }
 
-function weeklyRhythm(evidence: LocalEvidence, from: string, to: string, now: number): WeeklyRhythmDto {
+/** Active days count only the days of the week that already began: Friday shows "5 of 5", not "5 of 7". */
+function weeklyRhythm(evidence: LocalEvidence, from: string, to: string, now: number, today: string): WeeklyRhythmDto {
   let activeDays = 0;
-  for (let date = from; date <= to; date = addDays(date, 1)) {
+  let periodDays = 0;
+  for (let date = from; date <= to && date <= today; date = addDays(date, 1)) {
+    periodDays += 1;
     if (isActiveDay(evidence.activity.get(date))) activeDays += 1;
   }
   const scheduled = evidence.sources.tasks.filter(
@@ -83,7 +86,7 @@ function weeklyRhythm(evidence: LocalEvidence, from: string, to: string, now: nu
   const open = (task: LocalTask) => task.status === 'TODO' || task.status === 'IN_PROGRESS';
   return {
     activeDays,
-    periodDays: 7,
+    periodDays,
     scheduledBlocks: scheduled.length,
     completedBlocks: scheduled.filter((task) => task.status === 'COMPLETED').length,
     missedBlocks: scheduled.filter(
@@ -169,11 +172,6 @@ function recommendations(
       `Schedule demanding work on ${WEEKDAY_NAMES[(weekday + 6) % 7]}: historically your best day.`,
     );
   }
-  if (strongestTime && tips.length < ANALYTICS_RULES.maxRecommendations) {
-    tips.push(
-      `Your strongest hours are ${strongestTime.startTime}–${strongestTime.endTime}: protect them for deep work.`,
-    );
-  }
   return tips.slice(0, ANALYTICS_RULES.maxRecommendations);
 }
 
@@ -231,7 +229,7 @@ export async function loadWeeklyReport(
     trackHistoryDays: daysBetween(windowStart, today) + 1,
     bestDay: strongestDay,
     bestTime: strongestTime,
-    rhythm: weeklyRhythm(evidence, weekStart, weekEnd, Date.parse(context.clock())),
+    rhythm: weeklyRhythm(evidence, weekStart, weekEnd, Date.parse(context.clock()), today),
     realResults: realResults(evidence, weekStart, weekEnd),
     patterns: detectPatterns(patternSessions, evidence.sources.tasks, timezone).filter(
       (pattern) => pattern.observations >= ANALYTICS_RULES.weeklyPatternObservations,

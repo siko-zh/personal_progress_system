@@ -10,7 +10,7 @@ import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
-import { weekdayName } from '@/lib/date';
+import { formatLocalDate, weekdayName } from '@/lib/date';
 import { daysBetween } from '@/local-data/time';
 import type { WeeklyTrackDto } from './types';
 import { usePatterns, useSkipReasons, useWeeklyReport, useAllAreas } from './use-analytics';
@@ -146,7 +146,7 @@ export function AnalyticsScreen() {
                   borderRadius: theme.radius.xl,
                 },
               ]}>
-              <SectionLabel>{t("This week · Week")}{" "}{report.weekNumber}</SectionLabel>
+              <SectionLabel>{`${t("This week")} · ${formatLocalDate(report.from, { month: 'short' })} – ${formatLocalDate(report.to, { month: 'short' })}`}</SectionLabel>
               <ThemedText variant="caption" color="textTertiary">{t("Focused this week")}</ThemedText>
               <ThemedText variant="hero">{formatMinutes(report.totals.workMinutes)}</ThemedText>
               {change ? <ThemedText variant="small" color="accentPrimary">{change}</ThemedText> : null}
@@ -193,8 +193,8 @@ export function AnalyticsScreen() {
               <SectionLabel>{t("Weekly output")}</SectionLabel>
               <View style={[styles.outputStats, { borderColor: theme.colors.separator, borderRadius: theme.radius.lg }]}>
                 <View style={[styles.stat, styles.metricStat]}><ThemedText variant="title">{report.totals.sessions}</ThemedText><ThemedText variant="caption" color="textTertiary">{plural(report.totals.sessions, 'session')}</ThemedText></View>
-                <View style={[styles.stat, styles.metricStat]}><ThemedText variant="title">{report.totals.tasksCompleted}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Completed tasks")}</ThemedText></View>
-                <View style={[styles.stat, styles.metricStat]}><ThemedText variant="title">{report.totals.habitsLogged}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Habits logged")}</ThemedText></View>
+                <View style={[styles.stat, styles.metricStat]}><ThemedText variant="title">{report.totals.tasksCompleted}</ThemedText><ThemedText variant="caption" color="textTertiary">{plural(report.totals.tasksCompleted, 'task')}</ThemedText></View>
+                <View style={[styles.stat, styles.metricStat]}><ThemedText variant="title">{report.totals.habitsLogged}</ThemedText><ThemedText variant="caption" color="textTertiary">{plural(report.totals.habitsLogged, 'checkIn')}</ThemedText></View>
               </View>
               <ThemedText variant="caption" color="textTertiary">{t("Recorded results")}</ThemedText>
               {report.realResults.length > 0 ? report.realResults.map((result, index) => (

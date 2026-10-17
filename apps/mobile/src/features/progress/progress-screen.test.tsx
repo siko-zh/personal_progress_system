@@ -97,7 +97,7 @@ describe('ProgressScreen', () => {
 
     const { findByText, findByTestId } = await renderWithClient(<ProgressScreen />);
 
-    expect(await findByText('1 сессия · 0 задач · 0 привычек · 1 результат')).toBeOnTheScreen();
+    expect(await findByText('1 сессия · 0 задач · 0 отметок · 1 результат')).toBeOnTheScreen();
     fireEvent.press(await findByTestId('heatmap-day-2026-09-21'));
     expect(await findByText('Понедельник, 21 сентября')).toBeOnTheScreen();
   });

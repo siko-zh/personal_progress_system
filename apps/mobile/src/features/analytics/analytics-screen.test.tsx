@@ -71,10 +71,11 @@ describe('AnalyticsScreen', () => {
     const { findByText } = await renderWithClient(<AnalyticsScreen />);
 
     expect(await findByText('Statistics')).toBeOnTheScreen();
-    expect(await findByText('This week · Week 39')).toBeOnTheScreen();
+    expect(await findByText('This week · Sep 21 – Sep 27')).toBeOnTheScreen();
     expect(await findByText('5h')).toBeOnTheScreen();
     expect(await findByText('+11% vs last week')).toBeOnTheScreen();
-    expect(await findByText('3 of 7 active days')).toBeOnTheScreen();
+    // Wednesday: the days that already began, not the whole week.
+    expect(await findByText('3 of 3 active days')).toBeOnTheScreen();
     expect(await findByText('Missed blocks')).toBeOnTheScreen();
     // "Missed" counts calendar blocks; skip reasons come from habits and tasks.
     expect(await findByText('Calendar blocks')).toBeOnTheScreen();
@@ -164,10 +165,10 @@ describe('AnalyticsScreen', () => {
     // Strongest day of the week and the Monday pattern.
     expect(await findAllByText('Понедельник')).toHaveLength(2);
     expect(await findByText('Нет времени')).toBeOnTheScreen();
-    expect(await findByText('3 из 7 активных дней')).toBeOnTheScreen();
+    expect(await findByText('3 из 3 активных дней')).toBeOnTheScreen();
     expect(await findByText('Shipped calendar conflict checks')).toBeOnTheScreen();
     expect(await findByText(/наблюдаемая связь, не доказанная причина/)).toBeOnTheScreen();
-    expect(await findByText(/по вашей истории он самый продуктивный/)).toBeOnTheScreen();
+    expect(await findByText(/Планируйте сложную работу на понедельник: по вашей истории это самый продуктивный день/)).toBeOnTheScreen();
     expect(queryByText(/historically your best day/)).toBeNull();
   });
 
