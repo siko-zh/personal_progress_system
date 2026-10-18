@@ -17,7 +17,7 @@ import {
   SectionHeader,
 } from '@/components/design';
 import { useAiAssistantAvailable } from '@/features/ai/availability';
-import { RecoveryCard } from '@/features/recovery/recovery-card';
+import { useRecoveryPlan, useRecoveryStatus } from '@/features/recovery/use-recovery';
 import { MomentumBreakdownView } from '@/features/progress/momentum-breakdown';
 import { SecondaryActionRow, TodayPlanningActions } from '@/features/planning/today-planning-actions';
 import { useTheme } from '@/hooks/use-theme';
@@ -361,6 +361,8 @@ export function TodayScreen() {
   const startSession = useStartSession();
   const logEntry = useLogHabitEntry();
   const undoEntry = useUndoHabitEntry();
+  const recoveryStatus = useRecoveryStatus();
+  const recoveryPlan = useRecoveryPlan();
   const router = useRouter();
   const theme = useTheme();
 
@@ -401,8 +403,13 @@ export function TodayScreen() {
     )
     .sort((a, b) => a.scheduledStart.localeCompare(b.scheduledStart));
   const anytimeTasks = openTasks.filter((task) => task.scheduledStart === null);
-  const focusTask = !session ? (scheduledToday[0] ?? anytimeTasks[0] ?? null) : null;
-  const focusHabit = !session && !focusTask ? (openHabits[0] ?? null) : null;
+  // After a break the first open recovery step leads, at its minimum (spec §7.2).
+  const recoveryStep = !session && recoveryStatus.data?.active
+    ? (recoveryPlan.data?.items ?? []).find((item) => openHabits.some((habit) => habit.id === item.habitId)) ?? null
+    : null;
+  const recoveryHabit = recoveryStep ? (openHabits.find((habit) => habit.id === recoveryStep.habitId) ?? null) : null;
+  const focusTask = !session && !recoveryHabit ? (scheduledToday[0] ?? anytimeTasks[0] ?? null) : null;
+  const focusHabit = !session && !focusTask ? (recoveryHabit ?? openHabits[0] ?? null) : null;
   const listedOpenHabits = openHabits.filter((habit) => habit.id !== focusHabit?.id);
   // Later planned work is a plain list; busy and free time live in Calendar.
   const nextTasks = scheduledToday.filter((task) => task.id !== focusTask?.id);
@@ -571,13 +578,17 @@ export function TodayScreen() {
         {!session && !focusTask && focusHabit ? (
           <CurrentActionCard
             testID="today-now-habit"
-            eyebrow={t("Now")}
+            eyebrow={recoveryStep ? t("Recovery") : t("Now")}
             title={focusHabit.title}
             contribution={focusHabit.goalTitle ? `→ ${focusHabit.goalTitle}` : null}
             onContributionPress={
               focusHabit.goalId ? () => router.push(`/goals?goalId=${focusHabit.goalId}` as Href) : undefined
             }
-            meta={progressLine(focusHabit)}
+            meta={
+              recoveryStep
+                ? `${recoveryStep.minutes}${t("m minimum")} · ${t("Your history stays intact.")}`
+                : progressLine(focusHabit)
+            }
             progress={
               focusHabit.measurementType === 'TIME' || focusHabit.measurementType === 'COUNT' ? (
                 <ProgressRail
@@ -599,7 +610,7 @@ export function TodayScreen() {
               ) : (
                 <Button
                   title={t("Start focus")}
-                  onPress={() => onStartHabit(focusHabit.id)}
+                  onPress={() => onStart({ habitId: focusHabit.id, plannedMinutes: recoveryStep?.minutes })}
                   loading={startSession.isPending}
                   testID="current-action"
                   fullWidth
@@ -621,8 +632,6 @@ export function TodayScreen() {
             }
           />
         ) : null}
-
-        {!session ? <RecoveryCard /> : null}
 
         <MissedActionsSection
           items={missedTasks}

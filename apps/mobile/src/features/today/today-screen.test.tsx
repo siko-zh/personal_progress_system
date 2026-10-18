@@ -514,6 +514,33 @@ describe('TodayScreen', () => {
     });
   });
 
+  it('leads with the first recovery step at its minimum after a break', async () => {
+    const data = await seedToday();
+    for (const day of ['2026-09-10', '2026-09-11', '2026-09-12']) {
+      await data.repositories.tracking.createManualSession({
+        habitId: 'habit-1',
+        startedAt: `${day}T10:00:00.000Z`,
+        durationMinutes: 20,
+      });
+    }
+
+    const { findByTestId, getAllByText, queryByTestId } = await renderWithClient(<TodayScreen />);
+
+    const now = await findByTestId('today-now-habit');
+    expect(now).toHaveTextContent(/Recovery.*Study Spring Boot.*20m minimum · Your history stays intact\./);
+    // The scheduled task waits under Next; the habit is not listed twice.
+    expect(await findByTestId('today-next')).toHaveTextContent(/Kafka consumer/);
+    expect(getAllByText('Study Spring Boot')).toHaveLength(1);
+    expect(queryByTestId('recovery-card')).toBeNull();
+
+    await act(async () => fireEvent.press(await findByTestId('current-action')));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/session'));
+    expect(await data.repositories.tracking.getActiveSession()).toMatchObject({
+      habitId: 'habit-1',
+      plannedMinutes: 20,
+    });
+  });
+
   it('shows a skeleton while the local database opens', async () => {
     holdLocalData();
 
