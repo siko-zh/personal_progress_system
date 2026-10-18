@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateLocalQueries, localRepositories, withLocalData } from '@/local-data/access';
 import { newestFirst } from '@/local-data/ordering';
 import { localToday } from '@/local-data/progress/evidence';
+import { zonedDateTimeToUtc } from '@/local-data/time';
+import { InvalidLocalTrackingDataError } from '@/local-data/tracking';
 import type { HabitDto } from '@/features/habits/types';
 import type { GoalTaskDto } from '@/features/goals/types';
 
@@ -13,6 +15,8 @@ export type ManualLogPayload = {
   localDate?: string;
   durationMinutes: number;
   resultNote?: string;
+  /** "HH:mm" the work began on `localDate`; without it the work ends now. */
+  startTime?: string;
 };
 
 export type ManualLogResponse = {
@@ -54,11 +58,19 @@ export function useLogWork() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (payload: ManualLogPayload): Promise<ManualLogResponse> => {
-      const { tracking } = await localRepositories();
+      const { tracking, workspace } = await localRepositories();
+      let startedAt: string | undefined;
+      if (payload.startTime && payload.localDate) {
+        startedAt = zonedDateTimeToUtc(payload.localDate, payload.startTime, (await workspace.get())!.timezone);
+        // Work is logged afterwards: the chosen start cannot push its end past now.
+        if (Date.parse(startedAt) + payload.durationMinutes * 60_000 > Date.now()) {
+          throw new InvalidLocalTrackingDataError('Work cannot end in the future.');
+        }
+      }
       const session = await tracking.createManualSession({
         taskId: payload.taskId ?? null,
         ...(payload.habitId !== undefined ? { habitId: payload.habitId } : {}),
-        ...(payload.localDate !== undefined ? { localDate: payload.localDate } : {}),
+        ...(startedAt ? { startedAt } : payload.localDate !== undefined ? { localDate: payload.localDate } : {}),
         durationMinutes: payload.durationMinutes,
         resultNote: payload.resultNote?.trim() || null,
       });

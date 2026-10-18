@@ -118,6 +118,46 @@ describe('LogWorkScreen', () => {
     ]);
   });
 
+  it('logs work at the time it began, for "Best time" in Statistics', async () => {
+    const data = await seed();
+
+    const { findByText, findByTestId } = await renderWithClient(<LogWorkScreen />);
+
+    fireEvent.press(await findByTestId('log-day-2026-09-21'));
+    fireEvent.changeText(await findByTestId('log-duration'), '45');
+    // Digits only: the colon is added while typing.
+    fireEvent.changeText(await findByTestId('log-start'), '0700');
+    fireEvent.press(await findByText('Save'));
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await data.repositories.tracking.listSessions()).toEqual([
+      expect.objectContaining({ startedAt: '2026-09-21T07:00:00.000Z', endedAt: '2026-09-21T07:45:00.000Z' }),
+    ]);
+  });
+
+  it('rejects a start time that is malformed or ends the work in the future', async () => {
+    const data = await seed();
+    const now = jest.spyOn(Date, 'now').mockReturnValue(Date.parse(NOW));
+    useLocaleStore.setState({ locale: 'ru' });
+
+    try {
+      const { findByText, findByTestId } = await renderWithClient(<LogWorkScreen />);
+
+      fireEvent.changeText(await findByTestId('log-duration'), '45');
+      fireEvent.changeText(await findByTestId('log-start'), '7');
+      fireEvent.press(await findByText('Сохранить'));
+      expect(await findByText('Формат: ЧЧ:мм')).toBeOnTheScreen();
+
+      // 17:30 + 45 min ends at 18:15, after 18:00 now.
+      fireEvent.changeText(await findByTestId('log-start'), '1730');
+      fireEvent.press(await findByText('Сохранить'));
+      expect(await findByText(/Работа не может заканчиваться в будущем/)).toBeOnTheScreen();
+    } finally {
+      now.mockRestore();
+    }
+    expect(await data.repositories.tracking.listSessions()).toEqual([]);
+  });
+
   it('rejects out-of-range durations before writing', async () => {
     const data = await seed();
 

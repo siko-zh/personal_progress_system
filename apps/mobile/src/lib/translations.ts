@@ -360,4 +360,7 @@ export const ru: Record<string, string> = {
   'Free time: {{0}} · busy time: {{1}}': 'Свободное время: {{0}} · занятое время: {{1}}', 'Add busy time': 'Добавить занятое время',
   'Work, classes, a meeting': 'Работа, учёба, встреча', 'Week schedule': 'Расписание недели', 'Free and busy time by weekday': 'Свободное и занятое время по дням',
   'Reason (optional)': 'Причина (необязательно)',
+  'Started at (optional)': 'Во сколько начали (необязательно)', 'HH:mm': 'ЧЧ:мм', 'Use HH:mm': 'Формат: ЧЧ:мм',
+  'If empty, the work ends at the current time': 'Если пусто — работа заканчивается в текущее время',
+  'Work cannot end in the future.': 'Работа не может заканчиваться в будущем. Укажите время раньше.',
 };

@@ -14,6 +14,7 @@ import { ErrorView, LoadingView } from '@/components/ui/states';
 import { OptionRow } from '@/components/option-row';
 import { SectionLabel } from '@/components/section-label';
 import { TextField } from '@/components/ui/text-field';
+import { TimeField } from '@/components/ui/time-field';
 import { ThemedText } from '@/components/themed-text';
 import { habitTargetMeta } from '@/features/habits/target-label';
 import { loggedMinutesDefault } from '@/features/profile/session-defaults';
@@ -71,7 +72,7 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
     formState: { errors },
   } = useForm<LogWorkForm>({
     resolver: zodResolver(logWorkSchema),
-    defaultValues: { durationMinutes: String(defaultMinutes), result: '' },
+    defaultValues: { durationMinutes: String(defaultMinutes), result: '', startTime: '' },
   });
 
   if (habits.isPending || tasks.isPending || today.isPending) {
@@ -114,6 +115,7 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
         localDate: selectedDay,
         durationMinutes: Number(values.durationMinutes),
         resultNote: values.result || undefined,
+        startTime: values.startTime || undefined,
       },
       {
         onSuccess: () => {
@@ -201,6 +203,21 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
             selectTextOnFocus
             error={errors.durationMinutes?.message}
             testID="log-duration"
+          />
+        )}
+      />
+      <Controller
+        control={control}
+        name="startTime"
+        render={({ field: { value, onChange } }) => (
+          <TimeField
+            label={t("Started at (optional)")}
+            value={value}
+            onChangeText={onChange}
+            placeholder={t("HH:mm")}
+            hint={t("If empty, the work ends at the current time")}
+            error={errors.startTime?.message}
+            testID="log-start"
           />
         )}
       />
