@@ -12,14 +12,13 @@ import {
   CurrentActionCard,
   EmptyState,
   HabitRow,
-  MomentumCard,
+  MomentumLine,
   ProgressRail,
   SectionHeader,
 } from '@/components/design';
 import { useAiAssistantAvailable } from '@/features/ai/availability';
 import { RecoveryCard } from '@/features/recovery/recovery-card';
 import { MomentumBreakdownView } from '@/features/progress/momentum-breakdown';
-import { PlanningView } from '@/features/planning/planning-view';
 import { SecondaryActionRow, TodayPlanningActions } from '@/features/planning/today-planning-actions';
 import { useTheme } from '@/hooks/use-theme';
 import { formatElapsed, useElapsedSeconds } from '@/lib/elapsed';
@@ -405,7 +404,8 @@ export function TodayScreen() {
   const focusTask = !session ? (scheduledToday[0] ?? anytimeTasks[0] ?? null) : null;
   const focusHabit = !session && !focusTask ? (openHabits[0] ?? null) : null;
   const listedOpenHabits = openHabits.filter((habit) => habit.id !== focusHabit?.id);
-  const nextTask = scheduledToday.find((task) => task.id !== focusTask?.id) ?? null;
+  // Later planned work is a plain list; busy and free time live in Calendar.
+  const nextTasks = scheduledToday.filter((task) => task.id !== focusTask?.id);
   const needsTimeTasks = anytimeTasks.filter((task) => task.id !== focusTask?.id);
   const isEmptySystem =
     habits.length === 0 && data.todayTasks.length === 0 && missedTasks.length === 0 && !session;
@@ -524,6 +524,15 @@ export function TodayScreen() {
           </Pressable>
         </View>
 
+        <MomentumLine
+          score={data.momentum.score}
+          weekChange={data.momentum.weekChange}
+          streak={data.momentum.streak}
+          trend7d={data.momentum.trend7d}
+          details={<MomentumBreakdownView breakdown={data.momentum.breakdown} />}
+          testID="today-momentum"
+        />
+
         {session ? <RunningSessionCard session={session} completeParams={completeParams} /> : null}
 
         {!session && focusTask ? (
@@ -622,21 +631,14 @@ export function TodayScreen() {
           starting={startSession.isPending}
         />
 
-        {nextTask ? (
+        {nextTasks.length > 0 ? (
           <View style={styles.group} testID="today-next">
             <SectionHeader title={t("Next")} />
-            <TaskRow
-              task={nextTask}
-              onStart={onStart}
-              starting={startSession.isPending}
-            />
+            {nextTasks.map((task) => (
+              <TaskRow key={task.id} task={task} onStart={onStart} starting={startSession.isPending} />
+            ))}
           </View>
         ) : null}
-
-        <View testID="today-later">
-          <PlanningView compact timelineTitle={t("Later")} onStart={onStart}
-            excludeTaskIds={[session ? session.taskId : focusTask?.id, nextTask?.id, ...missedIds].filter((id): id is string => Boolean(id))} />
-        </View>
 
         {listedOpenHabits.length > 0 || settledHabits.length > 0 ? (
           <View style={styles.group}>
@@ -735,14 +737,6 @@ export function TodayScreen() {
         {!isEmptySystem && !hasFocal && openHabits.length === 0 ? (
           <ThemedText variant="body" color="textSecondary">{t("Nothing else planned for today.")}</ThemedText>
         ) : null}
-
-        <MomentumCard
-          score={data.momentum.score}
-          weekChange={data.momentum.weekChange}
-          streak={data.momentum.streak}
-          trend7d={data.momentum.trend7d}
-          details={<MomentumBreakdownView breakdown={data.momentum.breakdown} />}
-        />
 
         <View style={styles.group} testID="today-secondary-actions">
           <SectionHeader title={t("Plan and log")} />

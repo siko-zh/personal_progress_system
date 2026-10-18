@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, type Href } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -46,8 +46,8 @@ export function SecondaryActionRow({
 }
 
 /**
- * Planning actions for today, as rows: ask for free time first, propose
- * slots for habits without one, add a commitment or change availability.
+ * Planning actions for today, as rows: ask for free time first, then propose
+ * slots for habits without one. The week schedule lives in "+" and Profile.
  */
 export function TodayPlanningActions() {
   "use no memo"; // Copy follows the current locale.
@@ -61,7 +61,7 @@ export function TodayPlanningActions() {
   const [proposals, setProposals] = useState<PlanProposalDto[]>([]);
   const buildPlan = useBuildPlan();
 
-  // The timeline above already reports loading and errors for the same day.
+  // Optional rows: Today itself reports loading and errors, these simply wait.
   const data = calendar.data;
   if (localToday.isPending || !data) return null;
   const unscheduledHabits = data.unscheduledHabits;
@@ -100,24 +100,6 @@ export function TodayPlanningActions() {
       {proposals.length > 0 ? (
         <PlanProposalCard key={proposals.map((proposal) => proposal.id).join()} proposals={proposals} onClose={() => setProposals([])} />
       ) : null}
-      <SecondaryActionRow
-        title={copy.addCommitment}
-        description={t('Work, classes, a meeting')}
-        icon="calendar-outline"
-        onPress={() =>
-          router.push({ pathname: '/planner/commitment', params: { date: today } } as unknown as Href)
-        }
-        testID="planning-add-commitment"
-      />
-      {needsAvailability ? null : (
-        <SecondaryActionRow
-          title={copy.setAvailability}
-          description={t('Free and busy time by weekday')}
-          icon="options-outline"
-          onPress={() => router.push('/schedule')}
-          testID="planning-availability"
-        />
-      )}
     </View>
   );
 }

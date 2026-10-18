@@ -185,7 +185,80 @@ export function MomentumCard({
   );
 }
 
+/**
+ * Today's Momentum as one line under the greeting. Tapping it shows the
+ * average, the streak and what Momentum is made of; a drop is only shown
+ * there, so Today never leads with a loss (spec §1.3).
+ */
+export function MomentumLine({
+  score,
+  weekChange,
+  streak,
+  trend7d,
+  details,
+  testID,
+}: Omit<MomentumCardProps, 'mode'>) {
+  "use no memo"; // Formatting helpers read the current language; do not cache their output.
+  useTranslation();
+  const theme = useTheme();
+  const [expanded, setExpanded] = useState(false);
+  const clamped = Math.min(100, Math.max(0, Math.round(score)));
+  const band = momentumBand(score);
+  const bandColor: 'momentumHigh' | 'momentumMedium' | 'momentumLow' =
+    band === 'high' ? 'momentumHigh' : band === 'medium' ? 'momentumMedium' : 'momentumLow';
+  const state = clamped === 0 ? t("Ready to move") : paceState(score);
+  const facts = [
+    `${t("7-day average")} ${Math.round(trend7d)}`,
+    streak > 0 ? t("Streak · {{0}}", countOf(streak, 'day')) : null,
+    weekChange < 0 ? weekChangeText(weekChange) : null,
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <View
+      style={[
+        styles.line,
+        {
+          backgroundColor: theme.colors.backgroundElevated,
+          borderColor: theme.colors.accentBorder,
+          borderRadius: theme.radius.lg,
+        },
+      ]}>
+      <Pressable
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={clamped === 0 ? t("Momentum is ready to begin") : t("Momentum {{0}} out of 100, {{1}}", clamped, state)}
+        accessibilityHint={t("What Momentum is made of")}
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded(!expanded)}
+        style={styles.lineRow}>
+        <View style={[styles.energyDot, { backgroundColor: theme.colors.accentPrimary }]} />
+        <ThemedText variant="section" color="accentPrimary">{t("Momentum")}</ThemedText>
+        {clamped > 0 ? (
+          <ThemedText variant="subtitle" color={bandColor} testID="momentum-score">{clamped}</ThemedText>
+        ) : null}
+        <ThemedText variant="small" color="textSecondary" numberOfLines={1} style={styles.lineState}>
+          {state}
+        </ThemedText>
+        {weekChange > 0 ? (
+          <ThemedText variant="caption" color="accentPrimary">{weekChangeText(weekChange)}</ThemedText>
+        ) : null}
+        <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={theme.colors.textSecondary} />
+      </Pressable>
+      {expanded ? (
+        <View style={[styles.details, styles.lineDetails, { borderTopColor: theme.colors.separator }]} testID="momentum-line-details">
+          {clamped > 0 ? <ThemedText variant="caption" color="textSecondary">{facts}</ThemedText> : null}
+          {details}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  line: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14 },
+  lineRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
+  lineState: { flex: 1 },
+  lineDetails: { gap: 12, paddingBottom: 14 },
   field: { alignSelf: 'stretch', gap: 16, padding: 24, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
   compact: { gap: 12, padding: 20 },
   ambientOrb: { position: 'absolute', width: 180, height: 180, borderRadius: 90, borderWidth: 1, top: -92, right: -48, opacity: 0.62, pointerEvents: 'none' },

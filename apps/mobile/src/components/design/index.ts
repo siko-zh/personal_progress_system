@@ -6,7 +6,7 @@ export { Chip, type ChipProps, type ChipTone } from './chip';
 export { SectionHeader, type SectionHeaderProps } from './section-header';
 export { EmptyState, type EmptyStateProps } from './empty-state';
 export { ProgressRail, type ProgressRailProps } from './progress-rail';
-export { MomentumCard, type MomentumCardProps } from './momentum-card';
+export { MomentumCard, MomentumLine, type MomentumCardProps } from './momentum-card';
 export { GoalCard, type GoalCardProps } from './goal-card';
 export { HabitRow, type HabitRowProps, type HabitRowStatus } from './habit-row';
 export {

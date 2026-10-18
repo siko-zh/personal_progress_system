@@ -78,10 +78,16 @@ describe('TodayScreen', () => {
     expect(await findByTestId('today-secondary-actions')).toBeOnTheScreen();
     expect(await findByTestId('planning-needs-availability')).toBeOnTheScreen();
     expect(await findByTestId('planning-set-availability')).toBeOnTheScreen();
-    expect(await findByTestId('planning-add-commitment')).toBeOnTheScreen();
     expect(await findByTestId('log-work')).toBeOnTheScreen();
+    // The week schedule lives in "+" and Profile, not on Today.
+    expect(queryByTestId('planning-add-commitment')).toBeNull();
     expect(queryByTestId('plan-my-day')).toBeNull();
     expect(queryByTestId('today-capacity')).toBeNull();
+
+    // Momentum is one line on top; tapping it shows what it is made of.
+    expect(queryByTestId('momentum-breakdown')).toBeNull();
+    await act(async () => fireEvent.press(await findByTestId('today-momentum')));
+    expect(await findByTestId('momentum-breakdown')).toBeOnTheScreen();
   });
 
   it('plans the day from a secondary row once free time is known', async () => {
@@ -93,10 +99,12 @@ describe('TodayScreen', () => {
       kind: 'AVAILABLE',
     });
 
-    const { findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+    const { findByTestId, queryByTestId, queryByText } = await renderWithClient(<TodayScreen />);
 
     expect(queryByTestId('planning-needs-availability')).toBeNull();
-    expect(await findByTestId('planning-availability')).toBeOnTheScreen();
+    // Free windows and the schedule row are Calendar's, not Today's.
+    expect(queryByTestId('planning-availability')).toBeNull();
+    expect(queryByText(/available$/)).toBeNull();
     await act(async () => {
       fireEvent.press(await findByTestId('plan-my-day'));
     });
@@ -420,9 +428,7 @@ describe('TodayScreen', () => {
     const { findByText, findByTestId } = await renderWithClient(<TodayScreen />);
 
     expect(await findByText('Now')).toBeOnTheScreen();
-    expect(await findByTestId('today-next')).toBeOnTheScreen();
-    expect(await findByText('Review Spring Security')).toBeOnTheScreen();
-    expect(await findByTestId('today-later')).toBeOnTheScreen();
+    expect(await findByTestId('today-next')).toHaveTextContent(/Review Spring Security/);
     expect(await findByTestId('needs-time')).toBeOnTheScreen();
     expect(await findByText('Write project notes')).toBeOnTheScreen();
     expect(await findByTestId('completed-task-task-done')).toBeOnTheScreen();

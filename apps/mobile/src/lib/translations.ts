@@ -252,7 +252,7 @@ export const ru: Record<string, string> = {
   'Where does important work fit?': 'Когда заняться важным?', 'Week': 'Неделя', '· keep building what matters': '· продолжайте двигаться к важному',
   'Open timer': 'Открыть таймер', 'What to do now': 'Что сделать сейчас', 'Mark minimum': 'Отметить минимум',
   'Skip for today': 'Пропустить сегодня', 'More habits': 'Другие привычки', "Today's habits": 'Привычки на сегодня',
-  'Later': 'Позже', 'Anytime': 'В любое время', 'planned': 'запланировано', 'Build what you want to become.': 'Двигайтесь к тому, кем хотите стать.',
+  'Anytime': 'В любое время', 'planned': 'запланировано', 'Build what you want to become.': 'Двигайтесь к тому, кем хотите стать.',
   'Create a track and turn small actions into visible progress.': 'Создайте трек и превращайте небольшие действия в видимый прогресс.',
   '“{{0}}” is waiting for its first step.': '«{{0}}» ждёт первого шага.',
   'Add a habit — a small regular action that moves this track forward.': 'Добавьте привычку — небольшое регулярное действие, которое двигает этот трек.',

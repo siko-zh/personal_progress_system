@@ -1,4 +1,5 @@
-import { render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
+import { Text } from 'react-native';
 
 import {
   AIProposalCard,
@@ -9,6 +10,7 @@ import {
   GoalCard,
   HabitRow,
   MomentumCard,
+  MomentumLine,
   ProgressRail,
   RecoveryCard,
   SectionHeader,
@@ -19,6 +21,18 @@ import { useLocaleStore } from '@/store/locale';
 beforeEach(() => useLocaleStore.setState({ locale: 'en' }));
 
 describe('design primitives', () => {
+  it('MomentumLine keeps a drop inside the breakdown', async () => {
+    const view = await render(
+      <MomentumLine score={6} weekChange={-64} streak={0} trend7d={33} details={<Text>Parts</Text>} testID="line" />,
+    );
+
+    expect(view.getByTestId('momentum-score')).toHaveTextContent('6');
+    expect(view.queryByText(/-64/)).toBeNull();
+    await act(async () => fireEvent.press(view.getByTestId('line')));
+    expect(view.getByTestId('momentum-line-details')).toHaveTextContent(/7-day average 33 · -64 this week/);
+    expect(view.getByText('Parts')).toBeOnTheScreen();
+  });
+
   it('MomentumCard keeps momentum and streak distinct', async () => {
     const { findByText, findByTestId } = await render(
       <MomentumCard score={77} weekChange={7} streak={3} trend7d={71} />,

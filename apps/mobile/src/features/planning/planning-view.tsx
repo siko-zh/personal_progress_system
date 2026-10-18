@@ -80,46 +80,6 @@ function timelineItems(day: CalendarDayDto, copy: ReturnType<typeof getPlanningC
   ].sort((left, right) => (planningMinutes(left.start) ?? 0) - (planningMinutes(right.start) ?? 0));
 }
 
-/** `after`: the minute of today already passed; what ended before it is not "later". */
-function DayTimeline({ day, onStart, timezone, after = 0 }: { day: CalendarDayDto; onStart: (target: StartSessionTarget) => void; timezone: string; after?: number }) {
-  "use no memo"; // Formatting helpers read the current language; do not cache their output.
-  useTranslation();
-  const theme = useTheme();
-  const router = useRouter();
-  const unschedule = useUnscheduleAction();
-  const locale = useLocaleStore((state) => state.locale);
-  const copy = getPlanningCopy(locale);
-  const dateLocale = localeTag(locale);
-  const items = useMemo<TimelineItem[]>(
-    () => timelineItems(day, copy, timezone).filter((item) => (planningMinutes(item.end) ?? 0) > after),
-    [after, copy, day, timezone],
-  );
-
-  if (items.length === 0) {
-    return <ThemedText variant="small" color="textSecondary">{copy.noContext}</ThemedText>;
-  }
-
-  return <View style={styles.timeline}>
-    {items.map((item) => (
-      <View key={item.key} style={styles.timelineRow}>
-        <ThemedText variant="caption" color="textTertiary" style={styles.time}>
-          {formatPlanningTime(item.start, dateLocale)}–{formatPlanningTime(item.end, dateLocale)}
-        </ThemedText>
-        <View style={[styles.marker, { backgroundColor: item.kind === 'action' ? theme.colors.accentPrimary : item.kind === 'fixed' ? theme.colors.textTertiary : theme.colors.statusSuccess }]} />
-        <View style={styles.itemCopy}>
-          <ThemedText variant="body">{item.title}</ThemedText>
-          <ThemedText variant="caption" color="textTertiary">{item.meta}</ThemedText>
-          {item.taskId ? <View style={styles.actions}>
-            <Button title={copy.start} size="sm" variant="secondary" onPress={() => onStart({ taskId: item.taskId })} />
-            <Button title={copy.move} size="sm" variant="ghost" onPress={() => router.push({ pathname: '/planner/schedule', params: { taskId: item.taskId! } } as unknown as Href)} />
-            <Button title={copy.unschedule} size="sm" variant="ghost" loading={unschedule.isPending} onPress={() => unschedule.mutate(item.taskId!)} />
-          </View> : null}
-        </View>
-      </View>
-    ))}
-  </View>;
-}
-
 const NOW_LINE_HEIGHT = 18;
 
 /**
@@ -357,18 +317,7 @@ function WeekOverview({ days, selected, onSelect }: { days: CalendarDayDto[]; se
   );
 }
 
-export function PlanningView({
-  compact = false,
-  onStart,
-  timelineTitle,
-  excludeTaskIds = [],
-}: {
-  compact?: boolean;
-  onStart: (target: StartSessionTarget) => void;
-  timelineTitle?: string;
-  /** Today already presents Now/Next elsewhere; do not repeat them in Later. */
-  excludeTaskIds?: readonly string[];
-}) {
+export function PlanningView({ onStart }: { onStart: (target: StartSessionTarget) => void }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const router = useRouter();
@@ -376,7 +325,7 @@ export function PlanningView({
   const copy = getPlanningCopy(locale);
   const localToday = usePlanningToday();
   const today = localToday.data ?? localDateToday();
-  const to = addDays(today, compact ? 0 : 6);
+  const to = addDays(today, 6);
   const calendar = usePlanningCalendar(today, to);
   const [selected, setSelected] = useState<string | null>(null);
   const [calendarMode, setCalendarMode] = useState<CalendarViewMode>('DAY');
@@ -391,13 +340,12 @@ export function PlanningView({
   const day = data.days.find((item) => item.date === (selected ?? today)) ?? data.days[0];
   if (!day) return null;
   const selectedIndex = data.days.findIndex((item) => item.date === day.date);
-  const dayPlanning = compact || calendarMode === 'DAY';
+  const dayPlanning = calendarMode === 'DAY';
 
   const needsAvailability = !data.hasAvailability;
 
-  // On Today (compact) only the timeline shows; its actions are rows in TodayPlanningActions.
   return <View style={styles.container}>
-    {!compact && needsAvailability && data.unscheduledHabits.length > 0 ? (
+    {needsAvailability && data.unscheduledHabits.length > 0 ? (
       <View style={styles.section} testID="planning-needs-availability">
         <ThemedText variant="subtitle">{copy.availabilityFirst}</ThemedText>
         <ThemedText variant="small" color="textSecondary">{copy.availabilityFirstHint}</ThemedText>
@@ -412,7 +360,7 @@ export function PlanningView({
         </View>
       </View>
     ) : null}
-    {compact || needsAvailability ? null : <View style={styles.actions}>
+    {needsAvailability ? null : <View style={styles.actions}>
       <Button
         title={dayPlanning ? copy.planMyDay : copy.buildMyWeek}
         size="sm"
@@ -432,26 +380,14 @@ export function PlanningView({
       <PlanProposalCard key={proposals.map((proposal) => proposal.id).join()} proposals={proposals} onClose={() => setProposals([])} />
     </View> : null}
 
-    {!compact ? (
-      <SegmentedControl
-        value={calendarMode}
-        onChange={setCalendarMode}
-        options={[{ value: 'DAY', label: copy.dayView }, { value: 'WEEK', label: copy.weekView }]}
-        testID="calendar-view-mode"
-      />
-    ) : null}
+    <SegmentedControl
+      value={calendarMode}
+      onChange={setCalendarMode}
+      options={[{ value: 'DAY', label: copy.dayView }, { value: 'WEEK', label: copy.weekView }]}
+      testID="calendar-view-mode"
+    />
 
-    {compact ? (
-      <View style={styles.section}>
-        <SectionHeader title={timelineTitle ?? copy.todaysTimeline} />
-        <DayTimeline
-          day={{ ...day, scheduledActions: day.scheduledActions.filter((task) => !excludeTaskIds.includes(task.id)) }}
-          onStart={onStart}
-          timezone={data.timezone}
-          after={day.date === localDateOf(data.now, data.timezone) ? planningMinutes(localTimeOf(data.now, data.timezone)) ?? 0 : 0}
-        />
-      </View>
-    ) : calendarMode === 'DAY' ? (
+    {calendarMode === 'DAY' ? (
       <>
         <View style={styles.dayNavigation}>
           <Button
@@ -488,7 +424,7 @@ export function PlanningView({
       }} />
     )}
 
-    {!compact ? <View style={styles.section}>
+    <View style={styles.section}>
       <SectionHeader title={copy.needsTime} />
       {data.unscheduledHabits.map((habit) => (
         <View key={habit.id} style={styles.unscheduled}>
@@ -508,19 +444,17 @@ export function PlanningView({
         </View>
       ))}
       {data.unscheduledHabits.length === 0 && data.unscheduledTasks.length === 0 ? <ThemedText variant="small" color="textSecondary">{copy.allScheduled}</ThemedText> : null}
-    </View> : null}
+    </View>
 
-    {compact ? null : <View style={styles.actions}>
+    <View style={styles.actions}>
       <Button title={copy.addCommitment} variant="secondary" size="sm" onPress={() => router.push({ pathname: '/planner/commitment', params: { date: day.date } } as unknown as Href)} />
       <Button title={copy.setAvailability} variant="ghost" size="sm" onPress={() => router.push('/schedule')} />
-    </View>}
+    </View>
   </View>;
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 20 }, section: { gap: 10 }, timeline: { gap: 12 },
-  timelineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  time: { width: 76, paddingTop: 2 }, marker: { width: 4, minHeight: 38, borderRadius: 2 },
+  container: { gap: 20 }, section: { gap: 10 },
   itemCopy: { flex: 1, gap: 2 }, actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   unscheduled: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
   dayNavigation: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
