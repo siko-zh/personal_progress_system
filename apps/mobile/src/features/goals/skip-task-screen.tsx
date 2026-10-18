@@ -55,7 +55,7 @@ export function SkipTaskScreen() {
   const busy = skipTask.isPending || reopenTask.isPending;
 
   const onConfirm = () => {
-    if (!taskId || !reason) return;
+    if (!taskId) return;
     setServerError(null);
     skipTask.mutate(
       { taskId, skipReason: reason },
@@ -98,7 +98,7 @@ export function SkipTaskScreen() {
               title={t("Confirm skip")}
               onPress={onConfirm}
               loading={skipTask.isPending}
-              disabled={!reason || busy}
+              disabled={busy}
               fullWidth
               testID="task-skip-confirm"
             />
@@ -120,6 +120,7 @@ export function SkipTaskScreen() {
         </View>
       ) : (
         <View style={styles.group}>
+          <ThemedText variant="small" color="textSecondary">{t("Reason (optional)")}</ThemedText>
           {(reasons.data ?? []).map((option) => {
             const selected = reason === option.code;
             return (
@@ -128,7 +129,7 @@ export function SkipTaskScreen() {
                 testID={`skip-reason-${option.code}`}
                 accessibilityRole="radio"
                 accessibilityState={{ selected, checked: selected }}
-                onPress={() => setReason(option.code)}
+                onPress={() => setReason(selected ? null : option.code)}
                 style={styles.reasonRow}>
                 <Ionicons
                   name={selected ? 'checkmark-circle' : 'ellipse-outline'}

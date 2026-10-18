@@ -24,6 +24,7 @@ describe('local database migrations', () => {
       { version: 3, name: 'create_local_tracking_and_history' },
       { version: 4, name: 'create_local_habit_revisions' },
       { version: 5, name: 'link_tasks_to_goals' },
+      { version: 6, name: 'optional_habit_skip_reason' },
     ]);
     expect(database.statements.join('\n')).toContain(
       'CREATE TABLE IF NOT EXISTS local_workspace',
@@ -183,6 +184,49 @@ describe('local database migrations', () => {
       { id: 'habit-area', goal_id: 'goal-1' },
       { id: 'habit-direct', goal_id: 'goal-2' },
     ]);
+    expect(await database.all('PRAGMA foreign_key_check')).toEqual([]);
+    database.close();
+  });
+
+  it('keeps every habit entry and allows a skip without a reason (v6)', async () => {
+    const database = new NodeSqliteLocalDatabase();
+    const clock = () => '2026-10-18T08:00:00.000Z';
+    await migrateLocalDatabase(database, LOCAL_MIGRATIONS.slice(0, 5), clock);
+    const now = clock();
+    await database.run(
+      `INSERT INTO local_workspace (singleton_key, id, timezone, locale, created_at, updated_at)
+       VALUES (1, 'workspace-1', 'Asia/Bishkek', 'ru', ?, ?)`,
+      [now, now],
+    );
+    await database.run(
+      `INSERT INTO local_habits (id, workspace_id, title, created_at, updated_at)
+       VALUES ('habit-1', 'workspace-1', 'English', ?, ?)`,
+      [now, now],
+    );
+    const insertEntry = (id: string, date: string, status: string, value: number | null, reason: string | null) =>
+      database.run(
+        `INSERT INTO local_habit_entries (id, workspace_id, habit_id, local_date, status, value, note, skip_reason, created_at, updated_at)
+         VALUES (?, 'workspace-1', 'habit-1', ?, ?, ?, NULL, ?, ?, ?)`,
+        [id, date, status, value, reason, now, now],
+      );
+    await insertEntry('entry-1', '2026-10-16', 'DONE', 20, null);
+    await insertEntry('entry-2', '2026-10-17', 'SKIPPED', null, 'TIRED');
+    // Schema 5 still demands the reason.
+    await expect(insertEntry('entry-x', '2026-10-18', 'SKIPPED', null, null)).rejects.toThrow();
+    const before = await database.all('SELECT * FROM local_habit_entries ORDER BY id');
+
+    await migrateLocalDatabase(database, LOCAL_MIGRATIONS, clock);
+
+    expect(await database.all('SELECT * FROM local_habit_entries ORDER BY id')).toEqual(before);
+    await insertEntry('entry-3', '2026-10-18', 'SKIPPED', null, null);
+    // The other rules stay: no value on a skip, no reason without a skip.
+    await expect(insertEntry('entry-4', '2026-10-15', 'SKIPPED', 10, null)).rejects.toThrow();
+    await expect(insertEntry('entry-5', '2026-10-14', 'DONE', 10, 'TIRED')).rejects.toThrow();
+    expect(
+      (await database.all<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'local_habit_entries' AND name LIKE 'ix_%' ORDER BY name",
+      )).map((row) => row.name),
+    ).toEqual(['ix_local_habit_entries_habit_date', 'ix_local_habit_entries_workspace_date']);
     expect(await database.all('PRAGMA foreign_key_check')).toEqual([]);
     database.close();
   });

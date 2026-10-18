@@ -115,7 +115,7 @@ describe('LocalBackupService / real SQLite', () => {
     });
 
     const preview = await service(target).preview(legacy);
-    expect(preview.document.database_schema_version).toBe(5);
+    expect(preview.document.database_schema_version).toBe(6);
     const [area] = preview.document.domain_data.local_areas;
     expect(preview.document.domain_data.local_tasks[0].goal_id).toBe(area.goal_id);
 
@@ -123,6 +123,19 @@ describe('LocalBackupService / real SQLite', () => {
     const [task] = await target.repositories.planning.listTasks();
     expect(task.goalId).toBe(area.goal_id);
     expect(await target.database.all('PRAGMA foreign_key_check')).toEqual([]);
+  });
+
+  it('restores a schema-5 file as written: schema 6 only made the skip reason optional', async () => {
+    const original = await populatedData();
+    const target = await createTestLocalData();
+    const previous = await changedBackup(await service(original).export('1.0.0', 'system'), (doc) => {
+      doc.database_schema_version = 5;
+    });
+
+    await service(target).restore(previous, true);
+
+    expect(await service(target).export('1.0.0', 'system')).toContain('"database_schema_version": 6');
+    expect(await target.repositories.planning.listTasks()).toEqual(await original.repositories.planning.listTasks());
   });
 
   it('rejects a schema-4 file that already carries schema-5 task links', async () => {

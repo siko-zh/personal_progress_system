@@ -57,6 +57,20 @@ describe('HabitSkipScreen', () => {
     expect(await data.repositories.tracking.listHabitEntries('habit-time')).toEqual([]);
   });
 
+  it('skips without a reason, which is optional', async () => {
+    const data = await seedHabits();
+
+    const { findByTestId, findByText } = await renderWithClient(<HabitSkipScreen />);
+
+    expect(await findByText('Причина (необязательно)')).toBeOnTheScreen();
+    await act(async () => fireEvent.press(await findByTestId('habit-skip-confirm')));
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await data.repositories.tracking.listHabitEntries('habit-time')).toEqual([
+      expect.objectContaining({ localDate: '2026-09-22', status: 'SKIPPED', skipReason: null }),
+    ]);
+  });
+
   it('has no minimum shortcut for a yes/no habit', async () => {
     mockHabitId = 'habit-check';
     await seedHabits();

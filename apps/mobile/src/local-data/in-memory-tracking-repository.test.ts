@@ -239,13 +239,14 @@ describe('InMemoryLocalTrackingRepository', () => {
         value: 90,
       }),
     ).rejects.toBeInstanceOf(InvalidLocalTrackingDataError);
+    // A skip may go without a reason (UXB013).
     await expect(
       tracking.upsertHabitEntry({
         habitId: habit.id,
         localDate: '2026-10-11',
         status: 'SKIPPED',
       }),
-    ).rejects.toBeInstanceOf(InvalidLocalTrackingDataError);
+    ).resolves.toMatchObject({ status: 'SKIPPED', skipReason: null });
     await expect(
       tracking.listHabitEntries(habit.id, { from: '2026-10-11', to: '2026-10-10' }),
     ).rejects.toBeInstanceOf(InvalidLocalTrackingDataError);

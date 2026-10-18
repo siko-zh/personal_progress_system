@@ -467,7 +467,6 @@ export function TodayScreen() {
         habitId,
         localDate: data.date,
         status: 'SKIPPED',
-        skipReason: 'OTHER',
       },
       { onSuccess: () => void hapticSuccess() },
     );

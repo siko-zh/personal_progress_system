@@ -54,13 +54,13 @@ export function HabitSkipScreen() {
   }
 
   const onConfirm = () => {
-    if (!id || !reason) return;
+    if (!id) return;
     setServerError(null);
     logEntry.mutate(
       {
         habitId: id,
         status: 'SKIPPED',
-        skipReason: reason,
+        skipReason: reason ?? undefined,
       },
       {
         onSuccess: () => {
@@ -101,7 +101,7 @@ export function HabitSkipScreen() {
             title={t("Confirm skip")}
             onPress={onConfirm}
             loading={logEntry.isPending}
-            disabled={!reason || logEntry.isPending}
+            disabled={logEntry.isPending}
             fullWidth
             testID="habit-skip-confirm"
           />
@@ -119,6 +119,7 @@ export function HabitSkipScreen() {
         />
       ) : null}
       <View style={styles.group}>
+        <ThemedText variant="small" color="textSecondary">{t("Reason (optional)")}</ThemedText>
         {(reasons.data ?? []).map((option) => {
           const selected = reason === option.code;
           return (
@@ -127,7 +128,7 @@ export function HabitSkipScreen() {
               testID={`habit-skip-reason-${option.code}`}
               accessibilityRole="radio"
               accessibilityState={{ selected, checked: selected }}
-              onPress={() => setReason(option.code)}
+              onPress={() => setReason(selected ? null : option.code)}
               style={styles.reasonRow}>
               <Ionicons
                 name={selected ? 'checkmark-circle' : 'ellipse-outline'}

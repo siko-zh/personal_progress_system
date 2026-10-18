@@ -243,9 +243,7 @@ export function assertHabitEntry(
   const value = input.value ?? null;
   const skipReason = input.skipReason ?? null;
   if (input.status === 'SKIPPED') {
-    if (skipReason === null) {
-      throw new InvalidLocalTrackingDataError('Skip reason is required for a skipped entry.');
-    }
+    // The reason is optional: a skip should not cost an extra step (spec §1.3).
     if (value !== null) {
       throw new InvalidLocalTrackingDataError('Value is not allowed for a skipped entry.');
     }

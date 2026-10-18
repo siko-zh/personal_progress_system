@@ -364,6 +364,54 @@ export const LOCAL_MIGRATIONS: readonly LocalMigration[] = [
       `);
     },
   },
+  {
+    // A skip no longer needs a reason (owner decision 2026-10-18). SQLite cannot
+    // change a CHECK in place, so the table is rebuilt with every row copied.
+    version: 6,
+    name: 'optional_habit_skip_reason',
+    up: async (database) => {
+      await database.exec(`
+        CREATE TABLE local_habit_entries_v6 (
+          id TEXT PRIMARY KEY NOT NULL,
+          workspace_id TEXT NOT NULL,
+          habit_id TEXT NOT NULL,
+          local_date TEXT NOT NULL,
+          status TEXT NOT NULL CHECK (status IN ('DONE', 'MINIMUM', 'SKIPPED')),
+          value INTEGER CHECK (value IS NULL OR value >= 0),
+          note TEXT CHECK (note IS NULL OR length(note) <= 2000),
+          skip_reason TEXT CHECK (
+            skip_reason IS NULL OR skip_reason IN (
+              'NO_TIME', 'TIRED', 'TOO_HARD', 'DID_NOT_KNOW_WHAT_TO_DO',
+              'FORGOT', 'LOW_MOTIVATION', 'OTHER'
+            )
+          ),
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          UNIQUE (habit_id, local_date),
+          CHECK (
+            (status = 'SKIPPED' AND value IS NULL)
+            OR (status != 'SKIPPED' AND skip_reason IS NULL)
+          ),
+          FOREIGN KEY (workspace_id) REFERENCES local_workspace(id) ON DELETE CASCADE,
+          FOREIGN KEY (habit_id) REFERENCES local_habits(id) ON DELETE RESTRICT
+        );
+
+        INSERT INTO local_habit_entries_v6 (
+          id, workspace_id, habit_id, local_date, status, value, note, skip_reason, created_at, updated_at
+        )
+        SELECT id, workspace_id, habit_id, local_date, status, value, note, skip_reason, created_at, updated_at
+          FROM local_habit_entries;
+
+        DROP TABLE local_habit_entries;
+        ALTER TABLE local_habit_entries_v6 RENAME TO local_habit_entries;
+
+        CREATE INDEX IF NOT EXISTS ix_local_habit_entries_workspace_date
+          ON local_habit_entries (workspace_id, local_date);
+        CREATE INDEX IF NOT EXISTS ix_local_habit_entries_habit_date
+          ON local_habit_entries (habit_id, local_date);
+      `);
+    },
+  },
 ];
 
 export const LOCAL_SCHEMA_VERSION = LOCAL_MIGRATIONS.at(-1)?.version ?? 0;

@@ -359,4 +359,5 @@ export const ru: Record<string, string> = {
   'This week': 'Текущая неделя', 'Average working day, first → second half of the period: {{0}} → {{1}}': 'Средний рабочий день, первая → вторая половина периода: {{0}} → {{1}}',
   'Free time: {{0}} · busy time: {{1}}': 'Свободное время: {{0}} · занятое время: {{1}}', 'Add busy time': 'Добавить занятое время',
   'Work, classes, a meeting': 'Работа, учёба, встреча', 'Week schedule': 'Расписание недели', 'Free and busy time by weekday': 'Свободное и занятое время по дням',
+  'Reason (optional)': 'Причина (необязательно)',
 };

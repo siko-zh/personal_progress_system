@@ -84,8 +84,12 @@ const documentShape = {
   workspace: z.strictObject({ record: WORKSPACE_SCHEMA, profile: PROFILE_SCHEMA, theme_mode: z.enum(['system', 'light', 'dark']) }),
   integrity: z.strictObject({ algorithm: z.literal('SHA-256'), checksum: z.string().regex(/^[a-f0-9]{64}$/), counts: z.strictObject(countsShape) }),
 };
+/** Schema 6 only lets a skipped habit entry go without a reason, so schema-5 files restore as written. */
+export const PREVIOUS_DATABASE_SCHEMA_VERSION = 5;
 export const BACKUP_SCHEMA = z.strictObject({
-  ...documentShape, database_schema_version: z.literal(LOCAL_SCHEMA_VERSION), domain_data: z.strictObject(domainShape),
+  ...documentShape,
+  database_schema_version: z.union([z.literal(PREVIOUS_DATABASE_SCHEMA_VERSION), z.literal(LOCAL_SCHEMA_VERSION)]),
+  domain_data: z.strictObject(domainShape),
 });
 
 /** Database schema 4 differs only by tasks without the direct `goal_id` track link. */
@@ -171,7 +175,7 @@ export function validateBackupRelations(snapshot: BackupSnapshot): void {
   unique(data.local_habit_revisions, ['habit_id', 'version']);
   for (const row of data.local_habit_entries) {
     ref('local_habits', row.habit_id);
-    if (row.status === 'SKIPPED' ? row.skip_reason === null || row.value !== null : row.skip_reason !== null) fail();
+    if (row.status === 'SKIPPED' ? row.value !== null : row.skip_reason !== null) fail();
   }
   for (const row of data.local_habit_revisions) ref('local_habits', row.habit_id);
   for (const row of data.local_work_sessions) {

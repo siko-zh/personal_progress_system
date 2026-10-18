@@ -168,7 +168,7 @@ export function useSkipTask() {
       skipReason,
     }: {
       taskId: string;
-      skipReason: LocalSkipReason;
+      skipReason: LocalSkipReason | null;
     }): Promise<GoalTaskDto> => {
       const { planning } = await localRepositories();
       return planning.updateTask(taskId, { status: 'SKIPPED', skipReason });
