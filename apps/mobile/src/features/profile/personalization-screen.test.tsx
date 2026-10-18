@@ -32,7 +32,9 @@ describe('personalization screen', () => {
     await fireEvent.press(screen.getByTestId('personalization-submit'));
     await fireEvent.changeText(await screen.findByTestId('personalization-defaultSessionMinutes'), '30');
     await fireEvent.changeText(screen.getByTestId('personalization-minimumSessionMinutes'), '5');
-    await fireEvent.press(screen.getByTestId('personalization-planning-ASSISTED'));
+    // Settings that change nothing yet are not asked (UXB012).
+    expect(screen.queryByText('Режим планирования')).toBeNull();
+    expect(screen.queryByText('Стиль обратной связи')).toBeNull();
     await fireEvent.press(screen.getByTestId('personalization-submit'));
     await waitFor(async () => expect((await data.repositories.workspace.get())?.onboardingCompletedAt).not.toBeNull());
     expect((await data.repositories.workspace.get())).toMatchObject({ locale: 'ru', profile: { displayName: 'Серик', defaultSessionMinutes: 30 } });
@@ -40,15 +42,13 @@ describe('personalization screen', () => {
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
-  it('shows the step, explains a choice and picks the timezone from a searchable list', async () => {
+  it('shows the step, keeps hidden answers and picks the timezone from a searchable list', async () => {
     const data = await setupTestLocalData({ onboarded: false, timezone: 'UTC' });
+    await data.repositories.workspace.update({ profile: { preferredFeedbackStyle: 'DIRECT' } });
     const screen = await renderWithClient(<PersonalizationScreen initial />);
     expect(await screen.findByTestId('personalization-step')).toHaveTextContent('Step 1 of 2');
     await fireEvent.press(screen.getByTestId('personalization-submit'));
     expect(await screen.findByTestId('personalization-step')).toHaveTextContent('Step 2 of 2');
-
-    await fireEvent.press(screen.getByTestId('personalization-feedback-DIRECT'));
-    expect(await screen.findByText('Short and to the point')).toBeOnTheScreen();
 
     expect(screen.getByTestId('personalization-timezone')).toHaveTextContent('UTC');
     await fireEvent.press(screen.getByTestId('personalization-timezone-change'));

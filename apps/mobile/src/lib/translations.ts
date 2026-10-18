@@ -147,7 +147,7 @@ export const ru: Record<string, string> = {
   'Patterns need lived evidence.': 'Для закономерностей нужен опыт.',
   'Focused sessions, completed habits and skips will reveal your working rhythm here.': 'Сессии, выполненные привычки и пропуски помогут увидеть ваш рабочий ритм.',
   'Strongest days': 'Самые продуктивные дни', 'Productive hours': 'Продуктивные часы', 'Common friction': 'Частые препятствия',
-  'waiting for evidence': 'ждём больше данных', 'Go to Today': 'Перейти к сегодняшнему дню', 
+  'waiting for evidence': 'ждём больше данных', 'Go to Today': 'Перейти к сегодняшнему дню',
   'Focused this week': 'Сфокусированная работа за неделю', 'Weekly rhythm': 'Ритм недели',
   '{{0}} of {{1}} active days': '{{0}} из {{1}} активных дней', 'Active days': 'Активные дни',
   'Scheduled blocks': 'Запланировано', 'Completed blocks': 'Выполнено', 'Missed blocks': 'Пропущено',
@@ -168,8 +168,6 @@ export const ru: Record<string, string> = {
   'Description (optional)': 'Описание (необязательно)',
   'Why this matters': 'Почему это важно', 'Recent activity': 'Недавняя активность', 'No sessions in this track yet.': 'Сессий в этом треке пока нет.',
   'Upcoming planned work': 'Ближайшая запланированная работа', 'Other tasks': 'Другие задачи', 'Scheduled {{0}}': 'Запланировано: {{0}}',
-  'Planning mode and feedback style are saved for future suggestions and do not change the app yet.':
-    'Режим планирования и стиль обратной связи сохраняются для будущих подсказок и пока не меняют работу приложения.',
   '+ Add task': '+ Добавить задачу', 'Track': 'Трек', 'No track': 'Без трека', 'All tracks': 'Все треки',
   'A small regular action in a track': 'Небольшое регулярное действие в треке',
   'When you can work — by hand or in your own words': 'Когда вы можете заниматься — вручную или своими словами',
@@ -207,8 +205,8 @@ export const ru: Record<string, string> = {
   'My personal system': 'Моя система прогресса', 'Your directions and repeated actions are taking shape.': 'Ваши треки и привычки складываются в систему.',
   'Start with a direction, then build it through small actions.': 'Начните с трека и двигайтесь к нему небольшими шагами.',
   'How the system works for you': 'Как система работает для вас',
-  'Describe your real free time in your own words': 'Опишите свободное время своими словами', 'Planning mode': 'Режим планирования',
-  'Not set yet': 'Пока не задано', 'Feedback style': 'Стиль обратной связи', 'Language': 'Язык', 'Appearance': 'Оформление', 'Settings': 'Настройки',
+  'Describe your real free time in your own words': 'Опишите свободное время своими словами',
+  'Language': 'Язык', 'Appearance': 'Оформление', 'Settings': 'Настройки',
   'Design system preview': 'Просмотр дизайн-системы', '3M': '3 мес.', '6M': '6 мес.', '1Y': '1 год',
   'Daily effort bars appear after your first focused session.': 'График работы по дням появится после первой сессии.',
   'Daily effort over recent weeks': 'Работа по дням за последние недели', 'Other': 'Другое', 'sessions ·': 'сессий ·',
@@ -302,9 +300,6 @@ export const ru: Record<string, string> = {
   // Onboarding (UIX005)
   'Step {{0}} of {{1}}': 'Шаг {{0}} из {{1}}', 'Change': 'Изменить', 'City or timezone': 'Город или часовой пояс',
   'For example: Almaty': 'Например: Алматы', 'No timezone matches this search': 'Такой часовой пояс не найден',
-  'I prefer to arrange my time myself': 'Предпочитаю распределять время самостоятельно',
-  'Suggestions on when to work would help me': 'Мне помогут подсказки, когда работать',
-  'An encouraging tone': 'Ободряющий тон', 'Short and to the point': 'Коротко и по делу', 'Just the facts': 'Только факты',
   // Typography and details (UIX006)
   'Save a copy first': 'Сначала сохранить копию',
   // What Momentum is made of (M111)

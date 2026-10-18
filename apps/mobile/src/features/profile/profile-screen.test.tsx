@@ -40,7 +40,9 @@ describe('ProfileScreen', () => {
     const { findByText, queryByText } = await renderProfile();
 
     expect(await findByText('Serik')).toBeOnTheScreen();
-    expect(await findByText('Assisted')).toBeOnTheScreen();
+    // The saved planning mode is kept but not shown: it changes nothing yet.
+    expect(queryByText('Assisted')).toBeNull();
+    expect(queryByText('Planning mode')).toBeNull();
     expect(queryByText('Sign out')).toBeNull();
     expect(await findByText('Your data stays on this device.')).toBeOnTheScreen();
     expect(globalThis.fetch).not.toHaveBeenCalled();
@@ -70,7 +72,7 @@ describe('ProfileScreen', () => {
 
     await waitFor(() => expect(useLocaleStore.getState().locale).toBe('ru'));
     expect(await findByText('Оформление')).toBeOnTheScreen();
-    expect(await findByText('С подсказками')).toBeOnTheScreen();
+    expect(await findByText('Расписание недели')).toBeOnTheScreen();
     expect(await findByText('Светлая')).toBeOnTheScreen();
     expect(await findByText('Serik')).toBeOnTheScreen();
     fireEvent.press(await findByTestId('language-en'));

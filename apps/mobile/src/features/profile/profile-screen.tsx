@@ -1,4 +1,4 @@
-import { t, useTranslation, enumLabel, errorMessage } from '@/lib/i18n';
+import { t, useTranslation, errorMessage } from '@/lib/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
@@ -172,19 +172,6 @@ export function ProfileScreen() {
             onPress={() => router.push('/schedule')}
             testID="open-availability"
           />
-          <SystemRow
-            icon="navigate-outline"
-            label={t("Planning mode")}
-            value={profile.data.planningMode ? enumLabel(profile.data.planningMode) : t("Not set yet")}
-          />
-          <SystemRow
-            icon="chatbubble-ellipses-outline"
-            label={t("Feedback style")}
-            value={profile.data.preferredFeedbackStyle ? enumLabel(profile.data.preferredFeedbackStyle) : t("Not set yet")}
-          />
-          <ThemedText variant="small" color="textTertiary">
-            {t("Planning mode and feedback style are saved for future suggestions and do not change the app yet.")}
-          </ThemedText>
         </View>
 
         <View style={styles.section}>

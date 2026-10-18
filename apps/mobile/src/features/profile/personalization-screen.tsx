@@ -1,17 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
-import { Chip } from '@/components/design';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { SheetScreen } from '@/components/ui/sheet';
 import { ErrorView, LoadingView } from '@/components/ui/states';
 import { TextField } from '@/components/ui/text-field';
-import { enumLabel, errorMessage, t, useTranslation } from '@/lib/i18n';
+import { errorMessage, t, useTranslation } from '@/lib/i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { useLocaleStore } from '@/store/locale';
 import { spacing } from '@/theme/spacing';
@@ -20,14 +19,6 @@ import { personalizationDefaults, personalizationSchema, type PersonalizationFor
 import { TimezonePicker } from './timezone-picker';
 import { usePersonalization, useUpdateWorkspace, useWorkspace } from './use-profile';
 
-/** One line on what each answer means; the screen already says they do not change the app yet. */
-const CHOICE_HINTS: Record<string, string> = {
-  MANUAL: 'I prefer to arrange my time myself',
-  ASSISTED: 'Suggestions on when to work would help me',
-  SUPPORTIVE: 'An encouraging tone',
-  DIRECT: 'Short and to the point',
-  NEUTRAL: 'Just the facts',
-};
 
 const ONBOARDING_STEPS = 2;
 
@@ -71,11 +62,9 @@ function PersonalizationFormView({ workspace, initial }: { workspace: LocalWorks
   const updateWorkspace = useUpdateWorkspace();
   const save = usePersonalization();
   const [step, setStep] = useState(initial ? 0 : 1);
-  const { control, handleSubmit, setValue, formState: { errors } } = useForm<PersonalizationForm>({
+  const { control, handleSubmit, formState: { errors } } = useForm<PersonalizationForm>({
     resolver: zodResolver(personalizationSchema), defaultValues: personalizationDefaults(workspace),
   });
-  const planningMode = useWatch({ control, name: 'planningMode' });
-  const feedbackStyle = useWatch({ control, name: 'preferredFeedbackStyle' });
   const busy = save.isPending || updateWorkspace.isPending;
   const finish = (values?: PersonalizationForm, skip = false) => {
     save.mutate({ values, complete: initial, skip }, { onSuccess: () => { if (!initial) router.back(); } });
@@ -109,17 +98,6 @@ function PersonalizationFormView({ workspace, initial }: { workspace: LocalWorks
       {!initial ? field('displayName', 'What should we call you? (optional)') : null}
       {field('defaultSessionMinutes', 'Usual session, minutes (optional)', true)}
       {field('minimumSessionMinutes', 'Small minimum, minutes (optional)', true)}
-      <ThemedText variant="small" color="textSecondary">{t('Planning mode')}</ThemedText>
-      <View style={styles.chips}>
-        {(['', 'MANUAL', 'ASSISTED'] as const).map((value) => <Chip key={value} label={value ? enumLabel(value) : t('Not set yet')} selected={planningMode === value} tone={planningMode === value ? 'accent' : 'neutral'} disabled={busy} onPress={() => setValue('planningMode', value)} testID={`personalization-planning-${value || 'unset'}`} />)}
-      </View>
-      {planningMode ? <ThemedText variant="caption" color="textTertiary">{t(CHOICE_HINTS[planningMode])}</ThemedText> : null}
-      <ThemedText variant="small" color="textSecondary">{t('Feedback style')}</ThemedText>
-      <View style={styles.chips}>
-        {(['', 'SUPPORTIVE', 'DIRECT', 'NEUTRAL'] as const).map((value) => <Chip key={value} label={value ? enumLabel(value) : t('Not set yet')} selected={feedbackStyle === value} tone={feedbackStyle === value ? 'accent' : 'neutral'} disabled={busy} onPress={() => setValue('preferredFeedbackStyle', value)} testID={`personalization-feedback-${value || 'unset'}`} />)}
-      </View>
-      {feedbackStyle ? <ThemedText variant="caption" color="textTertiary">{t(CHOICE_HINTS[feedbackStyle])}</ThemedText> : null}
-      <ThemedText variant="small" color="textTertiary">{t('Planning mode and feedback style are saved for future suggestions and do not change the app yet.')}</ThemedText>
       <Controller control={control} name="timezone" render={({ field: { value, onChange } }) =>
         <TimezonePicker value={value} onChange={onChange} error={errors.timezone?.message} disabled={busy} />
       } />
