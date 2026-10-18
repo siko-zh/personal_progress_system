@@ -217,7 +217,7 @@ export const ru: Record<string, string> = {
   'Log focused work': 'Записать работу', 'Accumulated effort and track trajectories.': 'Накопленная работа и движение по трекам.',
   'Accumulated in this period': 'Накоплено за период',
   'Tracks in progress': 'Треки в движении', 'Open track': 'Открыть трек',
-  '3-month effort': 'Работа за 3 месяца', 'No linked effort yet': 'Связанной работы пока нет',
+  'No linked effort yet': 'Связанной работы пока нет',
   'Recent milestones': 'Недавние результаты', 'Recorded results from focus sessions in your tracks.': 'Результаты, записанные после рабочих сессий в треках.',
   'Complete a focus session in a track and record a result to create your first milestone.': 'Завершите сессию в треке и запишите результат — он станет первой вехой.',
   'Recent results are unavailable.': 'Недавние результаты сейчас недоступны.', 'Loading history…': 'Загружаем историю…',
@@ -363,4 +363,5 @@ export const ru: Record<string, string> = {
   'Started at (optional)': 'Во сколько начали (необязательно)', 'HH:mm': 'ЧЧ:мм', 'Use HH:mm': 'Формат: ЧЧ:мм',
   'If empty, the work ends at the current time': 'Если пусто — работа заканчивается в текущее время',
   'Work cannot end in the future.': 'Работа не может заканчиваться в будущем. Укажите время раньше.',
+  'Work in this period': 'Работа за период',
 };

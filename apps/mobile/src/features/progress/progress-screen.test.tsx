@@ -39,15 +39,14 @@ describe('ProgressScreen', () => {
     mockPush.mockClear();
   });
 
-  it('renders totals, goal trajectory, milestones, momentum and heatmap from local data', async () => {
+  it('renders totals, goal trajectory, milestones and heatmap from local data', async () => {
     await seedProgress();
 
-    const { findAllByText, findByText, findByTestId } = await renderWithClient(<ProgressScreen />);
+    const { findAllByText, findByText, findByTestId, queryByTestId, queryByText } = await renderWithClient(<ProgressScreen />);
 
     expect(await findByText('What you have built')).toBeOnTheScreen();
     expect(await findByTestId('total-effort')).toHaveTextContent('5h');
     expect(await findByTestId('progress-goal-goal-1')).toBeOnTheScreen();
-    expect(await findByText('2h')).toBeOnTheScreen();
     expect(await findByTestId('goal-effort-goal-1')).toHaveTextContent('4h 15m');
     expect(await findByText('JWT flow implemented')).toBeOnTheScreen();
     expect(await findByText('Contribution history')).toBeOnTheScreen();
@@ -57,7 +56,9 @@ describe('ProgressScreen', () => {
     expect(await findByText('Wed')).toBeOnTheScreen();
     expect((await findAllByText('Sep')).length).toBeGreaterThan(0);
     expect(await findByTestId('heatmap-legend')).toHaveTextContent(/Less.*More/);
-    expect(await findByTestId('momentum-score')).toBeOnTheScreen();
+    // Momentum lives on Today and each track's week in Statistics (UXB015).
+    expect(queryByTestId('momentum-score')).toBeNull();
+    expect(queryByText('2h')).toBeNull();
   });
 
   it('opens a goal hierarchy and profile settings', async () => {

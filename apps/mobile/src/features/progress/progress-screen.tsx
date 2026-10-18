@@ -13,16 +13,12 @@ import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { ProgressRail } from '@/components/progress-rail';
 import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
-import { MomentumView } from '@/components/momentum-view';
-import { MomentumBreakdownView } from './momentum-breakdown';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { useGoals } from '@/features/goals/use-goals';
 import type { GoalDto } from '@/features/goals/types';
 import { useSessions } from '@/features/history/use-history';
 import type { WorkSessionListItemDto } from '@/features/history/types';
-import { useWeeklyReport } from '@/features/analytics/use-analytics';
-import { useMomentum } from './use-momentum';
 import {
   useHeatmap,
   useHistory,
@@ -84,7 +80,6 @@ type GoalProgressItem = {
   workMinutes: number;
   sessions: number;
   tasksCompleted: number;
-  weekMinutes: number;
 };
 
 function GoalTrajectoryCard({
@@ -131,14 +126,11 @@ function GoalTrajectoryCard({
         <Ionicons name="chevron-forward" size={18} color={theme.colors.textTertiary} />
       </View>
 
+      {/* The week of each track is in Statistics; here only the chosen period. */}
       <View style={[styles.goalMetrics, { borderTopColor: theme.colors.separator }]}>
         <View style={styles.goalMetricPrimary}>
-          <ThemedText variant="metric" color="accentPrimary">{formatMinutes(item.weekMinutes)}</ThemedText>
-          <ThemedText variant="caption" color="textTertiary">{t("Focused this week")}</ThemedText>
-        </View>
-        <View style={styles.goalMetric}>
-          <ThemedText variant="subtitle" testID={`goal-effort-${item.goal.id}`}>{formatMinutes(item.workMinutes)}</ThemedText>
-          <ThemedText variant="caption" color="textTertiary">{t("3-month effort")}</ThemedText>
+          <ThemedText variant="metric" color="accentPrimary" testID={`goal-effort-${item.goal.id}`}>{formatMinutes(item.workMinutes)}</ThemedText>
+          <ThemedText variant="caption" color="textTertiary">{t("Work in this period")}</ThemedText>
         </View>
       </View>
       <ProgressRail
@@ -181,14 +173,12 @@ export function ProgressScreen() {
   const [selectedDay, setSelectedDay] = useState<HeatmapDayDto | null>(null);
   const router = useRouter();
   const theme = useTheme();
-  const momentum = useMomentum();
   const history = useHistory(range);
   const heatmap = useHeatmap();
   const goals = useGoals();
-  const weekly = useWeeklyReport();
   const sessions = useSessions(50);
 
-  if (momentum.isPending || history.isPending || heatmap.isPending || goals.isPending || weekly.isPending) {
+  if (history.isPending || heatmap.isPending || goals.isPending) {
     return (
       <Screen>
         <LoadingSkeleton />
@@ -196,18 +186,16 @@ export function ProgressScreen() {
     );
   }
 
-  const error = momentum.error ?? history.error ?? heatmap.error ?? goals.error ?? weekly.error;
+  const error = history.error ?? heatmap.error ?? goals.error;
   if (error) {
     return (
       <Screen>
         <ErrorView
           message={error instanceof Error ? errorMessage(error) : t("Request failed")}
           onRetry={() => {
-            void momentum.refetch();
             void history.refetch();
             void heatmap.refetch();
             void goals.refetch();
-            void weekly.refetch();
           }}
         />
       </Screen>
@@ -216,11 +204,9 @@ export function ProgressScreen() {
 
   const historyData = history.data;
   const heatmapData = heatmap.data;
-  const momentumData = momentum.data;
   const goalData = goals.data;
-  const weeklyData = weekly.data;
 
-  if (!historyData || !heatmapData || !momentumData || !goalData || !weeklyData) {
+  if (!historyData || !heatmapData || !goalData) {
     return (
       <Screen>
         <LoadingSkeleton />
@@ -239,15 +225,13 @@ export function ProgressScreen() {
   const activeGoals = goalData.filter((goal) => goal.status !== 'ARCHIVED');
   const goalProgress: GoalProgressItem[] = activeGoals.map((goal) => {
     const historyForGoal = historyData.byArea.filter((area) => area.goalId === goal.id);
-    const weekForGoal = weeklyData.byArea.filter((area) => area.goalId === goal.id);
     return {
       goal,
       workMinutes: historyForGoal.reduce((sum, area) => sum + area.workMinutes, 0),
       sessions: historyForGoal.reduce((sum, area) => sum + area.sessions, 0),
       tasksCompleted: historyForGoal.reduce((sum, area) => sum + area.tasksCompleted, 0),
-      weekMinutes: weekForGoal.reduce((sum, area) => sum + area.workMinutes, 0),
     };
-  }).sort((left, right) => right.weekMinutes - left.weekMinutes || right.workMinutes - left.workMinutes);
+  }).sort((left, right) => right.workMinutes - left.workMinutes);
   const totalGoalMinutes = goalProgress.reduce((sum, item) => sum + item.workMinutes, 0);
   const milestones = (sessions.data ?? [])
     .filter((session) => session.status === 'COMPLETED' && session.goalId && session.resultNote?.trim())
@@ -328,15 +312,6 @@ export function ProgressScreen() {
             }
           />
         )}
-
-        <MomentumView
-          score={momentumData.score}
-          weekChange={momentumData.weekChange}
-          streak={momentumData.streak}
-          trend7d={momentumData.trend7d}
-          mode="compact"
-          details={<MomentumBreakdownView breakdown={momentumData.breakdown} />}
-        />
 
         <View style={styles.group}>
           <View style={styles.sectionRow}>
@@ -445,6 +420,5 @@ const styles = StyleSheet.create({
   },
   goalMetrics: { flexDirection: 'row', alignItems: 'flex-end', gap: 20, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth },
   goalMetricPrimary: { flex: 1, gap: 1 },
-  goalMetric: { alignItems: 'flex-end', gap: 1 },
   milestone: { gap: 4, paddingLeft: 14, paddingVertical: 5, borderLeftWidth: 2 },
 });
