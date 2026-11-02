@@ -4,6 +4,9 @@
 Показывает, как маленькие регулярные действия превращаются в измеримый результат,
 и помогает находить личные закономерности продуктивности.
 
+> **Руководство:** [`docs/guide.md`](docs/guide.md) — как пользоваться, как
+> установить и обновить приложение, как устроен код.
+>
 > **Source of truth:** [`docs/product/personal-progress-system-spec.md`](docs/product/personal-progress-system-spec.md)
 > Спецификация v3.1. Продуктовые инварианты, метрики и архитектурные принципы
 > не меняются без явной команды владельца продукта.
@@ -11,7 +14,7 @@
 ## Основная цепочка продукта
 
 ```text
-GOAL → AREA / SKILL → TASK → WORK SESSION → RESULT → MOMENTUM → ANALYSIS → PERSONAL PATTERN → BETTER PLAN
+TRACK → HABIT / TASK → WORK SESSION → RESULT → MOMENTUM → ANALYSIS → PERSONAL PATTERN → BETTER PLAN
 ```
 
 ## Local-first без аккаунта
@@ -37,7 +40,7 @@ npm start
 | --------------- | -------------------------------------------------------------------------- |
 | Mobile          | React Native, Expo, TypeScript, Expo Router, TanStack Query, Zustand       |
 | Product storage | Device-local SQLite, versioned migrations, repository ports/adapters       |
-| Optional AI     | Replaceable stateless relay; no provider key or product database in client |
+| Optional AI     | Owner's own key in device SecureStore (direct, OpenAI-compatible) or a stateless relay |
 | Legacy only     | Retained Java 25 / Spring / PostgreSQL source, optional manual maintenance |
 | Native (later)  | Kotlin, Expo Modules API, Huawei Health Kit                                 |
 | CI              | Mobile lint, TypeScript, tests, web + Android/iOS JS exports                |
@@ -89,8 +92,9 @@ root `.env` по `services/backend/.env.example` и используйте
 `docker compose --profile legacy up -d`. Railway deployment не является
 обязательным. Существующие БД, контейнеры и deployments не удаляются.
 
-AI relay опционален: [`docs/api/ai-relay.md`](docs/api/ai-relay.md).
-Без конфигурации все ручные функции остаются доступны offline.
+ИИ необязателен: свой ключ вводится на телефоне в «Профиль → ИИ-помощник»
+(решение AIK001), relay — [`docs/api/ai-relay.md`](docs/api/ai-relay.md).
+Без ИИ все ручные функции доступны offline.
 
 ## Работа с AI-агентом
 

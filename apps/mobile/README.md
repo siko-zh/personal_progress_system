@@ -6,7 +6,8 @@ Expo / React Native приложение. Source of truth: `../../docs/product/p
 
 Expo SDK 57, React Native 0.86, TypeScript, Expo Router, TanStack Query, Zustand,
 React Hook Form, Zod, Expo SQLite. SecureStore holds appearance/language
-preferences only; the retired account credentials are deleted on launch.
+preferences and the owner's optional AI key; the retired account credentials
+are deleted on launch. Руководство по проекту: `../../docs/guide.md`.
 
 Spec v3.1 §0.5 / ADR-010: no account, email, password, remote product API or
 PostgreSQL required. Native product data stays in `pps.db` on the device.
@@ -36,6 +37,7 @@ npm run typecheck  # tsc --noEmit
 npm test           # Jest (jest-expo + React Native Testing Library)
 npx expo export --platform web --output-dir dist-web
 npx expo export --platform android --platform ios --output-dir dist-native
+npx eas-cli build -p android --profile preview   # APK в облаке Expo
 ```
 
 ## Запуск без сервера
@@ -51,8 +53,9 @@ npm start
 Перенос данных: Профиль → Резервная копия и данные. Восстановление заменяет весь
 локальный план только после проверки файла и подтверждения. Это не cloud sync.
 
-Опциональный AI relay: `apps/mobile/.env.example` и `../../docs/api/ai-relay.md`.
-`EXPO_PUBLIC_API_URL` больше не используется. Provider keys не входят в приложение.
+ИИ необязателен: свой ключ вводится в «Профиль → ИИ-помощник» и хранится только
+в SecureStore; relay — `apps/mobile/.env.example` и `../../docs/api/ai-relay.md`.
+`EXPO_PUBLIC_API_URL` больше не используется. Ключи провайдера не входят в сборку.
 
 ## Web QA
 
