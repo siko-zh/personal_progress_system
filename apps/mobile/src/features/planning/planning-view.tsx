@@ -302,7 +302,7 @@ function WeekOverview({ days, selected, onSelect }: { days: CalendarDayDto[]; se
           }]}
           testID={`calendar-week-day-${day.date}`}>
           <View style={styles.weekDayHeader}>
-            <ThemedText variant="subtitle">{dayLabel(day.date, dateLocale)}</ThemedText>
+            <ThemedText variant="headline">{dayLabel(day.date, dateLocale)}</ThemedText>
             <ThemedText variant="caption" color={day.overloaded ? 'statusWarning' : 'textTertiary'}>{copy.minutesFree(formatMinutes(day.availableMinutes))}</ThemedText>
           </View>
           <ThemedText variant="caption" color="textSecondary">
@@ -347,7 +347,7 @@ export function PlanningView({ onStart }: { onStart: (target: StartSessionTarget
   return <View style={styles.container}>
     {needsAvailability && data.unscheduledHabits.length > 0 ? (
       <View style={styles.section} testID="planning-needs-availability">
-        <ThemedText variant="subtitle">{copy.availabilityFirst}</ThemedText>
+        <ThemedText variant="headline">{copy.availabilityFirst}</ThemedText>
         <ThemedText variant="small" color="textSecondary">{copy.availabilityFirstHint}</ThemedText>
         <View style={styles.actions}>
           <Button
@@ -397,7 +397,7 @@ export function PlanningView({ onStart }: { onStart: (target: StartSessionTarget
             disabled={selectedIndex <= 0}
             onPress={() => setSelected(data.days[selectedIndex - 1].date)}
           />
-          <ThemedText variant="subtitle" style={styles.dayNavigationTitle}>{formatLocalDate(day.date, { weekday: 'long' })}</ThemedText>
+          <ThemedText variant="headline" style={styles.dayNavigationTitle}>{formatLocalDate(day.date, { weekday: 'long' })}</ThemedText>
           <Button
             title={copy.nextDay}
             size="sm"

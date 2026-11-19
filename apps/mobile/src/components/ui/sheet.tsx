@@ -128,7 +128,7 @@ export function SheetScreen({
               {eyebrow}
             </ThemedText>
           ) : null}
-          <ThemedText variant="feature">{title}</ThemedText>
+          <ThemedText variant="title">{title}</ThemedText>
           {description ? (
             <ThemedText variant="small" color="textSecondary">
               {description}

@@ -44,7 +44,7 @@ export function RecoveryCard({
         styles.card,
         {
           backgroundColor: theme.colors.backgroundElevated,
-          borderRadius: theme.radius.xl,
+          borderRadius: theme.radius.lg,
           padding: theme.spacing.lg,
           boxShadow: theme.shadow.glowSoft,
           borderColor: theme.colors.accentPrimary,

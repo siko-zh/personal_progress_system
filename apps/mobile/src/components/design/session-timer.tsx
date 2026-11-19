@@ -58,7 +58,7 @@ export function SessionTimer({
         {
           backgroundColor: theme.colors.accentFaint,
           borderColor: theme.colors.accentBorder,
-          borderRadius: theme.radius.xl,
+          borderRadius: theme.radius.lg,
           padding: theme.spacing.xl,
           boxShadow: theme.shadow.glow,
         },
@@ -106,7 +106,7 @@ export function SessionTimer({
 
         <View style={styles.clockBlock}>
           <ThemedText
-            variant="hero"
+            variant="metric"
             testID={testID ? `${testID}-elapsed` : undefined}
             style={styles.clock}>
             {elapsedLabel}

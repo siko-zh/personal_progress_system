@@ -73,7 +73,7 @@ export function MomentumCard({
         </View>
         <View style={styles.dormantCopy}>
           <ThemedText variant="section" color="accentPrimary">{t("Momentum")}</ThemedText>
-          <ThemedText variant="subtitle">{t("Ready to move")}</ThemedText>
+          <ThemedText variant="headline">{t("Ready to move")}</ThemedText>
           <ThemedText variant="small" color="textSecondary">{t("Your first completed action will wake this up.")}</ThemedText>
         </View>
       </View>
@@ -86,7 +86,7 @@ export function MomentumCard({
     {
       backgroundColor: theme.colors.backgroundElevated,
       borderColor: theme.colors.accentBorder,
-      borderRadius: theme.radius.xl,
+      borderRadius: theme.radius.lg,
       boxShadow: theme.shadow.glow,
     },
   ];
@@ -110,11 +110,11 @@ export function MomentumCard({
       </View>
 
       <View style={styles.scoreRow}>
-        <ThemedText variant={mode === 'compact' ? 'hero' : 'mega'} color={bandColor} testID="momentum-score">
+        <ThemedText variant={mode === 'compact' ? 'metric' : 'score'} color={bandColor} testID="momentum-score">
           {clamped}
         </ThemedText>
         <View style={styles.paceBlock}>
-          <ThemedText variant="subtitle" color={bandColor}>{paceState(score)}</ThemedText>
+          <ThemedText variant="headline" color={bandColor}>{paceState(score)}</ThemedText>
           <ThemedText variant="caption" color="textTertiary">{t("7-day average")}{" "}{Math.round(trend7d)}
           </ThemedText>
           <ThemedText variant="caption" color="textTertiary" testID="momentum-streak">
@@ -234,7 +234,7 @@ export function MomentumLine({
         <View style={[styles.energyDot, { backgroundColor: theme.colors.accentPrimary }]} />
         <ThemedText variant="section" color="accentPrimary">{t("Momentum")}</ThemedText>
         {clamped > 0 ? (
-          <ThemedText variant="subtitle" color={bandColor} testID="momentum-score">{clamped}</ThemedText>
+          <ThemedText variant="headline" color={bandColor} testID="momentum-score">{clamped}</ThemedText>
         ) : null}
         <ThemedText variant="small" color="textSecondary" numberOfLines={1} style={styles.lineState}>
           {state}

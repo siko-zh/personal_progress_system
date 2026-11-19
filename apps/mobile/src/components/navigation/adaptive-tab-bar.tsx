@@ -121,7 +121,7 @@ export function AdaptiveTabBar({ state, descriptors, navigation }: TabBarProps) 
             {
               backgroundColor: theme.colors.backgroundElevated,
               borderColor: theme.colors.separator,
-              borderRadius: theme.radius.xl,
+              borderRadius: theme.radius.lg,
               boxShadow: theme.shadow.md,
             },
           ]}>

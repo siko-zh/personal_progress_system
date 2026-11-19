@@ -2965,24 +2965,24 @@ AC:
 - [x] momentum-spec §5: общая серия не показывается, формула Momentum та же
 - [x] план и журнал решений
 
-## [ ] DS201 — Токены Personal Progress 2
+## [x] DS201 — Токены Personal Progress 2
 
-- [ ] `colors.ts`: значения из `tokens.json` PP2; новые `accentContrastMuted`,
+- [x] `colors.ts`: значения из `tokens.json` PP2; новые `accentContrastMuted`,
       `meterLow/Medium/High`, `track-<key>` и `track-<key>-tint` (8 ключей),
       `streakFlame`, `streakFlame-core`, `streakFreeze`, `streakFreeze-text`,
       `streakFreeze-tint`, `streakFreeze-edge`; `backgroundSunken` и
       `heatmap*` остаются
-- [ ] `typography.ts`: шкала `score` 36, `metric` 28, `title` 22, `headline`
+- [x] `typography.ts`: шкала `score` 36, `metric` 28, `title` 22, `headline`
       17, `section` 15/700, `body` 15/500, `label` 14/600, `small` 13,
       `caption` 12, `micro` 11, `code`; замены `mega`→`score`,
       `hero`→`metric`, `feature`→`title`, `subtitle`→`headline`, `display`
       удалён; `section` без разрядки и верхнего регистра, цвет `textPrimary`
-- [ ] `spacing.ts`: `md2` 20; радиусы `xs` 3, `sm` 8, `md` 10, `lg` 12, `xl`
+- [x] `spacing.ts`: `md2` 20; радиусы `xs` 3, `sm` 8, `md` 10, `lg` 12, `xl`
       удалён (места → `lg`); размеры `control-lg/md/sm` 44/40/32, `planRow`
       48, `planTimeCol` 48, `streakDay` 32, `tabbar` 64; тень `fab`
-- [ ] `tokens.test.ts` и экран превью дизайн-системы обновлены; контраст
+- [x] `tokens.test.ts` и экран превью дизайн-системы обновлены; контраст
       текста ≥ 4.5:1 в обеих темах проверяется тестом
-- [ ] lint, typecheck, тесты; скриншоты — в DS2QA (после DS202–DS206 экраны
+- [x] lint, typecheck, тесты; скриншоты — в DS2QA (после DS202–DS206 экраны
       всё равно меняются)
 
 ## [ ] DS202 — Кнопки, заголовки секций, нижняя панель

@@ -40,7 +40,7 @@ export function CalendarScreen() {
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled">
         <View ref={contentRef} style={styles.inner}>
-          <ThemedText variant="feature">{t('Calendar')}</ThemedText>
+          <ThemedText variant="title">{t('Calendar')}</ThemedText>
           <CalendarScrollContext.Provider value={scroll}>
             <PlanningView
               onStart={(target) => {

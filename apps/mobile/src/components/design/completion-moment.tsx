@@ -39,7 +39,7 @@ export function CompletionMoment({
       testID={testID}
       style={[
         styles.field,
-        { backgroundColor: theme.colors.backgroundSunken, borderRadius: theme.radius.xl },
+        { backgroundColor: theme.colors.backgroundSunken, borderRadius: theme.radius.lg },
         style,
       ]}>
       <View
@@ -57,7 +57,7 @@ export function CompletionMoment({
         </View>
         <ThemedText variant="section" color="accentPrimary">{t("Session complete")}</ThemedText>
         <ThemedText
-          variant="mega"
+          variant="score"
           color="accentPrimary"
           testID={testID ? `${testID}-duration` : undefined}>
           {durationLabel}
@@ -76,7 +76,7 @@ export function CompletionMoment({
         <View style={styles.pathCopy}>
           <ThemedText variant="caption" color="textTertiary">{t("Track")}</ThemedText>
           {goalTitle ? (
-            <ThemedText variant="subtitle" numberOfLines={2}>{goalTitle}</ThemedText>
+            <ThemedText variant="headline" numberOfLines={2}>{goalTitle}</ThemedText>
           ) : (
             <ThemedText variant="small" color="textSecondary">{t("This effort is now part of your history.")}</ThemedText>
           )}

@@ -94,6 +94,7 @@ export function TextField({
         onBlur={() => setFocused(false)}
         style={[
           theme.typography.body,
+          styles.inputWeight,
           styles.input,
           multiline && styles.multiline,
           {
@@ -125,6 +126,8 @@ export function TextField({
 }
 
 const styles = StyleSheet.create({
+  // Body is 500 in PP2; typed text stays 400.
+  inputWeight: { fontWeight: '400' },
   container: {
     gap: 4,
   },

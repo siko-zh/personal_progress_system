@@ -495,7 +495,7 @@ export function TodayScreen() {
         <View style={styles.headerRow}>
           <View style={styles.header}>
             <ThemedText variant="section" color="accentPrimary">{t("Today")}</ThemedText>
-            <ThemedText variant="feature">{greeting(profile.data?.displayName)}</ThemedText>
+            <ThemedText variant="title">{greeting(profile.data?.displayName)}</ThemedText>
             <ThemedText variant="small" color="textTertiary">
               {todayLabel()} {t("· keep building what matters")}</ThemedText>
           </View>

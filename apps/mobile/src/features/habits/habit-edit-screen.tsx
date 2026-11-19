@@ -123,11 +123,11 @@ function HabitSummary({ habit, entries }: { habit: HabitDto; entries: HabitEntry
         {
           backgroundColor: theme.colors.accentFaint,
           borderColor: theme.colors.accentBorder,
-          borderRadius: theme.radius.xl,
+          borderRadius: theme.radius.lg,
         },
       ]}>
       <SectionHeading>{t("Habit")}</SectionHeading>
-      <ThemedText variant="feature" testID="habit-summary-title">
+      <ThemedText variant="title" testID="habit-summary-title">
         {habit.title}
       </ThemedText>
       {goalTitle ? (
@@ -146,18 +146,18 @@ function HabitSummary({ habit, entries }: { habit: HabitDto; entries: HabitEntry
       {measured ? (
         <>
           <View style={styles.accumulated}>
-            <ThemedText variant="hero" color="accentPrimary">{amountOf(totalValue, habit.targetUnit)}</ThemedText>
+            <ThemedText variant="metric" color="accentPrimary">{amountOf(totalValue, habit.targetUnit)}</ThemedText>
             <ThemedText variant="small" color="textSecondary">{t("accumulated in recorded entries")}</ThemedText>
           </View>
 
           <View style={[styles.targetRow, { borderTopColor: theme.colors.separator }]}>
             <View style={styles.targetMetric}>
               <ThemedText variant="caption" color="textTertiary">{t("Normal target")}</ThemedText>
-              <ThemedText variant="subtitle" testID="habit-target">{amount(habit.normalTarget)}</ThemedText>
+              <ThemedText variant="headline" testID="habit-target">{amount(habit.normalTarget)}</ThemedText>
             </View>
             <View style={styles.targetMetric}>
               <ThemedText variant="caption" color="textTertiary">{t("Minimum step")}</ThemedText>
-              <ThemedText variant="subtitle">{amount(habit.minimumTarget)}</ThemedText>
+              <ThemedText variant="headline">{amount(habit.minimumTarget)}</ThemedText>
             </View>
           </View>
         </>
@@ -165,15 +165,15 @@ function HabitSummary({ habit, entries }: { habit: HabitDto; entries: HabitEntry
 
       <View style={styles.statsRow}>
         <View style={styles.stat}>
-          <ThemedText variant="subtitle">{doneCount}</ThemedText>
+          <ThemedText variant="headline">{doneCount}</ThemedText>
           <ThemedText variant="caption" color="textTertiary">{t("done")}</ThemedText>
         </View>
         <View style={styles.stat}>
-          <ThemedText variant="subtitle">{minimumCount}</ThemedText>
+          <ThemedText variant="headline">{minimumCount}</ThemedText>
           <ThemedText variant="caption" color="textTertiary">{t("minimum")}</ThemedText>
         </View>
         <View style={styles.stat}>
-          <ThemedText variant="subtitle">{skipCount}</ThemedText>
+          <ThemedText variant="headline">{skipCount}</ThemedText>
           <ThemedText variant="caption" color="textTertiary">{t("skipped")}</ThemedText>
         </View>
       </View>

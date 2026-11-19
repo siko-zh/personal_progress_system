@@ -10,7 +10,7 @@ export type SectionHeaderProps = {
   testID?: string;
 };
 
-/** Whispered structure — never a loud label bar. */
+/** Sentence-case section header in textPrimary. */
 export function SectionHeader({
   title,
   action,
@@ -21,7 +21,7 @@ export function SectionHeader({
     <View style={styles.row} testID={testID}>
       <ThemedText
         variant="section"
-        color={emphasis === 'accent' ? 'accentPrimary' : 'textTertiary'}>
+        color={emphasis === 'accent' ? 'accentPrimary' : 'textPrimary'}>
         {title}
       </ThemedText>
       {action ? <View style={styles.action}>{action}</View> : null}

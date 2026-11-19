@@ -48,7 +48,7 @@ export function EmptyState({
         </View>
       ) : null}
       <ThemedText
-        variant={compact ? 'body' : 'feature'}
+        variant={compact ? 'body' : 'title'}
         color={compact ? 'textSecondary' : 'textPrimary'}
         style={styles.headline}>
         {headline}

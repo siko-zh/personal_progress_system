@@ -121,7 +121,7 @@ export function ProfileScreen() {
             {
               backgroundColor: theme.colors.accentFaint,
               borderColor: theme.colors.accentBorder,
-              borderRadius: theme.radius.xl,
+              borderRadius: theme.radius.lg,
             },
           ]}>
           <View style={[styles.identityMark, { borderColor: theme.colors.accentPrimary }]} testID="profile-initial">
@@ -133,7 +133,7 @@ export function ProfileScreen() {
           </View>
           <View style={styles.identityCopy}>
             <ThemedText variant="section" color="accentPrimary">{t("My personal system")}</ThemedText>
-            <ThemedText variant="feature">{name}</ThemedText>
+            <ThemedText variant="title">{name}</ThemedText>
             <ThemedText variant="small" color="textSecondary">
               {goalCount + habitCount > 0
                 ? t("Your directions and repeated actions are taking shape.")

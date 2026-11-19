@@ -22,17 +22,16 @@ export const fontFamily = Platform.select({
 });
 
 export type TextVariant =
-  | 'display'
-  | 'mega'
-  | 'hero'
+  | 'score'
   | 'metric'
-  | 'feature'
   | 'title'
-  | 'subtitle'
+  | 'headline'
+  | 'section'
   | 'body'
+  | 'label'
   | 'small'
   | 'caption'
-  | 'section'
+  | 'micro'
   | 'code';
 
 export type TextStyleTokens = {
@@ -44,66 +43,25 @@ export type TextStyleTokens = {
   fontVariant?: 'tabular-nums'[];
 };
 
+const sans = fontFamily.sans;
+
 export const typography: Record<TextVariant, TextStyleTokens> = {
-  display: {
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '700',
-    fontFamily: fontFamily.sans,
-    letterSpacing: -0.6,
-  },
-  /** Signature number only: Momentum, completion duration. */
-  mega: {
-    fontSize: 64,
-    lineHeight: 68,
-    fontWeight: '700',
-    fontFamily: fontFamily.sans,
-    letterSpacing: -2,
-    fontVariant: ['tabular-nums'],
-  },
-  hero: {
-    fontSize: 48,
-    lineHeight: 54,
-    fontWeight: '700',
-    fontFamily: fontFamily.sans,
-    letterSpacing: -1.2,
-    fontVariant: ['tabular-nums'],
-  },
-  /** Large metric (timers, cumulative effort) — tabular, tight. */
-  metric: {
-    fontSize: 36,
-    lineHeight: 42,
-    fontWeight: '700',
-    fontFamily: fontFamily.sans,
-    letterSpacing: -0.8,
-    fontVariant: ['tabular-nums'],
-  },
-  feature: {
-    fontSize: 28,
-    lineHeight: 33,
-    fontWeight: '700',
-    fontFamily: fontFamily.sans,
-    letterSpacing: -0.5,
-  },
-  title: {
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: '700',
-    fontFamily: fontFamily.sans,
-    letterSpacing: -0.3,
-  },
-  subtitle: { fontSize: 17, lineHeight: 24, fontWeight: '600', fontFamily: fontFamily.sans },
-  body: { fontSize: 15, lineHeight: 22, fontWeight: '400', fontFamily: fontFamily.sans },
-  small: { fontSize: 13, lineHeight: 18, fontWeight: '400', fontFamily: fontFamily.sans },
-  /** 12 px is the smallest size that keeps Cyrillic readable. */
-  caption: { fontSize: 12, lineHeight: 16, fontWeight: '500', fontFamily: fontFamily.sans },
-  section: {
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '600',
-    fontFamily: fontFamily.sans,
-    letterSpacing: 1.4,
-  },
+  /** The Momentum score only. */
+  score: { fontSize: 36, lineHeight: 38, fontWeight: '700', fontFamily: sans, letterSpacing: -1, fontVariant: ['tabular-nums'] },
+  /** Focus timer, accumulated totals. */
+  metric: { fontSize: 28, lineHeight: 32, fontWeight: '700', fontFamily: sans, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  /** One per screen: the greeting or page title. */
+  title: { fontSize: 22, lineHeight: 28, fontWeight: '700', fontFamily: sans, letterSpacing: -0.3 },
+  headline: { fontSize: 17, lineHeight: 22, fontWeight: '600', fontFamily: sans },
+  /** Section headers: textPrimary, sentence case, no tracking. */
+  section: { fontSize: 15, lineHeight: 20, fontWeight: '700', fontFamily: sans },
+  body: { fontSize: 15, lineHeight: 20, fontWeight: '500', fontFamily: sans },
+  label: { fontSize: 14, lineHeight: 20, fontWeight: '600', fontFamily: sans },
+  small: { fontSize: 13, lineHeight: 18, fontWeight: '400', fontFamily: sans },
+  /** 12 px is the smallest size that keeps Cyrillic body copy readable. */
+  caption: { fontSize: 12, lineHeight: 16, fontWeight: '500', fontFamily: sans },
+  /** Labels only, never sentences. */
+  micro: { fontSize: 11, lineHeight: 14, fontWeight: '600', fontFamily: sans },
   code: {
     fontSize: 14,
     lineHeight: 20,

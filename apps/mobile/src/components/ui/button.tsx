@@ -86,7 +86,7 @@ export function Button({
         <View style={styles.content}>
           {icon}
           <ThemedText
-            variant={compact ? 'small' : 'subtitle'}
+            variant={compact ? 'small' : 'headline'}
             color={
               variant === 'primary' || variant === 'danger'
                 ? 'accentContrast'

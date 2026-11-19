@@ -48,7 +48,7 @@ function SessionRow({ session }: { session: WorkSessionListItemDto }) {
       style={({ pressed }) => [styles.row, { borderColor: theme.colors.separator }, pressed && styles.pressed]}
       testID={`history-session-${session.id}`}>
       <View style={styles.rowCopy}>
-        <ThemedText variant="subtitle">{target}</ThemedText>
+        <ThemedText variant="headline">{target}</ThemedText>
         <ThemedText variant="small" color="textSecondary">
           {localParts(session.startedAt).time} · {formatDuration(session.durationMinutes)}
           {session.goalTitle ? ` · ${session.goalTitle}` : ''}

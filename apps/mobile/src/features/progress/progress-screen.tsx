@@ -107,7 +107,7 @@ function GoalTrajectoryCard({
         {
           backgroundColor: theme.colors.backgroundElevated,
           borderColor: theme.colors.separator,
-          borderRadius: theme.radius.xl,
+          borderRadius: theme.radius.lg,
         },
       ]}
     >
@@ -243,7 +243,7 @@ export function ProgressScreen() {
         <View style={styles.headerRow}>
           <View style={styles.header}>
             <ThemedText variant="section" color="accentPrimary">{t("Progress")}</ThemedText>
-            <ThemedText variant="feature">{t("What you have built")}</ThemedText>
+            <ThemedText variant="title">{t("What you have built")}</ThemedText>
             <ThemedText variant="small" color="textTertiary">{t("Accumulated effort and track trajectories.")}</ThemedText>
           </View>
           <Pressable
@@ -276,11 +276,11 @@ export function ProgressScreen() {
             {
               backgroundColor: theme.colors.accentFaint,
               borderColor: theme.colors.accentBorder,
-              borderRadius: theme.radius.xl,
+              borderRadius: theme.radius.lg,
             },
           ]}>
           <SectionHeading>{t("Accumulated in this period")}</SectionHeading>
-          <ThemedText variant="hero" testID="total-effort">
+          <ThemedText variant="metric" testID="total-effort">
             {formatMinutes(historyData.workMinutes)}
           </ThemedText>
           <ThemedText variant="small" color="textSecondary">

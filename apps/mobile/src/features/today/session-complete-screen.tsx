@@ -158,15 +158,15 @@ export function SessionCompleteScreen() {
               {
                 backgroundColor: theme.colors.accentFaint,
                 borderColor: theme.colors.accentBorder,
-                borderRadius: theme.radius.xl,
+                borderRadius: theme.radius.lg,
               },
             ]}>
             {durationLabel ? (
-              <ThemedText variant="hero" color="accentPrimary" testID="session-duration">
+              <ThemedText variant="metric" color="accentPrimary" testID="session-duration">
                 {durationLabel}
               </ThemedText>
             ) : null}
-            <ThemedText variant="feature" testID="session-target">
+            <ThemedText variant="title" testID="session-target">
               {target}
             </ThemedText>
             {goalTitle ? (
@@ -186,7 +186,7 @@ export function SessionCompleteScreen() {
             ) : null}
           </View>
         ) : (
-          <ThemedText variant="feature">{t("What did you accomplish?")}</ThemedText>
+          <ThemedText variant="title">{t("What did you accomplish?")}</ThemedText>
         )}
 
         {correctingDuration ? (
@@ -218,7 +218,7 @@ export function SessionCompleteScreen() {
         )}
 
         <View style={styles.resultBlock}>
-          <ThemedText variant="subtitle">{t("Give the effort a result")}</ThemedText>
+          <ThemedText variant="headline">{t("Give the effort a result")}</ThemedText>
           <ThemedText variant="small" color="textTertiary">{t("Optional · a short outcome makes your history more meaningful.")}</ThemedText>
           <Controller
             control={control}
@@ -272,7 +272,7 @@ export function SessionCompleteScreen() {
                 { borderColor: theme.colors.statusError, borderRadius: theme.radius.md },
               ]}
               testID="session-discard-confirm">
-              <ThemedText variant="subtitle">
+              <ThemedText variant="headline">
                 {durationLabel ? t("Delete {{0}} of work?", durationLabel) : t("Delete this session?")}
               </ThemedText>
               <ThemedText variant="small" color="textSecondary">

@@ -102,7 +102,7 @@ export function AnalyticsScreen() {
       <ScrollView contentContainerStyle={styles.list}>
         <View style={styles.header}>
           <ThemedText variant="section" color="accentPrimary">{t("Statistics")}</ThemedText>
-          <ThemedText variant="feature">{t("Patterns in your effort")}</ThemedText>
+          <ThemedText variant="title">{t("Patterns in your effort")}</ThemedText>
           <ThemedText variant="small" color="textTertiary">{t("Observations from your own history — never invented causes.")}</ThemedText>
         </View>
 
@@ -123,7 +123,7 @@ export function AnalyticsScreen() {
                 />
               ))}
             </View>
-            <ThemedText variant="feature">{t("Patterns need lived evidence.")}</ThemedText>
+            <ThemedText variant="title">{t("Patterns need lived evidence.")}</ThemedText>
             <ThemedText variant="body" color="textSecondary">{t("Focused sessions, completed habits and skips will reveal your working rhythm here.")}</ThemedText>
             <View style={styles.learningRows}>
               {[t("Strongest days"), t("Productive hours"), t("Common friction")].map((label) => (
@@ -143,12 +143,12 @@ export function AnalyticsScreen() {
                 {
                   backgroundColor: theme.colors.accentFaint,
                   borderColor: theme.colors.accentBorder,
-                  borderRadius: theme.radius.xl,
+                  borderRadius: theme.radius.lg,
                 },
               ]}>
               <SectionLabel>{`${t("This week")} · ${formatLocalDate(report.from, { month: 'short' })} – ${formatLocalDate(report.to, { month: 'short' })}`}</SectionLabel>
               <ThemedText variant="caption" color="textTertiary">{t("Focused this week")}</ThemedText>
-              <ThemedText variant="hero">{formatMinutes(report.totals.workMinutes)}</ThemedText>
+              <ThemedText variant="metric">{formatMinutes(report.totals.workMinutes)}</ThemedText>
               {change ? <ThemedText variant="small" color="accentPrimary">{change}</ThemedText> : null}
             </View>
 
@@ -157,7 +157,7 @@ export function AnalyticsScreen() {
               <View style={[styles.rhythmCard, { borderColor: theme.colors.separator, borderRadius: theme.radius.lg }]}>
                 <View style={styles.rhythmHeader}>
                   <View style={styles.stat}>
-                    <ThemedText variant="subtitle">{t("{{0}} of {{1}} active days", report.rhythm.activeDays, report.rhythm.periodDays)}</ThemedText>
+                    <ThemedText variant="headline">{t("{{0}} of {{1}} active days", report.rhythm.activeDays, report.rhythm.periodDays)}</ThemedText>
                     <ThemedText variant="caption" color="textTertiary">{t("Active days")}</ThemedText>
                   </View>
                   <ThemedText variant="title" color="accentPrimary">{activeDayPercent}%</ThemedText>
@@ -181,9 +181,9 @@ export function AnalyticsScreen() {
                 </View>
                 <ThemedText variant="caption" color="textSecondary">{t("Calendar blocks")}</ThemedText>
                 <View style={[styles.rhythmStats, { borderTopColor: theme.colors.separator }]}>
-                  <View style={[styles.stat, styles.metricStat]}><ThemedText variant="subtitle">{report.rhythm.scheduledBlocks}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Scheduled blocks")}</ThemedText></View>
-                  <View style={[styles.stat, styles.metricStat]}><ThemedText variant="subtitle">{report.rhythm.completedBlocks}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Completed blocks")}</ThemedText></View>
-                  <View style={[styles.stat, styles.metricStat]}><ThemedText variant="subtitle">{report.rhythm.missedBlocks}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Missed blocks")}</ThemedText></View>
+                  <View style={[styles.stat, styles.metricStat]}><ThemedText variant="headline">{report.rhythm.scheduledBlocks}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Scheduled blocks")}</ThemedText></View>
+                  <View style={[styles.stat, styles.metricStat]}><ThemedText variant="headline">{report.rhythm.completedBlocks}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Completed blocks")}</ThemedText></View>
+                  <View style={[styles.stat, styles.metricStat]}><ThemedText variant="headline">{report.rhythm.missedBlocks}</ThemedText><ThemedText variant="caption" color="textTertiary">{t("Missed blocks")}</ThemedText></View>
                 </View>
                 <ThemedText variant="caption" color="textTertiary">{t("Missed means skipped or left unfinished after its scheduled end.")}</ThemedText>
               </View>
@@ -293,8 +293,8 @@ export function AnalyticsScreen() {
               {patternList.map((pattern) => (
                 <View key={`${pattern.condition}-${pattern.comparison}`} style={[styles.pattern, { borderBottomColor: theme.colors.separator }]}>
                   <View style={styles.patternTop}>
-                    <ThemedText variant="subtitle">{formatCondition(pattern.condition, areaTitles)}</ThemedText>
-                    <ThemedText variant="subtitle" color="accentPrimary">{pattern.differencePercent >= 0 ? '+' : ''}{pattern.differencePercent}%</ThemedText>
+                    <ThemedText variant="headline">{formatCondition(pattern.condition, areaTitles)}</ThemedText>
+                    <ThemedText variant="headline" color="accentPrimary">{pattern.differencePercent >= 0 ? '+' : ''}{pattern.differencePercent}%</ThemedText>
                   </View>
                   <ThemedText variant="caption" color="textTertiary">{t("OBSERVED · vs")}{" "}{formatComparison(pattern.comparison)} · {pattern.observations}{t("observations")}</ThemedText>
                   <ThemedText variant="small" color="textSecondary">{t("INTERPRETATION ·")}{" "}{systemMessage(pattern.interpretation)}

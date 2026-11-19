@@ -1,5 +1,6 @@
+import { TRACK_COLOR_KEYS } from '../local-data/track-colors';
 import { darkColors, lightColors } from './colors';
-import { radius, shadow, spacing } from './spacing';
+import { radius, shadow, size, spacing } from './spacing';
 import { motion } from './motion';
 import { themeForScheme } from './index';
 import { typography } from './typography';
@@ -27,6 +28,16 @@ const REQUIRED_COLOR_KEYS = [
   'momentumLow',
   'momentumMedium',
   'momentumHigh',
+  'accentContrastMuted',
+  'meterLow',
+  'meterMedium',
+  'meterHigh',
+  'streakFlame',
+  'streakFlameCore',
+  'streakFreeze',
+  'streakFreezeText',
+  'streakFreezeTint',
+  'streakFreezeEdge',
 ] as const;
 
 function luminance(hex: string): number {
@@ -73,15 +84,38 @@ describe('design tokens', () => {
     }
   });
 
-  it('keeps the smallest text at 12 px so Cyrillic stays readable', () => {
+  it('keeps micro text at 11 px or more and captions at 12 px or more so Cyrillic stays readable', () => {
     expect(typography.caption.fontSize).toBeGreaterThanOrEqual(12);
-    expect(typography.section.fontSize).toBeGreaterThanOrEqual(12);
+    expect(typography.micro.fontSize).toBeGreaterThanOrEqual(11);
   });
 
   it('typography scale is consistent', () => {
     for (const variant of Object.values(typography)) {
       expect(variant.fontSize).toBeGreaterThan(0);
       expect(variant.lineHeight).toBeGreaterThanOrEqual(variant.fontSize);
+    }
+  });
+
+  it('PP2 type scale and sizes', () => {
+    expect(typography.score).toMatchObject({ fontSize: 36, lineHeight: 38, letterSpacing: -1 });
+    expect(typography.metric).toMatchObject({ fontSize: 28, lineHeight: 32 });
+    expect(typography.section).toMatchObject({ fontSize: 15, fontWeight: '700' });
+    expect(typography.section).not.toHaveProperty('letterSpacing');
+    expect(typography.body.fontWeight).toBe('500');
+    expect(radius.lg).toBe(12);
+    expect(spacing.md2).toBe(20);
+    expect(size.tabbar).toBe(64);
+  });
+
+  it('track colors are readable on their tints', () => {
+    expect(TRACK_COLOR_KEYS).toHaveLength(8);
+    for (const colors of [lightColors, darkColors]) {
+      for (const key of TRACK_COLOR_KEYS) {
+        const name = key[0].toUpperCase() + key.slice(1);
+        const base = colors[`track${name}` as keyof typeof colors];
+        const tint = colors[`track${name}Tint` as keyof typeof colors];
+        expect(contrastRatio(base, tint)).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 
@@ -99,6 +133,8 @@ describe('design tokens', () => {
       expect(contrastRatio(colors.accentContrast, colors.accentPrimary)).toBeGreaterThanOrEqual(
         4.5,
       );
+      expect(contrastRatio(colors.accentContrastMuted, colors.accentPrimary)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(colors.streakFreezeText, colors.streakFreezeTint)).toBeGreaterThanOrEqual(4.5);
       // Eyebrows and ghost buttons sit on accent-tinted cards.
       for (const surface of [colors.accentFaint, colors.accentSoft, colors.backgroundSecondary]) {
         expect(contrastRatio(colors.accentPrimary, surface)).toBeGreaterThanOrEqual(4.5);

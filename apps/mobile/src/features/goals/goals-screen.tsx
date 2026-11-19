@@ -215,7 +215,7 @@ function GoalCard({
         {
           backgroundColor: theme.colors.backgroundElevated,
           borderColor: expanded ? theme.colors.accentBorder : theme.colors.separator,
-          borderRadius: theme.radius.xl,
+          borderRadius: theme.radius.lg,
         },
       ]}>
       <Pressable
@@ -260,11 +260,11 @@ function GoalCard({
             <ThemedText variant="caption" color="textTertiary">{t("accumulated · 3 months")}</ThemedText>
           </View>
           <View style={styles.evidenceStat}>
-            <ThemedText variant="subtitle">{sessions}</ThemedText>
+            <ThemedText variant="headline">{sessions}</ThemedText>
             <ThemedText variant="caption" color="textTertiary">{plural(sessions, 'session')}</ThemedText>
           </View>
           <View style={styles.evidenceStat}>
-            <ThemedText variant="subtitle">{completedTasks}</ThemedText>
+            <ThemedText variant="headline">{completedTasks}</ThemedText>
             <ThemedText variant="caption" color="textTertiary">{plural(completedTasks, 'task')}</ThemedText>
           </View>
         </View>
@@ -319,7 +319,7 @@ function GoalCard({
                 { borderColor: theme.colors.statusError, borderRadius: theme.radius.md },
               ]}
               testID={`archive-goal-confirm-${goal.id}`}>
-              <ThemedText variant="subtitle">{t("Archive “{{0}}”?", goal.title)}</ThemedText>
+              <ThemedText variant="headline">{t("Archive “{{0}}”?", goal.title)}</ThemedText>
               <ThemedText variant="small" color="textSecondary">
                 {goalHabits.data?.length
                   ? `${t("Its active habits ({{0}}) leave Today with it.", goalHabits.data.length)} `
@@ -428,7 +428,7 @@ export function GoalsScreen() {
         <View style={styles.header}>
           <View style={styles.headerCopy}>
             <ThemedText variant="section" color="accentPrimary">{t("Tracks")}</ThemedText>
-            <ThemedText variant="feature">{t("Where you are going")}</ThemedText>
+            <ThemedText variant="title">{t("Where you are going")}</ThemedText>
             <ThemedText variant="small" color="textTertiary">{t("Long-term directions built by habits, tasks and focused work.")}</ThemedText>
           </View>
           <Button

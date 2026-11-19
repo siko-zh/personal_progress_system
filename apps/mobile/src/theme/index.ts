@@ -1,11 +1,12 @@
 import { darkColors, lightColors, type ThemeColors } from './colors';
-import { maxContentWidth, radius, shadow, spacing } from './spacing';
+import { maxContentWidth, radius, shadow, size, spacing } from './spacing';
 import { easing, motion } from './motion';
 import { typography } from './typography';
 
 export type Theme = {
   colors: ThemeColors;
   spacing: typeof spacing;
+  size: typeof size;
   radius: typeof radius;
   shadow: typeof shadow;
   typography: typeof typography;
@@ -17,6 +18,7 @@ export type Theme = {
 export const lightTheme: Theme = {
   colors: lightColors,
   spacing,
+  size,
   radius,
   shadow,
   typography,
@@ -28,6 +30,7 @@ export const lightTheme: Theme = {
 export const darkTheme: Theme = {
   colors: darkColors,
   spacing,
+  size,
   radius,
   shadow,
   typography,
@@ -42,5 +45,5 @@ export function themeForScheme(scheme: ColorScheme): Theme {
   return scheme === 'dark' ? darkTheme : lightTheme;
 }
 
-export { shadow, spacing, radius, motion, easing, typography };
+export { shadow, size, spacing, radius, motion, easing, typography };
 export type { ThemeColors };

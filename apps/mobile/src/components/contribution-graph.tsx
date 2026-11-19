@@ -196,7 +196,7 @@ export function ContributionGraph({
       </View>
       {selected ? (
         <View style={styles.details}>
-          <ThemedText variant="subtitle">{formatLocalDate(selected.date, { weekday: 'long' })}</ThemedText>
+          <ThemedText variant="headline">{formatLocalDate(selected.date, { weekday: 'long' })}</ThemedText>
           <DetailRow label={t("Momentum")} value={selected.momentumScore?.toString() ?? '—'} />
           <DetailRow label={t("Focused")} value={formatMinutes(selected.workMinutes)} />
           <DetailRow label={t("Tasks")} value={selected.completedTasks.toString()} />

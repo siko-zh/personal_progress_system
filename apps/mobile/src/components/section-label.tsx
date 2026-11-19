@@ -10,8 +10,8 @@ export type SectionLabelProps = {
   style?: StyleProp<TextStyle>;
 };
 
-/** Quiet section marker used across all screens. Accent is reserved for recovery / primary moments. */
-export function SectionLabel({ children, color = 'textTertiary', style }: SectionLabelProps) {
+/** Section marker used across all screens. Accent is reserved for recovery / primary moments. */
+export function SectionLabel({ children, color = 'textPrimary', style }: SectionLabelProps) {
   return (
     <ThemedText variant="section" color={color} style={[styles.label, style]}>
       {children}

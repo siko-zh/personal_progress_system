@@ -4,6 +4,9 @@ import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { TRACK_COLOR_KEYS } from '@/local-data/track-colors';
+import type { ThemeColors } from '@/theme/colors';
+import { typography } from '@/theme/typography';
 import {
   AIProposalCard,
   Chip,
@@ -18,6 +21,22 @@ import {
   SectionHeader,
   SessionTimer,
 } from '@/components/design';
+
+const TYPE_SCALE = ['score', 'metric', 'title', 'headline', 'section', 'body', 'label', 'small', 'caption', 'micro'] as const;
+const METER_COLORS = ['meterLow', 'meterMedium', 'meterHigh'] as const;
+const STREAK_COLORS = ['streakFlame', 'streakFlameCore', 'streakFreeze', 'streakFreezeText', 'streakFreezeTint', 'streakFreezeEdge'] as const;
+
+/** A colour swatch with its token name. */
+function Swatch({ name, color, border }: { name: string; color: string; border: string }) {
+  return (
+    <View style={styles.swatchItem}>
+      <View style={[styles.swatch, { backgroundColor: color, borderColor: border }]} />
+      <ThemedText variant="micro" color="textTertiary">
+        {name}
+      </ThemedText>
+    </View>
+  );
+}
 
 /**
  * Phase 2 visual validation — hero objects first, then supporting language.
@@ -155,6 +174,39 @@ export function DesignSystemPreviewScreen() {
           testID="preview-ai-proposal"
         />
 
+        <SectionHeader title="Track colors" />
+        <View style={styles.swatchRow}>
+          {TRACK_COLOR_KEYS.map((key) => {
+            const name = `track${key[0].toUpperCase()}${key.slice(1)}`;
+            return (
+              <View key={key} style={styles.swatchItem}>
+                <View style={[styles.trackTint, { backgroundColor: theme.colors[`${name}Tint` as keyof ThemeColors], borderColor: theme.colors.separator }]}>
+                  <View style={[styles.trackDot, { backgroundColor: theme.colors[name as keyof ThemeColors] }]} />
+                </View>
+                <ThemedText variant="micro" color="textTertiary">
+                  {key}
+                </ThemedText>
+              </View>
+            );
+          })}
+        </View>
+
+        <SectionHeader title="Meter, streak, contrast" />
+        <View style={styles.swatchRow}>
+          {[...METER_COLORS, ...STREAK_COLORS, 'accentContrastMuted' as const].map((name) => (
+            <Swatch key={name} name={name} color={theme.colors[name]} border={theme.colors.separator} />
+          ))}
+        </View>
+
+        <SectionHeader title="Type scale" />
+        <View style={styles.typeList}>
+          {TYPE_SCALE.map((variant) => (
+            <ThemedText key={variant} variant={variant}>
+              {variant} {typography[variant].fontSize}/{typography[variant].lineHeight}
+            </ThemedText>
+          ))}
+        </View>
+
         <SectionHeader title="Quiet parts" />
         <View style={styles.chipRow}>
           <Chip label="Java" />
@@ -192,6 +244,37 @@ const styles = StyleSheet.create({
   },
   railDemo: {
     gap: 12,
+  },
+  swatchRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  swatchItem: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  swatch: {
+    width: 40,
+    height: 40,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  trackTint: {
+    width: 40,
+    height: 40,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trackDot: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+  },
+  typeList: {
+    gap: 4,
   },
   chipRow: {
     flexDirection: 'row',

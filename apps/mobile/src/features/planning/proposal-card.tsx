@@ -84,7 +84,7 @@ export function PlanProposalCard({ proposals, onClose }: Props) {
 
       {open.map((proposal) => (
         <View key={proposal.id} style={styles.habit} testID={`proposal-${proposal.id}`}>
-          <ThemedText variant="subtitle">{proposal.habitTitle ?? copy.progressAction}</ThemedText>
+          <ThemedText variant="headline">{proposal.habitTitle ?? copy.progressAction}</ThemedText>
           {proposal.candidates.map((candidate) => {
             const draft = drafts[proposal.id][candidate.id];
             const editing = editingId === candidate.id;

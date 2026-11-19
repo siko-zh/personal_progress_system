@@ -86,22 +86,22 @@ export function DataSettingsScreen() {
     <ThemedText variant="small" color="textSecondary">{t('Backups contain your personal plan and history as readable JSON. Store them safely and share only with people you trust.')}</ThemedText>
     {!warning ? <>
       <View style={styles.section}>
-        <ThemedText variant="subtitle">{t('Keep a copy')}</ThemedText>
+        <ThemedText variant="headline">{t('Keep a copy')}</ThemedText>
         <ThemedText variant="small" color="textSecondary">{t('Includes your profile, settings, tracks, habits, tasks, availability and tracking history. No keys or temporary caches.')}</ThemedText>
         <Button title={t('Export backup')} onPress={() => void exporting()} disabled={busy} testID="backup-export" />
       </View>
       <View style={styles.section}>
-        <ThemedText variant="subtitle">{t('Restore a copy')}</ThemedText>
+        <ThemedText variant="headline">{t('Restore a copy')}</ThemedText>
         <ThemedText variant="small" color="textSecondary">{t('Choose a PPS JSON backup. We check it and show a preview before changing anything.')}</ThemedText>
         <Button title={t('Choose backup file')} variant="secondary" onPress={() => void picking()} disabled={busy} testID="backup-import" />
       </View>
       <View style={styles.section}>
-        <ThemedText variant="subtitle">{t('Start over')}</ThemedText>
+        <ThemedText variant="headline">{t('Start over')}</ThemedText>
         <ThemedText variant="small" color="textSecondary">{t('Delete the plan and history on this device. Saved backup files are not deleted.')}</ThemedText>
         <Button title={t('Delete local data')} variant="dangerGhost" onPress={() => { setDeleting(true); setConfirmed(false); setError(null); }} disabled={busy} testID="backup-delete" />
       </View>
     </> : <View style={styles.section} testID="backup-confirmation">
-      <ThemedText variant="subtitle">{t(importFile ? 'Backup preview' : 'Delete all local data?')}</ThemedText>
+      <ThemedText variant="headline">{t(importFile ? 'Backup preview' : 'Delete all local data?')}</ThemedText>
       {importFile ? <>
         <ThemedText variant="small">{importFile.name}</ThemedText>
         <ThemedText variant="small">{t('Exported: {{0}}', new Date(importFile.preview.document.exported_at).toLocaleString(importFile.preview.document.workspace.record.locale))}</ThemedText>

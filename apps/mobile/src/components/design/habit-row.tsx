@@ -80,7 +80,7 @@ export function HabitRow({
           </ThemedText>
         </View>
         <View style={styles.info}>
-          <ThemedText variant="subtitle" numberOfLines={2}>
+          <ThemedText variant="headline" numberOfLines={2}>
             {title}
           </ThemedText>
           {goalTitle ? (

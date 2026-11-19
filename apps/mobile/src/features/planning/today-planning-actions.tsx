@@ -71,7 +71,7 @@ export function TodayPlanningActions() {
     <View style={styles.list}>
       {needsAvailability ? (
         <View style={styles.notice} testID="planning-needs-availability">
-          <ThemedText variant="subtitle">{copy.availabilityFirst}</ThemedText>
+          <ThemedText variant="headline">{copy.availabilityFirst}</ThemedText>
           <ThemedText variant="small" color="textSecondary">{copy.availabilityFirstHint}</ThemedText>
         </View>
       ) : null}

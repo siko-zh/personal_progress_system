@@ -84,7 +84,7 @@ export function ActionRow({
         </View>
       ) : null}
       <View style={[styles.copy, { gap: theme.spacing.xs }]}>
-        <ThemedText variant="subtitle">{title}</ThemedText>
+        <ThemedText variant="headline">{title}</ThemedText>
         {description ? (
           <ThemedText variant="small" color="textSecondary" numberOfLines={2}>
             {description}

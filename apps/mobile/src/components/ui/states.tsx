@@ -30,7 +30,7 @@ export function ErrorView({ message, onRetry }: ErrorViewProps) {
   useTranslation();
   return (
     <View style={styles.center}>
-      <ThemedText variant="subtitle">{t("Something went wrong")}</ThemedText>
+      <ThemedText variant="headline">{t("Something went wrong")}</ThemedText>
       <ThemedText
         variant="small"
         color="textSecondary"
@@ -57,7 +57,7 @@ export function EmptyView({ title, hint, inline = false }: EmptyViewProps) {
   useTranslation();
   return (
     <View style={inline ? styles.inline : styles.center}>
-      <ThemedText variant={inline ? 'body' : 'subtitle'} color={inline ? 'textSecondary' : 'textPrimary'}>
+      <ThemedText variant={inline ? 'body' : 'headline'} color={inline ? 'textSecondary' : 'textPrimary'}>
         {title}
       </ThemedText>
       {hint ? (

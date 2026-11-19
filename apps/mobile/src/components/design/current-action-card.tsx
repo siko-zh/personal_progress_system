@@ -47,7 +47,7 @@ export function CurrentActionCard({
         {
           backgroundColor: accent ? theme.colors.accentFaint : theme.colors.backgroundElevated,
           borderColor: accent ? theme.colors.accentBorder : theme.colors.separator,
-          borderRadius: theme.radius.xl,
+          borderRadius: theme.radius.lg,
           boxShadow: accent ? theme.shadow.glowSoft : theme.shadow.sm,
         },
         style,
@@ -74,7 +74,7 @@ export function CurrentActionCard({
           <View style={[styles.pathDestination, { borderColor: theme.colors.accentBorder }]} />
         </View>
         <View style={styles.storyCopy}>
-          <ThemedText variant="feature" numberOfLines={3} style={styles.title}>
+          <ThemedText variant="title" numberOfLines={3} style={styles.title}>
             {title}
           </ThemedText>
           {meta ? (
