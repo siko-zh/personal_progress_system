@@ -1,5 +1,5 @@
 import { fireEvent, render } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { ActionRow } from './action-row';
 import { Button } from './button';
@@ -43,10 +43,40 @@ describe('Button', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  it('keeps compact actions at an Android-safe touch height', async () => {
-    const { getByRole } = await render(<Button title="Edit" size="sm" onPress={() => {}} />);
+  it.each([
+    ['lg', 44, 10],
+    ['md', 40, 8],
+    ['sm', 32, 8],
+  ] as const)('size %s is %i px high with radius %i', async (size, minHeight, borderRadius) => {
+    const { getByRole } = await render(<Button title="Go" size={size} onPress={() => {}} />);
 
-    expect(getByRole('button', { name: 'Edit' })).toHaveStyle({ minHeight: 48 });
+    expect(getByRole('button', { name: 'Go' })).toHaveStyle({ minHeight, borderRadius });
+  });
+
+  it('defaults to the lg size and keeps compact actions touchable via hitSlop', async () => {
+    const { getByRole } = await render(
+      <>
+        <Button title="Big" onPress={() => {}} />
+        <Button title="Small" size="sm" onPress={() => {}} />
+      </>,
+    );
+
+    expect(getByRole('button', { name: 'Big' })).toHaveStyle({ minHeight: 44 });
+    expect(getByRole('button', { name: 'Small' }).props.hitSlop).toBe(6);
+  });
+
+  it('renders the tones: inverse on accent, secondary with a hairline, ghost without fill', async () => {
+    const { getByRole } = await render(
+      <>
+        <Button title="Inverse" variant="inverse" onPress={() => {}} />
+        <Button title="Quiet" variant="quiet" onPress={() => {}} />
+        <Button title="Ghost" variant="ghost" onPress={() => {}} />
+      </>,
+    );
+
+    expect(getByRole('button', { name: 'Inverse' })).toHaveStyle({ backgroundColor: '#FFFFFF' });
+    expect(getByRole('button', { name: 'Quiet' })).toHaveStyle({ borderWidth: StyleSheet.hairlineWidth });
+    expect(getByRole('button', { name: 'Ghost' })).toHaveStyle({ backgroundColor: 'transparent', borderWidth: 0 });
   });
 });
 

@@ -72,7 +72,7 @@ export function MomentumCard({
           <View style={[styles.dormantCore, { backgroundColor: theme.colors.accentPrimary }]} />
         </View>
         <View style={styles.dormantCopy}>
-          <ThemedText variant="section" color="accentPrimary">{t("Momentum")}</ThemedText>
+          <ThemedText variant="micro" color="accentPrimary">{t("Momentum")}</ThemedText>
           <ThemedText variant="headline">{t("Ready to move")}</ThemedText>
           <ThemedText variant="small" color="textSecondary">{t("Your first completed action will wake this up.")}</ThemedText>
         </View>
@@ -102,7 +102,7 @@ export function MomentumCard({
       <View style={styles.headingRow}>
         <View style={styles.labelRow}>
           <View style={[styles.energyDot, { backgroundColor: theme.colors.accentPrimary }]} />
-          <ThemedText variant="section" color="accentPrimary">{t("Momentum")}</ThemedText>
+          <ThemedText variant="micro" color="accentPrimary">{t("Momentum")}</ThemedText>
         </View>
         <ThemedText variant="caption" color={weekChange > 0 ? 'accentPrimary' : 'textSecondary'}>
           {weekChangeText(weekChange)}
@@ -232,7 +232,7 @@ export function MomentumLine({
         onPress={() => setExpanded(!expanded)}
         style={styles.lineRow}>
         <View style={[styles.energyDot, { backgroundColor: theme.colors.accentPrimary }]} />
-        <ThemedText variant="section" color="accentPrimary">{t("Momentum")}</ThemedText>
+        <ThemedText variant="micro" color="accentPrimary">{t("Momentum")}</ThemedText>
         {clamped > 0 ? (
           <ThemedText variant="headline" color={bandColor} testID="momentum-score">{clamped}</ThemedText>
         ) : null}

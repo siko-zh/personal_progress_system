@@ -55,7 +55,7 @@ export function CompletionMoment({
             <ThemedText variant="title" color="accentPrimary">✓</ThemedText>
           </View>
         </View>
-        <ThemedText variant="section" color="accentPrimary">{t("Session complete")}</ThemedText>
+        <ThemedText variant="micro" color="accentPrimary">{t("Session complete")}</ThemedText>
         <ThemedText
           variant="score"
           color="accentPrimary"

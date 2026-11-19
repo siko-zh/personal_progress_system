@@ -242,7 +242,7 @@ export function ProgressScreen() {
       <ScrollView contentContainerStyle={styles.list}>
         <View style={styles.headerRow}>
           <View style={styles.header}>
-            <ThemedText variant="section" color="accentPrimary">{t("Progress")}</ThemedText>
+            <ThemedText variant="micro" color="accentPrimary">{t("Progress")}</ThemedText>
             <ThemedText variant="title">{t("What you have built")}</ThemedText>
             <ThemedText variant="small" color="textTertiary">{t("Accumulated effort and track trajectories.")}</ThemedText>
           </View>
@@ -319,7 +319,7 @@ export function ProgressScreen() {
             {goalProgress.length > 0 ? (
               <Button
                 title={t("All tracks")}
-                variant="ghost"
+                variant="quiet"
                 size="sm"
                 onPress={() => router.push('/goals')}
                 testID="open-all-tracks"
@@ -369,7 +369,7 @@ export function ProgressScreen() {
 
         <Button
           title={t("Session history")}
-          variant="ghost"
+          variant="quiet"
           size="sm"
           onPress={() => router.push('/progress/history')}
           testID="open-history"

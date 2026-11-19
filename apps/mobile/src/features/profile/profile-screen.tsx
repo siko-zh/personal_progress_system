@@ -132,7 +132,7 @@ export function ProfileScreen() {
             )}
           </View>
           <View style={styles.identityCopy}>
-            <ThemedText variant="section" color="accentPrimary">{t("My personal system")}</ThemedText>
+            <ThemedText variant="micro" color="accentPrimary">{t("My personal system")}</ThemedText>
             <ThemedText variant="title">{name}</ThemedText>
             <ThemedText variant="small" color="textSecondary">
               {goalCount + habitCount > 0

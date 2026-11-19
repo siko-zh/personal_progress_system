@@ -58,7 +58,7 @@ export function RecoveryCard({
             { backgroundColor: theme.colors.accentPrimary, opacity: 0.85 },
           ]}
         />
-        <ThemedText variant="section" color="accentPrimary">{t("Recovery")}</ThemedText>
+        <ThemedText variant="micro" color="accentPrimary">{t("Recovery")}</ThemedText>
       </View>
 
       <ThemedText variant="title" numberOfLines={2}>{t("Let's make the next step small")}</ThemedText>

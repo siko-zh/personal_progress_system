@@ -65,7 +65,7 @@ function RunningSessionCard({ session, completeParams }: { session: NonNullable<
       secondaryAction={
         <Button
           title={t("Finish & record result")}
-          variant="ghost"
+          variant="quiet"
           size="sm"
           onPress={() => router.push(`/complete?${completeParams}`)}
           testID="stop-session"
@@ -196,7 +196,7 @@ function TaskRow({
       </View>
       <Button
         title={t("Start focus")}
-        variant="ghost"
+        variant="quiet"
         size="sm"
         onPress={() => onStart({ taskId: task.id })}
         loading={starting}
@@ -293,7 +293,7 @@ function TodayHabitItem({
           habit.entryStatus === 'SKIPPED' ? (
             <Button
               title={t("Undo skip")}
-              variant="ghost"
+              variant="quiet"
               size="sm"
               onPress={() => onUndoSkip(habit.id)}
               loading={undoing}
@@ -494,7 +494,7 @@ export function TodayScreen() {
       <ScrollView contentContainerStyle={styles.list}>
         <View style={styles.headerRow}>
           <View style={styles.header}>
-            <ThemedText variant="section" color="accentPrimary">{t("Today")}</ThemedText>
+            <ThemedText variant="micro" color="accentPrimary">{t("Today")}</ThemedText>
             <ThemedText variant="title">{greeting(profile.data?.displayName)}</ThemedText>
             <ThemedText variant="small" color="textTertiary">
               {todayLabel()} {t("· keep building what matters")}</ThemedText>
@@ -559,7 +559,7 @@ export function TodayScreen() {
               focusTask.scheduledStart === null ? (
                 <Button
                   title={t('Find time')}
-                  variant="ghost"
+                  variant="quiet"
                   size="sm"
                   onPress={() =>
                     router.push({
@@ -619,7 +619,7 @@ export function TodayScreen() {
             secondaryAction={
               <Button
                 title={habitCanMinimum(focusHabit) ? t("Mark minimum") : t("Skip for today")}
-                variant="ghost"
+                variant={habitCanMinimum(focusHabit) ? "quiet" : "ghost"}
                 size="sm"
                 onPress={() =>
                   habitCanMinimum(focusHabit)
@@ -708,7 +708,7 @@ export function TodayScreen() {
                 />
                 <Button
                   title={t("Open track")}
-                  variant="ghost"
+                  variant="quiet"
                   onPress={() => router.push(`/goals?goalId=${firstGoal.id}` as Href)}
                   testID="empty-goal-open"
                   fullWidth
@@ -731,7 +731,7 @@ export function TodayScreen() {
                 />
                 <Button
                   title={t("Add habit")}
-                  variant="ghost"
+                  variant="quiet"
                   onPress={() => router.push('/habits/new')}
                   testID="empty-add-habit"
                   fullWidth

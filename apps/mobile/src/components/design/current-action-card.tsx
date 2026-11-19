@@ -62,7 +62,7 @@ export function CurrentActionCard({
         <View style={[styles.nowMark, { borderColor: theme.colors.accentPrimary }]}>
           <View style={[styles.nowCore, { backgroundColor: theme.colors.accentPrimary }]} />
         </View>
-        <ThemedText variant="section" color={accent ? 'accentPrimary' : 'textTertiary'}>
+        <ThemedText variant="micro" color={accent ? 'accentPrimary' : 'textTertiary'}>
           {eyebrow}
         </ThemedText>
       </View>

@@ -1,5 +1,5 @@
 import { fireEvent, render } from '@testing-library/react-native';
-import { Keyboard } from 'react-native';
+import { Keyboard, StyleSheet } from 'react-native';
 
 import { AdaptiveTabBar } from './adaptive-tab-bar';
 
@@ -84,5 +84,18 @@ describe('AdaptiveTabBar', () => {
       paddingRight: 28,
       paddingBottom: 20,
     });
+  });
+
+  it('is docked at the bar height and marks only the active tab with the pill', async () => {
+    const { getByTestId, queryByTestId } = await renderTabBar(1);
+
+    const bar = getByTestId('adaptive-tab-bar');
+    expect(StyleSheet.flatten(bar.props.style).borderRadius).toBeUndefined();
+    expect(StyleSheet.flatten(getByTestId('adaptive-tab-bar-row').props.style).height).toBe(64);
+    expect(getByTestId('tab-pill-statistics')).toHaveStyle({ width: 52, height: 28 });
+    expect(queryByTestId('tab-pill-index')).toBeNull();
+    expect(getByTestId('tab-statistics').props.accessibilityState).toEqual({ selected: true });
+    expect(getByTestId('tab-index').props.accessibilityState).toEqual({ selected: false });
+    expect(getByTestId('tab-quick-add')).toHaveStyle({ width: 44, height: 44 });
   });
 });

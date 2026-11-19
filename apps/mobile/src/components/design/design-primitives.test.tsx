@@ -153,6 +153,21 @@ describe('design primitives', () => {
     expect(await findByText('Habits')).toBeOnTheScreen();
   });
 
+  it('SectionHeader shows a counter on the right', async () => {
+    const { getByText } = await render(<SectionHeader title="Habits" meta="2 of 5 done" />);
+    expect(getByText('2 of 5 done')).toBeOnTheScreen();
+  });
+
+  it('SectionHeader link replaces the counter and is pressable', async () => {
+    const onPress = jest.fn();
+    const { getByText, queryByText } = await render(
+      <SectionHeader title="Habits" meta="ignored" action={{ label: 'All', onPress }} />,
+    );
+    fireEvent.press(getByText('All'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(queryByText('ignored')).toBeNull();
+  });
+
   it('interactive chips keep an accessible touch target', async () => {
     const { getByRole } = await render(<Chip label="Start" onPress={() => {}} />);
 

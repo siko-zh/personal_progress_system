@@ -124,7 +124,7 @@ export function SheetScreen({
         contentStyle={[{ gap: theme.spacing.lg }, contentStyle]}>
         <View style={{ gap: theme.spacing.xs }}>
           {eyebrow ? (
-            <ThemedText variant="section" color="accentPrimary">
+            <ThemedText variant="micro" color="accentPrimary">
               {eyebrow}
             </ThemedText>
           ) : null}

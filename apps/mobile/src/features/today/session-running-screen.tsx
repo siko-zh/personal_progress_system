@@ -127,7 +127,7 @@ function RunningSession({
       style={[styles.focusField, { backgroundColor: theme.colors.backgroundSunken }]}
       testID="session-running">
       <View style={styles.focusHeader}>
-        <ThemedText variant="section" color="accentPrimary">{t("Focus session")}</ThemedText>
+        <ThemedText variant="micro" color="accentPrimary">{t("Focus session")}</ThemedText>
         <ThemedText variant="caption" color="textTertiary">{t("Your effort is being recorded")}</ThemedText>
       </View>
 

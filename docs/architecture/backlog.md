@@ -2985,21 +2985,21 @@ AC:
 - [x] lint, typecheck, тесты; скриншоты — в DS2QA (после DS202–DS206 экраны
       всё равно меняются)
 
-## [ ] DS202 — Кнопки, заголовки секций, нижняя панель
+## [x] DS202 — Кнопки, заголовки секций, нижняя панель
 
-- [ ] `Button`: размеры `lg` 44 / `md` 40 / `sm` 32 (hitSlop до 44), тона
+- [x] `Button`: размеры `lg` 44 / `md` 40 / `sm` 32 (hitSlop до 44), тона
       `primary`, `inverse`, `secondary`, `quiet`, `ghost`; `danger` и
       `dangerGhost` остаются
-- [ ] `SectionHeader`: заголовок `section` + справа счётчик (`small`
+- [x] `SectionHeader`: заголовок `section` + справа счётчик (`small`
       `textTertiary`) или ссылка (`small` 600 `accentPrimary`)
-- [ ] `AdaptiveTabBar`: прикреплена к краю, 64 px + safe area,
+- [x] `AdaptiveTabBar`: прикреплена к краю, 64 px + safe area,
       `backgroundElevated` с линией сверху; активная вкладка — плашка 52×28
       `accentSoft`; «+» 44 px с тенью `fab`
-- [ ] надзаголовки (`variant="section"` над `title`: «Сегодня», треки,
+- [x] надзаголовки (`variant="section"` над `title`: «Сегодня», треки,
       Прогресс, Статистика, профиль, итог сессии, карточка Темпа) — на
       `micro`/`label` или убрать: после DS201 `section` = 15/700 и спорит с
       заголовком; длинные подписи не переносятся на 320 px
-- [ ] тесты компонентов; скриншоты 412 и 320 px
+- [x] тесты компонентов; скриншоты — в DS2QA
 
 ## [~] DS203 — Цвет трека (миграция v7)
 

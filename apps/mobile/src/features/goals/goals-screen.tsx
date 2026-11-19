@@ -148,7 +148,7 @@ function TrackTasks({ goalId }: { goalId: string }) {
       )}
       <Button
         title={t("+ Add task")}
-        variant="ghost"
+        variant="quiet"
         onPress={() => router.push(`/tasks/new?${new URLSearchParams({ goalId }).toString()}`)}
         testID={`add-goal-task-${goalId}`}
       />
@@ -273,7 +273,7 @@ function GoalCard({
       )}
       {expanded ? (
         <View style={styles.areas}>
-          {editing ? <GoalEditFields goal={goal} onClose={() => setEditing(false)} /> : <Button title={t('Edit track')} variant="ghost" onPress={() => setEditing(true)} testID={`edit-goal-${goal.id}`} />}
+          {editing ? <GoalEditFields goal={goal} onClose={() => setEditing(false)} /> : <Button title={t('Edit track')} variant="quiet" onPress={() => setEditing(true)} testID={`edit-goal-${goal.id}`} />}
           {goal.description ? (
             <View style={styles.area}>
               <SectionLabel>{t("Why this matters")}</SectionLabel>
@@ -289,7 +289,7 @@ function GoalCard({
             ))}
             <Button
               title={t("+ Add habit")}
-              variant="ghost"
+              variant="quiet"
               onPress={() =>
                 router.push(`/habits/new?${new URLSearchParams({ goalId: goal.id }).toString()}`)
               }
@@ -378,7 +378,7 @@ function ArchivedGoalRow({ goal }: { goal: GoalDto }) {
       </View>
       <Button
         title={t("Restore")}
-        variant="ghost"
+        variant="quiet"
         size="sm"
         loading={restoreGoal.isPending}
         onPress={() => restoreGoal.mutate(goal.id)}
@@ -427,13 +427,13 @@ export function GoalsScreen() {
         <BackButton />
         <View style={styles.header}>
           <View style={styles.headerCopy}>
-            <ThemedText variant="section" color="accentPrimary">{t("Tracks")}</ThemedText>
+            <ThemedText variant="micro" color="accentPrimary">{t("Tracks")}</ThemedText>
             <ThemedText variant="title">{t("Where you are going")}</ThemedText>
             <ThemedText variant="small" color="textTertiary">{t("Long-term directions built by habits, tasks and focused work.")}</ThemedText>
           </View>
           <Button
             title={t("Create")}
-            variant="ghost"
+            variant="quiet"
             onPress={() => router.push('/goals/new')}
             testID="create-goal"
           />

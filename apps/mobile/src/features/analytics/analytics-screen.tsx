@@ -101,7 +101,7 @@ export function AnalyticsScreen() {
     <Screen>
       <ScrollView contentContainerStyle={styles.list}>
         <View style={styles.header}>
-          <ThemedText variant="section" color="accentPrimary">{t("Statistics")}</ThemedText>
+          <ThemedText variant="micro" color="accentPrimary">{t("Statistics")}</ThemedText>
           <ThemedText variant="title">{t("Patterns in your effort")}</ThemedText>
           <ThemedText variant="small" color="textTertiary">{t("Observations from your own history — never invented causes.")}</ThemedText>
         </View>
@@ -146,7 +146,7 @@ export function AnalyticsScreen() {
                   borderRadius: theme.radius.lg,
                 },
               ]}>
-              <SectionLabel>{`${t("This week")} · ${formatLocalDate(report.from, { month: 'short' })} – ${formatLocalDate(report.to, { month: 'short' })}`}</SectionLabel>
+              <ThemedText variant="micro" color="accentPrimary" numberOfLines={1}>{`${t("This week")} · ${formatLocalDate(report.from, { month: 'short' })} – ${formatLocalDate(report.to, { month: 'short' })}`}</ThemedText>
               <ThemedText variant="caption" color="textTertiary">{t("Focused this week")}</ThemedText>
               <ThemedText variant="metric">{formatMinutes(report.totals.workMinutes)}</ThemedText>
               {change ? <ThemedText variant="small" color="accentPrimary">{change}</ThemedText> : null}

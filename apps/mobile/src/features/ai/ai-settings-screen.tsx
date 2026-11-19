@@ -64,7 +64,7 @@ export function AiSettingsScreen() {
         <>
           <Button title={t('Check and save')} onPress={() => void onSave()} loading={busy} fullWidth testID="ai-settings-save" />
           {saved ? (
-            <Button title={t('Turn off and remove the key')} variant="ghost" onPress={() => void onRemove()} disabled={busy} fullWidth testID="ai-settings-remove" />
+            <Button title={t('Turn off and remove the key')} variant="dangerGhost" onPress={() => void onRemove()} disabled={busy} fullWidth testID="ai-settings-remove" />
           ) : null}
           <Button title={t('Close')} variant="ghost" onPress={() => router.back()} fullWidth />
         </>

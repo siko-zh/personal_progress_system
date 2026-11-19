@@ -109,7 +109,7 @@ export function PlaceActionScreen() {
         <View style={styles.group} testID="place-empty">
           <ThemedText variant="body" color="textSecondary">{copy.nothingToPlace}</ThemedText>
           <Button title={copy.newHabit} variant="secondary" onPress={() => router.replace('/habits/new' as Href)} />
-          <Button title={copy.newTask} variant="ghost" onPress={() => router.replace('/tasks/new' as Href)} />
+          <Button title={copy.newTask} variant="quiet" onPress={() => router.replace('/tasks/new' as Href)} />
         </View>
       ) : null}
     </SheetScreen>

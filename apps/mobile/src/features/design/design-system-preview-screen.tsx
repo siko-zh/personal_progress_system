@@ -49,7 +49,7 @@ export function DesignSystemPreviewScreen() {
     <Screen>
       <ScrollView contentContainerStyle={styles.list}>
         <View style={styles.intro}>
-          <ThemedText variant="section" color="accentPrimary">
+          <ThemedText variant="micro" color="accentPrimary">
             PPS design language
           </ThemedText>
           <ThemedText variant="title">Progress · action · reward</ThemedText>

@@ -101,7 +101,7 @@ function PersonalizationFormView({ workspace, initial }: { workspace: LocalWorks
       <Controller control={control} name="timezone" render={({ field: { value, onChange } }) =>
         <TimezonePicker value={value} onChange={onChange} error={errors.timezone?.message} disabled={busy} />
       } />
-      {!initial ? <Button title={t('Edit tracks')} variant="ghost" onPress={() => router.push('/goals')} disabled={busy} /> : null}
+      {!initial ? <Button title={t('Edit tracks')} variant="quiet" onPress={() => router.push('/goals')} disabled={busy} /> : null}
     </>}
     <ThemedText variant="small" color="textSecondary">{t('Your answers stay on this device. No connection is needed.')}</ThemedText>
     {save.error || updateWorkspace.error ? <ThemedText color="statusError" accessibilityRole="alert">{errorMessage((save.error ?? updateWorkspace.error)! )}</ThemedText> : null}

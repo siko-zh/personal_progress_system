@@ -42,7 +42,7 @@ export function TimezonePicker({
         </View>
         <Button
           title={open ? t('Done') : t('Change')}
-          variant="ghost"
+          variant="quiet"
           size="sm"
           disabled={disabled}
           onPress={() => {

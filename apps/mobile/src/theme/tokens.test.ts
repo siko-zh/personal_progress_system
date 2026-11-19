@@ -135,7 +135,7 @@ describe('design tokens', () => {
       );
       expect(contrastRatio(colors.accentContrastMuted, colors.accentPrimary)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(colors.streakFreezeText, colors.streakFreezeTint)).toBeGreaterThanOrEqual(4.5);
-      // Eyebrows and ghost buttons sit on accent-tinted cards.
+      // Eyebrows and quiet (accent) buttons sit on accent-tinted cards.
       for (const surface of [colors.accentFaint, colors.accentSoft, colors.backgroundSecondary]) {
         expect(contrastRatio(colors.accentPrimary, surface)).toBeGreaterThanOrEqual(4.5);
       }

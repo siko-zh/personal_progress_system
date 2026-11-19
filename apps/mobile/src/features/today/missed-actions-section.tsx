@@ -85,7 +85,7 @@ export function MissedActionsSection({
               {item.tomorrow ? (
                 <Button
                   title={t('Tomorrow · {{0}}', item.tomorrow.startTime)}
-                  variant={item.laterToday ? 'ghost' : 'secondary'}
+                  variant={item.laterToday ? 'quiet' : 'secondary'}
                   size="sm"
                   disabled={schedule.isPending}
                   onPress={() => move(task.id, item.tomorrow!)}
@@ -98,7 +98,7 @@ export function MissedActionsSection({
                     ? t('Do the minimum · {{0}} min', item.minimumMinutes)
                     : t('Start focus')
                 }
-                variant="ghost"
+                variant="quiet"
                 size="sm"
                 loading={starting}
                 onPress={() =>
@@ -129,7 +129,7 @@ export function MissedActionsSection({
       {items.length > FOLDED_COUNT ? (
         <Button
           title={expanded ? t('Show fewer') : t('Show all ({{0}})', items.length)}
-          variant="ghost"
+          variant="quiet"
           size="sm"
           onPress={() => setExpanded((value) => !value)}
           testID="missed-toggle"
@@ -142,5 +142,5 @@ export function MissedActionsSection({
 const styles = StyleSheet.create({
   group: { gap: 14 },
   row: { gap: 4 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 4 },
 });

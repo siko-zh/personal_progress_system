@@ -150,7 +150,7 @@ export function SessionCompleteScreen() {
         contentContainerStyle={styles.container}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled">
-        <ThemedText variant="section" color="accentPrimary">{t("Finish session")}</ThemedText>
+        <ThemedText variant="micro" color="accentPrimary">{t("Finish session")}</ThemedText>
         {target ? (
           <View
             style={[
@@ -208,7 +208,7 @@ export function SessionCompleteScreen() {
         ) : (
           <Button
             title={t("Correct the time")}
-            variant="ghost"
+            variant="quiet"
             size="sm"
             onPress={() => setCorrectingDuration(true)}
             disabled={busy}

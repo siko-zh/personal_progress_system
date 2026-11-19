@@ -5,9 +5,16 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 
-/** `danger` confirms a destructive action; `dangerGhost` only offers one. */
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerGhost';
-export type ButtonSize = 'sm' | 'md';
+/** `inverse` only on an accent surface; `danger` confirms a destructive action, `dangerGhost` only offers one. */
+export type ButtonVariant =
+  | 'primary'
+  | 'inverse'
+  | 'secondary'
+  | 'quiet'
+  | 'ghost'
+  | 'danger'
+  | 'dangerGhost';
+export type ButtonSize = 'lg' | 'md' | 'sm';
 
 export type ButtonProps = {
   title: string;
@@ -22,11 +29,13 @@ export type ButtonProps = {
   testID?: string;
 };
 
+const LABEL_VARIANT = { lg: 'label', md: 'body', sm: 'small' } as const;
+
 export function Button({
   title,
   onPress,
   variant = 'primary',
-  size = 'md',
+  size = 'lg',
   disabled = false,
   loading = false,
   icon,
@@ -37,7 +46,18 @@ export function Button({
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
   const inactive = disabled || loading;
-  const compact = size === 'sm';
+  const minHeight = { lg: theme.size.controlLg, md: theme.size.controlMd, sm: theme.size.controlSm }[size];
+  const bordered = variant === 'secondary' || variant === 'quiet';
+  const labelColor =
+    variant === 'primary' || variant === 'danger'
+      ? 'accentContrast'
+      : variant === 'inverse' || variant === 'quiet'
+        ? 'accentPrimary'
+        : variant === 'secondary'
+          ? 'textPrimary'
+          : variant === 'dangerGhost'
+            ? 'statusError'
+            : 'textSecondary';
 
   return (
     <Pressable
@@ -47,24 +67,26 @@ export function Button({
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}
+      hitSlop={size === 'sm' ? 6 : size === 'md' ? 2 : undefined}
       style={({ pressed }) => [
         styles.button,
         {
           backgroundColor:
             variant === 'primary'
               ? theme.colors.accentPrimary
-              : variant === 'danger'
-                ? theme.colors.statusError
-                : variant === 'secondary'
-                  ? theme.colors.backgroundSecondary
-                  : 'transparent',
-          borderColor:
-            variant === 'secondary' ? theme.colors.separator : 'transparent',
-          borderWidth: variant === 'secondary' ? StyleSheet.hairlineWidth : 0,
-          borderRadius: theme.radius.md,
-          paddingVertical: compact ? theme.spacing.xs : theme.spacing.sm,
-          paddingHorizontal: compact ? theme.spacing.sm : theme.spacing.md,
-          minHeight: 48,
+              : variant === 'inverse'
+                ? theme.colors.accentContrast
+                : variant === 'danger'
+                  ? theme.colors.statusError
+                  : bordered
+                    ? theme.colors.backgroundElevated
+                    : 'transparent',
+          borderColor: bordered ? theme.colors.separator : 'transparent',
+          borderWidth: bordered ? StyleSheet.hairlineWidth : 0,
+          borderRadius: size === 'lg' ? theme.radius.md : theme.radius.sm,
+          paddingVertical: theme.spacing.xs,
+          paddingHorizontal: size === 'sm' ? theme.spacing.sm2 : theme.spacing.md,
+          minHeight,
           opacity: inactive ? 0.5 : pressed ? 0.85 : 1,
           alignSelf: fullWidth ? 'stretch' : 'flex-start',
           transform: [{ scale: pressed && !inactive && !reducedMotion ? 0.985 : 1 }],
@@ -72,31 +94,11 @@ export function Button({
         style,
       ]}>
       {loading ? (
-        <ActivityIndicator
-          color={
-            variant === 'primary' || variant === 'danger'
-              ? theme.colors.accentContrast
-              : variant === 'dangerGhost'
-                ? theme.colors.statusError
-                : theme.colors.accentPrimary
-          }
-          size="small"
-        />
+        <ActivityIndicator color={theme.colors[labelColor]} size="small" />
       ) : (
         <View style={styles.content}>
           {icon}
-          <ThemedText
-            variant={compact ? 'small' : 'headline'}
-            color={
-              variant === 'primary' || variant === 'danger'
-                ? 'accentContrast'
-                : variant === 'secondary'
-                  ? 'textPrimary'
-                  : variant === 'dangerGhost'
-                    ? 'statusError'
-                    : 'accentPrimary'
-            }
-            style={[styles.label, compact && styles.labelCompact]}>
+          <ThemedText variant={LABEL_VARIANT[size]} color={labelColor} style={styles.label}>
             {title}
           </ThemedText>
         </View>
@@ -120,9 +122,6 @@ const styles = StyleSheet.create({
   },
   label: {
     textAlign: 'center',
-    fontWeight: '600',
-  },
-  labelCompact: {
     fontWeight: '600',
   },
 });

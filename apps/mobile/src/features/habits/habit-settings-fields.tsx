@@ -124,7 +124,7 @@ export function HabitAdvancedFields({
           timesPerMonth: values.timesPerMonth ?? '',
           weekdays: values.weekdays ?? [],
         })}`}
-        variant="ghost"
+        variant="quiet"
         size="sm"
         onPress={() => setOpen(!expanded)}
         testID="habit-advanced-toggle"

@@ -121,7 +121,7 @@ export function PlanProposalCard({ proposals, onClose }: Props) {
                   <Button
                     title={editing ? copy.doneEditing : copy.edit}
                     size="sm"
-                    variant="ghost"
+                    variant="quiet"
                     onPress={() => setEditingId(editing ? null : candidate.id)}
                     testID={`proposal-edit-${candidate.id}`}
                   />

@@ -65,7 +65,7 @@ export function SessionTimer({
         style,
       ]}>
       <View style={styles.context}>
-        <ThemedText variant="section" color="accentPrimary">{eyebrow ?? t("In session")}</ThemedText>
+        <ThemedText variant="micro" color="accentPrimary">{eyebrow ?? t("In session")}</ThemedText>
         <ThemedText variant="title" numberOfLines={2} testID={testID ? `${testID}-title` : undefined}>
           {targetTitle}
         </ThemedText>

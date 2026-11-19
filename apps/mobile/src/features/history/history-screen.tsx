@@ -128,7 +128,7 @@ export function HistoryScreen() {
           </View>
           <Button
             title={t("+ Log")}
-            variant="ghost"
+            variant="quiet"
             onPress={() => router.push('/log')}
             testID="log-work"
           />

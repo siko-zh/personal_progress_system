@@ -9,6 +9,7 @@ import { PageTitle } from '@/components/page-title';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { t, useTranslation } from '@/lib/i18n';
+import { size } from '@/theme/spacing';
 import { hapticCommit, hapticSelection } from '@/lib/haptics';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
@@ -81,16 +82,26 @@ export function AdaptiveTabBar({ state, descriptors, navigation }: TabBarProps) 
         hitSlop={4}
         style={({ pressed }) => [styles.item, pressed && styles.pressed]}
         testID={`tab-${routeName}`}>
-        <Ionicons
-          name={(focused ? config.activeIcon : config.icon) as keyof typeof Ionicons.glyphMap}
-          size={22}
-          color={focused ? theme.colors.accentPrimary : theme.colors.textSecondary}
-        />
+        <View
+          testID={focused ? `tab-pill-${routeName}` : undefined}
+          style={[
+            styles.pill,
+            {
+              backgroundColor: focused ? theme.colors.accentSoft : 'transparent',
+              borderRadius: theme.radius.full,
+            },
+          ]}>
+          <Ionicons
+            name={(focused ? config.activeIcon : config.icon) as keyof typeof Ionicons.glyphMap}
+            size={20}
+            color={focused ? theme.colors.accentPrimary : theme.colors.textSecondary}
+          />
+        </View>
         <ThemedText
-          variant="caption"
+          variant="micro"
           color={focused ? 'accentPrimary' : 'textSecondary'}
           numberOfLines={1}
-          style={styles.label}>
+          style={{ fontWeight: focused ? '700' : '500' }}>
           {label}
         </ThemedText>
       </Pressable>
@@ -107,24 +118,16 @@ export function AdaptiveTabBar({ state, descriptors, navigation }: TabBarProps) 
       <View
         testID="adaptive-tab-bar"
         style={[
-          styles.safeArea,
+          styles.bar,
           {
-            backgroundColor: theme.colors.backgroundPrimary,
-            paddingBottom: Math.max(insets.bottom, 10),
-            paddingLeft: Math.max(insets.left, 16),
-            paddingRight: Math.max(insets.right, 16),
+            backgroundColor: theme.colors.backgroundElevated,
+            borderTopColor: theme.colors.separator,
+            paddingBottom: insets.bottom,
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
           },
         ]}>
-        <View
-          style={[
-            styles.bar,
-            {
-              backgroundColor: theme.colors.backgroundElevated,
-              borderColor: theme.colors.separator,
-              borderRadius: theme.radius.lg,
-              boxShadow: theme.shadow.md,
-            },
-          ]}>
+        <View testID="adaptive-tab-bar-row" style={styles.row}>
           {renderRoute('index')}
           {renderRoute('statistics')}
           <Pressable
@@ -139,12 +142,13 @@ export function AdaptiveTabBar({ state, descriptors, navigation }: TabBarProps) 
               {
                 backgroundColor: theme.colors.accentPrimary,
                 borderRadius: theme.radius.full,
+                boxShadow: theme.shadow.fab,
               },
               pressed && styles.quickAddPressed,
               pressed && !reducedMotion && styles.quickAddPressedScale,
             ]}
             testID="tab-quick-add">
-            <Ionicons name="add" size={30} color={theme.colors.accentContrast} />
+            <Ionicons name="add" size={26} color={theme.colors.accentContrast} />
           </Pressable>
           {renderRoute('calendar')}
           {renderRoute('progress')}
@@ -155,39 +159,38 @@ export function AdaptiveTabBar({ state, descriptors, navigation }: TabBarProps) 
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    paddingTop: 8,
-  },
   bar: {
-    minHeight: 72,
-    borderWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  row: {
+    height: size.tabbar,
     paddingHorizontal: 8,
-    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
   },
   item: {
     flex: 1,
     minWidth: 0,
-    minHeight: 52,
+    height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 2,
   },
-  label: {
-    fontSize: 10,
-    lineHeight: 13,
-    fontWeight: '600',
+  pill: {
+    width: 52,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   pressed: {
     opacity: 0.72,
   },
   quickAdd: {
-    width: 56,
-    height: 56,
+    width: size.controlLg,
+    height: size.controlLg,
     alignItems: 'center',
     justifyContent: 'center',
-    marginHorizontal: 2,
+    marginHorizontal: 8,
   },
   quickAddPressed: {
     opacity: 0.86,

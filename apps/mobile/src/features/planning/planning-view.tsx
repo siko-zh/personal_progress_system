@@ -275,8 +275,8 @@ function ScheduledActionControls({ day, onStart, timezone }: { day: CalendarDayD
           </View>
           <View style={styles.actions}>
             <Button title={copy.start} size="sm" variant="secondary" onPress={() => onStart({ taskId: task.id })} />
-            <Button title={copy.move} size="sm" variant="ghost" onPress={() => router.push({ pathname: '/planner/schedule', params: { taskId: task.id, date: day.date } } as unknown as Href)} />
-            <Button title={copy.unschedule} size="sm" variant="ghost" loading={unschedule.isPending} onPress={() => unschedule.mutate(task.id)} />
+            <Button title={copy.move} size="sm" variant="quiet" onPress={() => router.push({ pathname: '/planner/schedule', params: { taskId: task.id, date: day.date } } as unknown as Href)} />
+            <Button title={copy.unschedule} size="sm" variant="quiet" loading={unschedule.isPending} onPress={() => unschedule.mutate(task.id)} />
           </View>
         </View>
       ))}
@@ -393,7 +393,7 @@ export function PlanningView({ onStart }: { onStart: (target: StartSessionTarget
           <Button
             title={copy.previousDay}
             size="sm"
-            variant="ghost"
+            variant="quiet"
             disabled={selectedIndex <= 0}
             onPress={() => setSelected(data.days[selectedIndex - 1].date)}
           />
@@ -401,7 +401,7 @@ export function PlanningView({ onStart }: { onStart: (target: StartSessionTarget
           <Button
             title={copy.nextDay}
             size="sm"
-            variant="ghost"
+            variant="quiet"
             disabled={selectedIndex >= data.days.length - 1}
             onPress={() => setSelected(data.days[selectedIndex + 1].date)}
           />
@@ -448,14 +448,14 @@ export function PlanningView({ onStart }: { onStart: (target: StartSessionTarget
 
     <View style={styles.actions}>
       <Button title={copy.addCommitment} variant="secondary" size="sm" onPress={() => router.push({ pathname: '/planner/commitment', params: { date: day.date } } as unknown as Href)} />
-      <Button title={copy.setAvailability} variant="ghost" size="sm" onPress={() => router.push('/schedule')} />
+      <Button title={copy.setAvailability} variant="quiet" size="sm" onPress={() => router.push('/schedule')} />
     </View>
   </View>;
 }
 
 const styles = StyleSheet.create({
   container: { gap: 20 }, section: { gap: 10 },
-  itemCopy: { flex: 1, gap: 2 }, actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  itemCopy: { flex: 1, gap: 2 }, actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   unscheduled: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
   dayNavigation: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   dayNavigationTitle: { flex: 1, textAlign: 'center' },
