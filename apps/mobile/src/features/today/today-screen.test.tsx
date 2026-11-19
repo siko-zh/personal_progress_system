@@ -1,4 +1,4 @@
-import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 
 import {
   failLocalData,
@@ -9,6 +9,7 @@ import {
 import type { TestLocalData } from '@/local-data/testing/test-local-data';
 import { useLocaleStore } from '@/store/locale';
 import { renderWithClient } from '@/testing/render';
+import { loadTodayDashboard } from './today-read-model';
 import { TodayScreen } from './today-screen';
 
 const mockPush = jest.fn();
@@ -88,6 +89,27 @@ describe('TodayScreen', () => {
     expect(queryByTestId('momentum-breakdown')).toBeNull();
     await act(async () => fireEvent.press(await findByTestId('today-momentum')));
     expect(await findByTestId('momentum-breakdown')).toBeOnTheScreen();
+  });
+
+  it('tags a task and a habit of the same track alike, even when the track is not active', async () => {
+    const data = await setupTestLocalData({ now: NOW });
+    const { planning } = data.repositories;
+    data.useIds('goal-1', 'habit-1', 'task-1', 'task-2');
+    await planning.createGoal({ title: 'Diploma', color: 'violet' });
+    await planning.createHabit({ title: 'Write', goalId: 'goal-1', measurementType: 'BOOLEAN', frequencyType: 'DAILY' });
+    await planning.createTask({ title: 'Outline', goalId: 'goal-1' });
+    await planning.createTask({ title: 'Loose task' });
+    await planning.updateGoal('goal-1', { status: 'COMPLETED' });
+
+    const dashboard = await loadTodayDashboard(data);
+    expect(dashboard.todayHabits[0]).toMatchObject({ goalTitle: 'Diploma', goalColor: 'violet' });
+    expect(dashboard.activeGoals).toEqual([]);
+    expect(dashboard.tracks).toEqual({ 'goal-1': { title: 'Diploma', color: 'violet' } });
+
+    const { findByTestId, findAllByText } = await renderWithClient(<TodayScreen />);
+    // The habit and the task of the track both carry its tag.
+    expect(await findAllByText('Diploma')).toHaveLength(2);
+    expect(within(await findByTestId('habit-habit-1')).getByText('Diploma')).toBeOnTheScreen();
   });
 
   it('plans the day from a secondary row once free time is known', async () => {

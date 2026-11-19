@@ -1,0 +1,85 @@
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { useTheme } from '@/hooks/use-theme';
+import { t, useTranslation } from '@/lib/i18n';
+import { TRACK_COLOR_KEYS, type TrackColorKey } from '@/local-data/track-colors';
+import { trackColors } from '@/theme/track-color';
+import { TrackTag } from './track-tag';
+
+export type TrackColorPickerProps = {
+  value: TrackColorKey;
+  onChange: (key: TrackColorKey) => void;
+  /** Name shown in the live preview tag. */
+  trackName: string;
+  testID?: string;
+};
+
+const NAMES: Record<TrackColorKey, string> = {
+  teal: 'Teal',
+  green: 'Green',
+  amber: 'Amber',
+  orange: 'Orange',
+  rose: 'Rose',
+  violet: 'Violet',
+  brown: 'Brown',
+  slate: 'Slate',
+};
+
+/** Eight palette discs, wrapping on narrow widths; there is no blue, blue is the accent. */
+export function TrackColorPicker({ value, onChange, trackName, testID = 'track-color-picker' }: TrackColorPickerProps) {
+  "use no memo"; // Copy follows the current language.
+  useTranslation();
+  const theme = useTheme();
+  return (
+    <View style={styles.container} testID={testID}>
+      <ThemedText variant="small" color="textSecondary">{t('Track color')}</ThemedText>
+      <View accessibilityRole="radiogroup" accessibilityLabel={t('Track color')} style={styles.row}>
+        {TRACK_COLOR_KEYS.map((key) => {
+          const selected = key === value;
+          const { base } = trackColors(theme.colors, key);
+          return (
+            <Pressable
+              key={key}
+              testID={`track-color-${key}`}
+              accessibilityRole="radio"
+              accessibilityLabel={t(NAMES[key])}
+              accessibilityState={{ checked: selected }}
+              onPress={() => onChange(key)}
+              style={styles.cell}>
+              <View style={[styles.ring, selected && { borderColor: base, backgroundColor: theme.colors.backgroundElevated }]}>
+                <View style={[styles.disc, { backgroundColor: base }]}>
+                  {selected ? (
+                    <ThemedText variant="small" style={{ color: theme.colors.accentContrast, fontWeight: '700' }}>✓</ThemedText>
+                  ) : null}
+                </View>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={styles.preview}>
+        <ThemedText variant="caption" color="textTertiary">{t('Looks like this:')}</ThemedText>
+        <TrackTag name={trackName.trim() || t('Track')} color={value} testID="track-color-preview" />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: 8 },
+  // Fixed 44px cells that wrap, so a narrow card shows two rows instead of squeezing the touch targets.
+  row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
+  cell: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  ring: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  disc: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  preview: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+});

@@ -25,7 +25,7 @@ import {
   type PlanningConstraints,
 } from '@/local-data/planning-engine';
 import { requireWorkspace } from '@/local-data/progress/evidence';
-import { countsAsHabitProgress } from '@/local-data/progress/activity';
+import { countsAsHabitProgress, habitGoalId } from '@/local-data/progress/activity';
 import { pinnedWeekdays } from '@/local-data/habit-frequency';
 import { addDays, daysBetween, isoDayOfWeek, localDateOf, localTimeOf, minutesOfDay, timeOfDay, zonedDateTimeToUtc } from '@/local-data/time';
 import type { LocalHabitEntry } from '@/local-data/tracking';
@@ -159,8 +159,9 @@ function day(date: string, constraints: PlanningConstraints): CalendarDayDto {
   };
 }
 
-function toUnscheduledHabit(habit: LocalHabit): UnscheduledHabitDto {
+function toUnscheduledHabit(habit: LocalHabit, areaGoals: ReadonlyMap<string, string>): UnscheduledHabitDto {
   return {
+    goalId: habitGoalId(habit, areaGoals),
     id: habit.id,
     title: habit.title,
     normalTarget: habit.normalTarget,
@@ -188,6 +189,8 @@ export async function loadPlanningCalendar(
 
   const entries = await tracking.listAllHabitEntries({ from, to });
   const habits = newestFirst((await planning.listHabits({ active: true })).filter(needsTimeBlocks));
+  const goals = await planning.listGoals();
+  const areaGoals = new Map((await planning.listAreas()).map((area) => [area.id, area.goalId]));
 
   return {
     from,
@@ -196,6 +199,7 @@ export async function loadPlanningCalendar(
     now: context.clock(),
     hasAvailability: hasAvailability(constraints),
     days,
+    tracks: Object.fromEntries(goals.map((goal) => [goal.id, { title: goal.title, color: goal.color }])),
     unscheduledTasks: newestFirst(
       constraints.tasks.filter(
         (task) =>
@@ -208,7 +212,7 @@ export async function loadPlanningCalendar(
           occurrenceDates(habit.id, from, to, constraints, entries).size <
           requestedSessions(habit, from, span + 1),
       )
-      .map(toUnscheduledHabit),
+      .map((habit) => toUnscheduledHabit(habit, areaGoals)),
   };
 }
 

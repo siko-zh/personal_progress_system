@@ -15,6 +15,7 @@ import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { trackColors } from '@/theme/track-color';
 import { useGoals } from '@/features/goals/use-goals';
 import type { GoalDto } from '@/features/goals/types';
 import { useSessions } from '@/features/history/use-history';
@@ -94,6 +95,7 @@ function GoalTrajectoryCard({
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const theme = useTheme();
+  const track = trackColors(theme.colors, item.goal.color);
   const share = totalGoalMinutes > 0 ? item.workMinutes / totalGoalMinutes : 0;
 
   return (
@@ -112,8 +114,8 @@ function GoalTrajectoryCard({
       ]}
     >
       <View style={styles.goalCardHeader}>
-        <View style={[styles.goalMark, { backgroundColor: theme.colors.accentFaint }]}>
-          <Ionicons name="flag-outline" size={20} color={theme.colors.accentPrimary} />
+        <View style={[styles.goalMark, { backgroundColor: track.tint }]}>
+          <Ionicons name="flag-outline" size={20} color={track.base} />
         </View>
         <View style={styles.goalInfo}>
           <ThemedText variant="title" numberOfLines={2}>{item.goal.title}</ThemedText>

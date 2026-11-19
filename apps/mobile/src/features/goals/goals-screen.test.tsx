@@ -59,6 +59,16 @@ async function addEvidence(data: TestLocalData) {
 }
 
 describe('GoalsScreen', () => {
+  it('changes the track colour from the edit form', async () => {
+    const data = await seedGoal();
+    const screen = await renderWithClient(<GoalsScreen />);
+    await fireEvent.press(await screen.findByTestId('goal-goal-1'));
+    await fireEvent.press(await screen.findByTestId('edit-goal-goal-1'));
+    await fireEvent.press(await screen.findByTestId('track-color-violet'));
+    await fireEvent.press(screen.getByTestId('save-goal-goal-1'));
+    await waitFor(async () => expect((await data.repositories.planning.getGoal('goal-1'))?.color).toBe('violet'));
+  });
+
   it('edits a seeded direction without replacing its linked areas or history', async () => {
     const data = await seedGoal();
     const screen = await renderWithClient(<GoalsScreen />);

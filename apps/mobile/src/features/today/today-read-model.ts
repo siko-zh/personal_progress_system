@@ -55,6 +55,7 @@ function todayHabits(
   recentEntries: readonly LocalHabitEntry[],
 ): TodayHabitDto[] {
   const goalTitles = new Map(goals.map((goal) => [goal.id, goal.title]));
+  const goalColors = new Map(goals.map((goal) => [goal.id, goal.color]));
   const areasById = new Map(areas.map((area) => [area.id, area]));
   const areaGoals = new Map(areas.map((area) => [area.id, area.goalId]));
   const minutesByHabit = new Map<string, number>();
@@ -88,6 +89,7 @@ function todayHabits(
       id: habit.id,
       goalId,
       goalTitle: goalId ? (goalTitles.get(goalId) ?? null) : null,
+      goalColor: goalId ? (goalColors.get(goalId) ?? null) : null,
       areaId: habit.areaId,
       areaTitle: area?.title ?? null,
       title: habit.title,
@@ -180,7 +182,8 @@ export async function loadTodayDashboard(context: LocalDataContext): Promise<Das
     activeGoals: goals
       .filter((goal) => goal.status === 'ACTIVE')
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-      .map((goal) => ({ id: goal.id, title: goal.title })),
+      .map((goal) => ({ id: goal.id, title: goal.title, color: goal.color })),
+    tracks: Object.fromEntries(goals.map((goal) => [goal.id, { title: goal.title, color: goal.color }])),
     activeSession: toActiveSession(activeSession),
     capacity: { level: 'UNKNOWN', note: CAPACITY_NOTE },
   };

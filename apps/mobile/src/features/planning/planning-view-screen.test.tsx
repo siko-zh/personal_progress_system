@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import type { ReactNode } from 'react';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
@@ -9,6 +10,8 @@ import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import type { TestLocalData } from '@/local-data/testing/test-local-data';
 import { isoDayOfWeek, zonedDateTimeToUtc } from '@/local-data/time';
 import { useLocaleStore } from '@/store/locale';
+import { themeForScheme } from '@/theme';
+import { trackColors } from '@/theme/track-color';
 import { CalendarScrollContext } from './calendar-scroll';
 import { PlanningView } from './planning-view';
 
@@ -167,6 +170,30 @@ describe('PlanningView calendar modes', () => {
     await act(async () => fireEvent(now, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 18 } } }));
     await act(async () => fireEvent(now, 'layout', { nativeEvent: { layout: { x: 0, y: 1, width: 300, height: 18 } } }));
     expect(reveal).toHaveBeenCalledTimes(1);
+
+    unmount();
+    client.clear();
+  });
+
+  it('shows a track block as a tint with the track name, and tags unscheduled work of a track', async () => {
+    const planning = data.repositories.planning;
+    data.useIds('goal-1', 'habit-1', 'task-2');
+    await planning.createGoal({ title: 'Diploma', color: 'violet' });
+    await planning.updateTask('task-1', { goalId: 'goal-1' });
+    await planning.createHabit({ title: 'Write', goalId: 'goal-1', measurementType: 'TIME', frequencyType: 'DAILY', normalTarget: 30, targetUnit: 'MINUTES' });
+    await planning.createTask({ title: 'Outline', goalId: 'goal-1' });
+    const { findByTestId, getAllByText, getByText, client, unmount } = await renderPlanningView();
+
+    const block = await findByTestId('calendar-block-task-1');
+    const style = StyleSheet.flatten(block.props.style);
+    expect(style.borderLeftWidth).toBeUndefined();
+    expect(style.backgroundColor).toBe(trackColors(themeForScheme('light').colors, 'violet').tint);
+    expect(block).toHaveProp('accessibilityLabel', expect.stringContaining('Short focus block, Diploma, '));
+    expect(within(block).getByText('Diploma')).toBeOnTheScreen();
+    expect(within(block).getByText('Short focus block')).toBeOnTheScreen();
+    // The same track tags the manage-day row, the habit and the task that need a time.
+    expect(getAllByText('Diploma')).toHaveLength(4);
+    expect(getByText('Outline')).toBeOnTheScreen();
 
     unmount();
     client.clear();

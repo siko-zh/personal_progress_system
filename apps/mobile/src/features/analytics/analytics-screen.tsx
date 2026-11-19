@@ -9,7 +9,9 @@ import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
+import { TrackTag } from '@/components/design';
 import { useTheme } from '@/hooks/use-theme';
+import { trackColors } from '@/theme/track-color';
 import { formatLocalDate, weekdayName } from '@/lib/date';
 import { daysBetween } from '@/local-data/time';
 import type { WeeklyTrackDto } from './types';
@@ -213,14 +215,14 @@ export function AnalyticsScreen() {
                 {report.byTrack.map((track) => (
                   <View key={track.goalId} style={styles.trackRow} testID={`weekly-track-${track.goalId}`}>
                     <View style={styles.patternTop}>
-                      <ThemedText variant="body" style={styles.trackTitle}>{track.title}</ThemedText>
+                      <View style={styles.trackTitle}><TrackTag name={track.title} color={track.color} /></View>
                       <ThemedText variant="body" color="textSecondary">
                         {track.workMinutes > 0 ? formatMinutes(track.workMinutes) : '—'}
                       </ThemedText>
                     </View>
                     {track.workMinutes > 0 ? (
                       <View style={[styles.skipTrack, { backgroundColor: theme.colors.progressTrack, borderRadius: theme.radius.full }]}>
-                        <View style={[styles.skipFill, { width: `${Math.round((track.workMinutes / busiestTrackMinutes) * 100)}%`, backgroundColor: theme.colors.accentPrimary, borderRadius: theme.radius.full }]} />
+                        <View style={[styles.skipFill, { width: `${Math.round((track.workMinutes / busiestTrackMinutes) * 100)}%`, backgroundColor: trackColors(theme.colors, track.color).base, borderRadius: theme.radius.full }]} />
                       </View>
                     ) : null}
                     <ThemedText variant="caption" color="textTertiary">

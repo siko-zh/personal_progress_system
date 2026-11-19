@@ -13,6 +13,7 @@ import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { trackColors } from '@/theme/track-color';
 import {
   useArchiveGoal,
   useGoals,
@@ -200,6 +201,7 @@ function GoalCard({
   useTranslation();
   const theme = useTheme();
   const router = useRouter();
+  const track = trackColors(theme.colors, goal.color);
   const [editing, setEditing] = useState(false);
   const [confirmingArchive, setConfirmingArchive] = useState(false);
   const archiveGoal = useArchiveGoal();
@@ -229,11 +231,11 @@ function GoalCard({
             style={[
               styles.destinationMark,
               {
-                backgroundColor: theme.colors.accentFaint,
-                borderColor: theme.colors.accentBorder,
+                backgroundColor: track.tint,
+                borderColor: track.base,
               },
             ]}>
-            <Ionicons name="flag-outline" size={22} color={theme.colors.accentPrimary} />
+            <Ionicons name="flag-outline" size={22} color={track.base} />
           </View>
           <View style={styles.taskInfo}>
             <ThemedText variant="title" numberOfLines={2}>{goal.title}</ThemedText>

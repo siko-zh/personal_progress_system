@@ -27,7 +27,9 @@ import {
   planningMinutes,
 } from './time';
 import { PlanProposalCard } from './proposal-card';
-import type { CalendarDayDto, PlanProposalDto } from './types';
+import { TrackTag } from '@/components/design/track-tag';
+import { trackColors } from '@/theme/track-color';
+import type { CalendarDayDto, PlanProposalDto, TrackRefDto } from './types';
 import { DraggableBlock } from './draggable-block';
 import { useCalendarScroll } from './calendar-scroll';
 import { useBuildPlan, usePlaceAction, usePlanningCalendar, usePlanningToday, useUnscheduleAction } from './use-planning';
@@ -52,11 +54,12 @@ type TimelineItem = {
   kind: 'fixed' | 'action' | 'free';
   taskId?: string;
   commitmentId?: string;
+  track?: TrackRefDto;
 };
 
 type CalendarViewMode = 'DAY' | 'WEEK';
 
-function timelineItems(day: CalendarDayDto, copy: ReturnType<typeof getPlanningCopy>, timezone: string): TimelineItem[] {
+function timelineItems(day: CalendarDayDto, copy: ReturnType<typeof getPlanningCopy>, timezone: string, tracks: Record<string, TrackRefDto>): TimelineItem[] {
   return [
     ...day.fixedCommitments.map((item) => ({
       key: `fixed-${item.id}`, start: item.startTime, end: item.endTime,
@@ -71,6 +74,7 @@ function timelineItems(day: CalendarDayDto, copy: ReturnType<typeof getPlanningC
         ? copy.outsideFreeTime
         : item.minimumMinutes === item.estimatedMinutes ? copy.minimumPlan : copy.progressAction,
       kind: 'action' as const, taskId: item.id,
+      track: item.goalId ? tracks[item.goalId] : undefined,
     })),
     ...day.freeWindows.map((item, index) => ({
       key: `free-${index}`, start: item.startTime, end: item.endTime,
@@ -97,9 +101,11 @@ function VerticalDayTimeline({
   day,
   now,
   timezone,
+  tracks,
   onPlaceAt,
 }: {
   day: CalendarDayDto;
+  tracks: Record<string, TrackRefDto>;
   now: string;
   timezone: string;
   /** Tapping an empty spot offers to put a habit or task at that time. */
@@ -115,7 +121,7 @@ function VerticalDayTimeline({
   // The day the current time was already brought into view for.
   const revealedDay = useRef<string | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
-  const items = useMemo(() => timelineItems(day, copy, timezone), [copy, day, timezone]);
+  const items = useMemo(() => timelineItems(day, copy, timezone, tracks), [copy, day, timezone, tracks]);
   const nowMinutes = planningMinutes(localTimeOf(now, timezone)) ?? 0;
   const isToday = day.date === localDateOf(now, timezone);
   const starts = items.map((item) => planningMinutes(item.start)).filter((value): value is number => value !== null);
@@ -177,15 +183,18 @@ function VerticalDayTimeline({
         if (start === null || end === null || end <= start) return null;
         const top = dayAxisTop(start, startHour);
         const height = Math.max(34, ((end - start) / 60) * DAY_AXIS.hourHeight - 4);
+        const track = item.track ? { ...item.track, ...trackColors(theme.colors, item.track.color) } : null;
+        // No coloured edge: the fill carries the track, a hairline only outlines busy and free time.
         const colors = item.kind === 'action'
-          ? { backgroundColor: theme.colors.accentSoft, borderColor: theme.colors.accentPrimary }
-          : item.kind === 'fixed'
-            ? { backgroundColor: theme.colors.backgroundElevated, borderColor: theme.colors.textTertiary }
-            : { backgroundColor: theme.colors.backgroundSecondary, borderColor: theme.colors.statusSuccess };
-        const label = `${item.title}, ${formatPlanningTime(item.start, localeTag(locale))}–${formatPlanningTime(item.end, localeTag(locale))}`;
+          ? { backgroundColor: track ? track.tint : theme.colors.accentSoft }
+          : { backgroundColor: item.kind === 'fixed' ? theme.colors.backgroundElevated : theme.colors.backgroundSecondary, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.separator };
+        const label = `${item.title}${track ? `, ${track.title}` : ''}, ${formatPlanningTime(item.start, localeTag(locale))}–${formatPlanningTime(item.end, localeTag(locale))}`;
         const body = (
           <>
-            <ThemedText variant="small" numberOfLines={1}>{item.title}</ThemedText>
+            <View style={styles.blockTitleRow}>
+              <ThemedText variant="small" numberOfLines={1} style={[styles.blockTitle, track && styles.trackBlockTitle]}>{item.title}</ThemedText>
+              {track ? <ThemedText variant="caption" numberOfLines={1} style={[styles.blockTrack, { color: track.base }]}>{track.title}</ThemedText> : null}
+            </View>
             {height >= 52 ? <ThemedText variant="caption" color="textSecondary" numberOfLines={1}>{item.meta}</ThemedText> : null}
           </>
         );
@@ -255,7 +264,12 @@ function VerticalDayTimeline({
   );
 }
 
-function ScheduledActionControls({ day, onStart, timezone }: { day: CalendarDayDto; onStart: (target: StartSessionTarget) => void; timezone: string }) {
+function TaskTrackTag({ goalId, tracks }: { goalId: string | null; tracks: Record<string, TrackRefDto> }) {
+  const track = goalId ? tracks[goalId] : undefined;
+  return track ? <TrackTag name={track.title} color={track.color} /> : null;
+}
+
+function ScheduledActionControls({ day, onStart, timezone, tracks }: { day: CalendarDayDto; onStart: (target: StartSessionTarget) => void; timezone: string; tracks: Record<string, TrackRefDto> }) {
   const router = useRouter();
   const locale = useLocaleStore((state) => state.locale);
   const copy = getPlanningCopy(locale);
@@ -272,6 +286,7 @@ function ScheduledActionControls({ day, onStart, timezone }: { day: CalendarDayD
             <ThemedText variant="caption" color="textTertiary">
               {formatPlanningTime(task.scheduledStart ?? '', localeTag(locale), timezone)}–{formatPlanningTime(task.scheduledEnd ?? '', localeTag(locale), timezone)}
             </ThemedText>
+            <TaskTrackTag goalId={task.goalId} tracks={tracks} />
           </View>
           <View style={styles.actions}>
             <Button title={copy.start} size="sm" variant="secondary" onPress={() => onStart({ taskId: task.id })} />
@@ -411,11 +426,12 @@ export function PlanningView({ onStart }: { onStart: (target: StartSessionTarget
           day={day}
           now={data.now}
           timezone={data.timezone}
+          tracks={data.tracks}
           onPlaceAt={(time) =>
             router.push({ pathname: '/planner/place', params: { date: day.date, time } } as unknown as Href)
           }
         />
-        <ScheduledActionControls day={day} onStart={onStart} timezone={data.timezone} />
+        <ScheduledActionControls day={day} onStart={onStart} timezone={data.timezone} tracks={data.tracks} />
       </>
     ) : (
       <WeekOverview days={data.days} selected={day.date} onSelect={(date) => {
@@ -433,13 +449,14 @@ export function PlanningView({ onStart }: { onStart: (target: StartSessionTarget
             {habitTargetMeta(habit, 'usually') ? (
               <ThemedText variant="caption" color="textTertiary">{habitTargetMeta(habit, 'usually')}</ThemedText>
             ) : null}
+            <TaskTrackTag goalId={habit.goalId} tracks={data.tracks} />
           </View>
           <Button title={copy.schedule} size="sm" variant="secondary" onPress={() => router.push({ pathname: '/planner/schedule', params: { habitId: habit.id, date: day.date } } as unknown as Href)} />
         </View>
       ))}
       {data.unscheduledTasks.map((task) => (
         <View key={task.id} style={styles.unscheduled}>
-          <View style={styles.itemCopy}><ThemedText variant="body">{task.title}</ThemedText>{task.estimatedMinutes != null ? <ThemedText variant="caption" color="textTertiary">{t("{{0}} min", task.estimatedMinutes)}</ThemedText> : null}</View>
+          <View style={styles.itemCopy}><ThemedText variant="body">{task.title}</ThemedText>{task.estimatedMinutes != null ? <ThemedText variant="caption" color="textTertiary">{t("{{0}} min", task.estimatedMinutes)}</ThemedText> : null}<TaskTrackTag goalId={task.goalId} tracks={data.tracks} /></View>
           <Button title={copy.schedule} size="sm" variant="secondary" onPress={() => router.push({ pathname: '/planner/schedule', params: { taskId: task.id, date: day.date } } as unknown as Href)} />
         </View>
       ))}
@@ -462,7 +479,11 @@ const styles = StyleSheet.create({
   dayAxis: { position: 'relative', overflow: 'hidden' },
   hourLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth, pointerEvents: 'none' },
   hourLabel: { width: 52, marginTop: -DAY_AXIS.labelOffset },
-  calendarBlock: { position: 'absolute', left: 62, right: 0, borderLeftWidth: 3, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' },
+  calendarBlock: { position: 'absolute', left: 62, right: 0, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' },
+  blockTitleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  blockTitle: { flexShrink: 1 },
+  trackBlockTitle: { fontWeight: '600' },
+  blockTrack: { flexShrink: 0, maxWidth: '45%', fontWeight: '600' },
   nowLine: { position: 'absolute', left: 52, right: 0, height: NOW_LINE_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 5, zIndex: 2, pointerEvents: 'none' },
   nowDot: { width: 9, height: 9, borderRadius: 5 },
   nowRule: { height: 2, flex: 1 },

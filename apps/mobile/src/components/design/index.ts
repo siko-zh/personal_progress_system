@@ -3,6 +3,8 @@
  * Screens import from here; feature folders must not invent parallel styles.
  */
 export { Chip, type ChipProps, type ChipTone } from './chip';
+export { TrackTag, type TrackTagProps } from './track-tag';
+export { TrackColorPicker, type TrackColorPickerProps } from './track-color-picker';
 export { SectionHeader, type SectionHeaderProps } from './section-header';
 export { EmptyState, type EmptyStateProps } from './empty-state';
 export { ProgressRail, type ProgressRailProps } from './progress-rail';

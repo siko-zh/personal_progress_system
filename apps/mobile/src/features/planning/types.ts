@@ -1,4 +1,5 @@
 import type { TaskDto } from '@/features/today/types';
+import type { TrackColorKey } from '@/local-data/track-colors';
 
 export type CalendarFixedBlockDto = {
   id: string;
@@ -33,7 +34,12 @@ export type UnscheduledHabitDto = {
   minimumTarget: number | null;
   targetUnit: string | null;
   priority: string;
+  /** Track the habit builds, directly or through its area. */
+  goalId: string | null;
 };
+
+/** A track's name and palette colour, as shown in its tag. */
+export type TrackRefDto = { title: string; color: TrackColorKey };
 
 export type PlanningCalendarDto = {
   from: string;
@@ -44,6 +50,8 @@ export type PlanningCalendarDto = {
   /** At least one active AVAILABLE window exists; proposals need one. */
   hasAvailability: boolean;
   days: CalendarDayDto[];
+  /** Name and palette colour of every track by id, for tinting and tagging its work. */
+  tracks: Record<string, TrackRefDto>;
   unscheduledTasks: TaskDto[];
   unscheduledHabits: UnscheduledHabitDto[];
 };

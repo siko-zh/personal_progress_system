@@ -15,6 +15,7 @@ import {
   MomentumLine,
   ProgressRail,
   SectionHeader,
+  TrackTag,
 } from '@/components/design';
 import { useAiAssistantAvailable } from '@/features/ai/availability';
 import { useRecoveryPlan, useRecoveryStatus } from '@/features/recovery/use-recovery';
@@ -32,6 +33,7 @@ import {
   useTodayDashboard,
   type StartSessionTarget,
 } from './use-today';
+import type { TrackColorKey } from '@/local-data/track-colors';
 import type { ActiveSessionDto, TaskDto, TodayHabitDto } from './types';
 
 /** The running session as Today's one primary action, with its focus time ticking. */
@@ -169,12 +171,16 @@ function habitStatusLabel(habit: TodayHabitDto): string | null {
 }
 
 /** Quiet secondary list item — never competes with Current Action. */
+type TaskTrack = { title: string; color: TrackColorKey } | undefined;
+
 function TaskRow({
   task,
+  track,
   onStart,
   starting,
 }: {
   task: TaskDto;
+  track?: TaskTrack;
   onStart: (target: StartSessionTarget) => void;
   starting: boolean;
 }) {
@@ -193,6 +199,7 @@ function TaskRow({
             {meta}
           </ThemedText>
         ) : null}
+        {track ? <TrackTag name={track.title} color={track.color} /> : null}
       </View>
       <Button
         title={t("Start focus")}
@@ -206,7 +213,7 @@ function TaskRow({
   );
 }
 
-function NeedsTimeRow({ task, onFindTime }: { task: TaskDto; onFindTime: () => void }) {
+function NeedsTimeRow({ task, track, onFindTime }: { task: TaskDto; track?: TaskTrack; onFindTime: () => void }) {
   "use no memo"; // Copy follows the current locale.
   useTranslation();
 
@@ -219,6 +226,7 @@ function NeedsTimeRow({ task, onFindTime }: { task: TaskDto; onFindTime: () => v
             {formatMinutes(task.estimatedMinutes)}
           </ThemedText>
         ) : null}
+        {track ? <TrackTag name={track.title} color={track.color} /> : null}
       </View>
       <Button
         title={t('Find time')}
@@ -231,7 +239,7 @@ function NeedsTimeRow({ task, onFindTime }: { task: TaskDto; onFindTime: () => v
   );
 }
 
-function CompletedTaskRow({ task }: { task: TaskDto }) {
+function CompletedTaskRow({ task, track }: { task: TaskDto; track?: TaskTrack }) {
   const theme = useTheme();
 
   return (
@@ -244,6 +252,7 @@ function CompletedTaskRow({ task }: { task: TaskDto }) {
         {taskMeta(task) ? (
           <ThemedText variant="caption" color="textTertiary">{taskMeta(task)}</ThemedText>
         ) : null}
+        {track ? <TrackTag name={track.title} color={track.color} /> : null}
       </View>
     </View>
   );
@@ -284,6 +293,7 @@ function TodayHabitItem({
       testID={`habit-${habit.id}`}
       title={habit.title}
       goalTitle={habit.goalTitle}
+      goalColor={habit.goalColor}
       progressLabel={progressLine(habit)}
       ratio={isBoolean ? undefined : habitRatio(habit)}
       status={habitStatus(habit)}
@@ -390,6 +400,7 @@ export function TodayScreen() {
   const habits = data.todayHabits ?? [];
   const openHabits = habits.filter((habit) => habit.entryStatus == null);
   const settledHabits = habits.filter((habit) => habit.entryStatus != null);
+  const trackOf = (task: TaskDto): TaskTrack => (task.goalId ? data.tracks[task.goalId] : undefined);
   const missedTasks = data.missedTasks ?? [];
   const missedIds = new Set(missedTasks.map((item) => item.task.id));
   const completedTasks = data.todayTasks.filter((task) => task.status === 'COMPLETED');
@@ -643,7 +654,7 @@ export function TodayScreen() {
           <View style={styles.group} testID="today-next">
             <SectionHeader title={t("Next")} />
             {nextTasks.map((task) => (
-              <TaskRow key={task.id} task={task} onStart={onStart} starting={startSession.isPending} />
+              <TaskRow key={task.id} task={task} track={trackOf(task)} onStart={onStart} starting={startSession.isPending} />
             ))}
           </View>
         ) : null}
@@ -675,6 +686,7 @@ export function TodayScreen() {
               <NeedsTimeRow
                 key={task.id}
                 task={task}
+                track={trackOf(task)}
                 onFindTime={() =>
                   router.push({
                     pathname: '/planner/schedule',
@@ -689,7 +701,7 @@ export function TodayScreen() {
         {completedTasks.length > 0 ? (
           <View style={styles.group} testID="today-completed">
             <SectionHeader title={t("Completed")} />
-            {completedTasks.map((task) => <CompletedTaskRow key={task.id} task={task} />)}
+            {completedTasks.map((task) => <CompletedTaskRow key={task.id} task={task} track={trackOf(task)} />)}
           </View>
         ) : null}
 

@@ -2,6 +2,7 @@ import { failLocalData, setupTestLocalData } from '@/local-data/testing/native-m
 import type { TestLocalData } from '@/local-data/testing/test-local-data';
 import { useLocaleStore } from '@/store/locale';
 import { renderWithClient } from '@/testing/render';
+import { loadWeeklyReport } from './analytics-read-model';
 import { AnalyticsScreen } from './analytics-screen';
 
 jest.mock('expo-router', () => ({
@@ -87,6 +88,16 @@ describe('AnalyticsScreen', () => {
     expect(await findByText('No time')).toBeOnTheScreen();
     expect(await findByText('08:00–11:00')).toBeOnTheScreen();
     expect(await findByText(/Schedule demanding work on Monday: historically your best day/)).toBeOnTheScreen();
+  });
+
+  it('gives every weekly track its palette colour', async () => {
+    const data = await setupTestLocalData({ now: NOW });
+    data.useIds('goal-java');
+    await data.repositories.planning.createGoal({ title: 'Java', color: 'amber' });
+
+    const report = await loadWeeklyReport(data);
+
+    expect(report.byTrack).toEqual([expect.objectContaining({ goalId: 'goal-java', title: 'Java', color: 'amber' })]);
   });
 
   it('breaks the week down by track with when each was last worked on', async () => {

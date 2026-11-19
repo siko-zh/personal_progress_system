@@ -5,6 +5,7 @@ import { LocalPlanningEntityNotFoundError } from '@/local-data/planning';
 import { newestFirst } from '@/local-data/ordering';
 import type { LocalSkipReason } from '@/local-data/tracking';
 import { validSkipReasons } from '@/local-data/tracking-state';
+import type { TrackColorKey } from '@/local-data/track-colors';
 import { enumLabel } from '@/lib/i18n';
 import { hapticCommit } from '@/lib/haptics';
 import type { GoalDto, GoalTaskDto, SkipReasonOption } from './types';
@@ -13,10 +14,10 @@ import { goalSchema, type GoalForm } from './validation';
 export function useUpdateGoal() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, values }: { id: string; values: GoalForm }) => {
+    mutationFn: async ({ id, values, color }: { id: string; values: GoalForm; color?: TrackColorKey }) => {
       const validated = goalSchema.parse(values);
       const { planning } = await localRepositories();
-      return planning.updateGoal(id, { title: validated.title, description: validated.description || null });
+      return planning.updateGoal(id, { title: validated.title, description: validated.description || null, color });
     },
     onSuccess: () => invalidateLocalQueries(client),
   });
@@ -80,6 +81,7 @@ export function useRestoreGoal() {
 export type CreateGoalPayload = {
   title: string;
   description?: string;
+  color?: TrackColorKey;
 };
 
 export function useGoals() {
@@ -100,6 +102,7 @@ export function useCreateGoal() {
       return planning.createGoal({
         title: payload.title,
         description: payload.description?.trim() || null,
+        color: payload.color,
       });
     },
     onSuccess: () => invalidateLocalQueries(queryClient),

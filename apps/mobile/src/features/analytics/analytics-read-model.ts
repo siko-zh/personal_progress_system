@@ -132,6 +132,7 @@ function weeklyTracks(
       return {
         goalId: goal.id,
         title: goal.title,
+        color: goal.color,
         workMinutes: sum('workMinutes'),
         sessions: sum('sessions'),
         tasksCompleted: sum('tasksCompleted'),

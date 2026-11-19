@@ -7,8 +7,10 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import type { TrackColorKey } from '@/local-data/track-colors';
 import { Chip } from './chip';
 import { ProgressRail } from './progress-rail';
+import { TrackTag } from './track-tag';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -17,6 +19,8 @@ export type HabitRowStatus = 'open' | 'done' | 'minimum' | 'skipped';
 export type HabitRowProps = {
   title: string;
   goalTitle?: string | null;
+  /** With a goalTitle, shows the track as a coloured tag instead of plain text. */
+  goalColor?: TrackColorKey | null;
   /** e.g. "24 / 60 min" */
   progressLabel?: string | null;
   ratio?: number;
@@ -42,6 +46,7 @@ const MARK: Record<HabitRowStatus, string> = {
 export function HabitRow({
   title,
   goalTitle,
+  goalColor,
   progressLabel,
   ratio,
   status = 'open',
@@ -83,7 +88,9 @@ export function HabitRow({
           <ThemedText variant="headline" numberOfLines={2}>
             {title}
           </ThemedText>
-          {goalTitle ? (
+          {goalTitle && goalColor ? (
+            <TrackTag name={goalTitle} color={goalColor} testID={testID ? `${testID}-track` : undefined} />
+          ) : goalTitle ? (
             <ThemedText variant="small" color="textTertiary" numberOfLines={1}>
               {goalTitle}
             </ThemedText>

@@ -1,6 +1,7 @@
 import type { MomentumBreakdown } from '@/local-data/progress/momentum';
 import type { MissedAction } from '@/local-data/missed-actions';
 import type { LocalTask } from '@/local-data/planning';
+import type { TrackColorKey } from '@/local-data/track-colors';
 import type { LocalWorkSession } from '@/local-data/tracking';
 
 export type TaskDto = LocalTask;
@@ -17,6 +18,7 @@ export type TodayHabitDto = {
   id: string;
   goalId: string | null;
   goalTitle: string | null;
+  goalColor: TrackColorKey | null;
   areaId: string | null;
   areaTitle: string | null;
   title: string;
@@ -56,6 +58,7 @@ export type ActiveSessionDto = {
 export type TodayGoalDto = {
   id: string;
   title: string;
+  color: TrackColorKey;
 };
 
 export type MissedTaskDto = MissedAction;
@@ -69,6 +72,8 @@ export type DashboardTodayDto = {
   todayHabits: TodayHabitDto[];
   /** Active goals, oldest first: the first one guides an otherwise empty day. */
   activeGoals: TodayGoalDto[];
+  /** Name and colour of every track by id: tasks and habits tag themselves the same way. */
+  tracks: Record<string, { title: string; color: TrackColorKey }>;
   activeSession: ActiveSessionDto;
   capacity: { level: 'UNKNOWN' | 'HIGH' | 'MEDIUM' | 'LOW'; note: string };
 };

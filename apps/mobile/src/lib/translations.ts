@@ -364,4 +364,7 @@ export const ru: Record<string, string> = {
   'If empty, the work ends at the current time': 'Если пусто — работа заканчивается в текущее время',
   'Work cannot end in the future.': 'Работа не может заканчиваться в будущем. Укажите время раньше.',
   'Work in this period': 'Работа за период',
+  'Track color': 'Цвет трека', 'Looks like this:': 'Так будет выглядеть:',
+  'Teal': 'Бирюзовый', 'Green': 'Зелёный', 'Amber': 'Янтарный', 'Orange': 'Оранжевый',
+  'Rose': 'Розовый', 'Violet': 'Фиолетовый', 'Brown': 'Коричневый', 'Slate': 'Графитовый',
 };

@@ -68,6 +68,33 @@ describe('local planning read model', () => {
     );
   });
 
+  it('names and colours every track, and says which track an unscheduled habit builds', async () => {
+    const data = await createTestLocalData({ now: NOW, timezone: 'Europe/Prague' });
+    const { planning } = data.repositories;
+    data.useIds('goal-1', 'goal-2', 'area-1', 'habit-direct', 'habit-area', 'habit-free', 'task-1');
+    await planning.createGoal({ title: 'Java', color: 'rose' });
+    await planning.createGoal({ title: 'Diploma', color: 'violet' });
+    await planning.createArea({ goalId: 'goal-2', title: 'Chapter' });
+    const base = { measurementType: 'TIME', frequencyType: 'DAILY', normalTarget: 30, targetUnit: 'MINUTES' } as const;
+    await planning.createHabit({ ...base, title: 'Direct', goalId: 'goal-1' });
+    await planning.createHabit({ ...base, title: 'Through area', areaId: 'area-1' });
+    await planning.createHabit({ ...base, title: 'Free' });
+    await planning.createTask({ title: 'Report', goalId: 'goal-1' });
+
+    const calendar = await loadPlanningCalendar(data, '2026-09-21', '2026-09-21');
+
+    expect(calendar.tracks).toEqual({
+      'goal-1': { title: 'Java', color: 'rose' },
+      'goal-2': { title: 'Diploma', color: 'violet' },
+    });
+    expect(Object.fromEntries(calendar.unscheduledHabits.map((habit) => [habit.id, habit.goalId]))).toEqual({
+      'habit-direct': 'goal-1',
+      'habit-area': 'goal-2',
+      'habit-free': null,
+    });
+    expect(calendar.unscheduledTasks[0].goalId).toBe('goal-1');
+  });
+
   it('schedules habits and tasks anywhere but taken time and unschedules them', async () => {
     const data = await seedPlanning();
 

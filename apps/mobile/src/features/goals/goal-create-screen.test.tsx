@@ -40,6 +40,22 @@ describe('GoalCreateScreen', () => {
     ]);
   });
 
+  it('preselects the first free colour and saves the chosen one', async () => {
+    const data = await setupTestLocalData();
+    await data.repositories.planning.createGoal({ title: 'First' });
+
+    const { findByText, findByTestId } = await renderWithClient(<GoalCreateScreen />);
+    expect(await findByTestId('track-color-green')).toHaveProp('accessibilityState', { checked: true });
+
+    fireEvent.press(await findByTestId('track-color-rose'));
+    fireEvent.changeText(await findByTestId('goal-title'), 'Second');
+    fireEvent.press(await findByText('Create track'));
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    const goals = await data.repositories.planning.listGoals();
+    expect(goals.find((goal) => goal.title === 'Second')?.color).toBe('rose');
+  });
+
   it('shows a validation error for an empty title', async () => {
     const data = await setupTestLocalData();
 

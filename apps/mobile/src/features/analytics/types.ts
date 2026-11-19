@@ -1,3 +1,5 @@
+import type { TrackColorKey } from '@/local-data/track-colors';
+
 export type TimeAllocationDto = {
   areaId: string | null;
   areaTitle: string | null;
@@ -13,6 +15,7 @@ export type TimeAllocationDto = {
 export type WeeklyTrackDto = {
   goalId: string;
   title: string;
+  color: TrackColorKey;
   workMinutes: number;
   sessions: number;
   tasksCompleted: number;
