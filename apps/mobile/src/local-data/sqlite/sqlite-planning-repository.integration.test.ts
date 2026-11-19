@@ -1,5 +1,5 @@
 import { bootstrapLocalData } from '../bootstrap';
-import { LocalPlanningEntityNotFoundError } from '../planning';
+import { InvalidLocalPlanningDataError, LocalPlanningEntityNotFoundError } from '../planning';
 import { NodeSqliteLocalDatabase } from '../testing/node-sqlite-database';
 import { LocalSessionAlreadyActiveError } from '../tracking';
 
@@ -287,6 +287,37 @@ describe('SqliteLocalPlanningRepository integration', () => {
 
       const session = await tracking.createManualSession({ taskId: direct.id, durationMinutes: 40 });
       expect(session).toMatchObject({ goalId: diploma.id, goalTitle: 'Diploma' });
+    } finally {
+      database.close();
+    }
+  });
+
+  it('assigns the first palette colour unused by active tracks and validates colours', async () => {
+    const database = new NodeSqliteLocalDatabase();
+    try {
+      const context = await bootstrapLocalData(async () => database);
+      await context.repositories.workspace.create({ locale: 'ru', timezone: 'Asia/Almaty' });
+      const planning = context.repositories.planning;
+      const goals = [];
+      for (let i = 0; i < 3; i++) goals.push(await planning.createGoal({ title: `G${i}` }));
+      expect(goals.map((goal) => goal.color)).toEqual(['teal', 'green', 'amber']);
+
+      // An archived track frees its colour; an explicit colour is kept even if taken.
+      await planning.updateGoal(goals[1].id, { status: 'ARCHIVED' });
+      expect((await planning.createGoal({ title: 'Reuse' })).color).toBe('green');
+      expect((await planning.createGoal({ title: 'Explicit', color: 'teal' })).color).toBe('teal');
+
+      // All eight in use: back to teal.
+      const full = planning;
+      for (let i = 0; i < 8; i++) await full.createGoal({ title: `F${i}`, color: (['teal', 'green', 'amber', 'orange', 'rose', 'violet', 'brown', 'slate'] as const)[i] });
+      expect((await full.createGoal({ title: 'Ninth' })).color).toBe('teal');
+
+      const updated = await planning.updateGoal(goals[0].id, { color: 'slate' });
+      expect(updated.color).toBe('slate');
+      expect((await planning.getGoal(goals[0].id))?.color).toBe('slate');
+      await expect(planning.updateGoal(goals[0].id, { color: '#ff0000' as never })).rejects.toBeInstanceOf(InvalidLocalPlanningDataError);
+      await expect(planning.createGoal({ title: 'Bad', color: 'blue' as never })).rejects.toBeInstanceOf(InvalidLocalPlanningDataError);
+      expect((await planning.getGoal(goals[0].id))?.color).toBe('slate');
     } finally {
       database.close();
     }

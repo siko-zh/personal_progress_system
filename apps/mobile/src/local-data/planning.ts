@@ -1,4 +1,5 @@
 import type { LocalClock, LocalIdFactory } from './id';
+import type { TrackColorKey } from './track-colors';
 
 export type LocalGoalStatus = 'ACTIVE' | 'COMPLETED' | 'ARCHIVED';
 export type LocalPriority = 'LOW' | 'MEDIUM' | 'HIGH';
@@ -34,6 +35,7 @@ export type LocalGoal = LocalRecord & {
   description: string | null;
   status: LocalGoalStatus;
   priority: LocalPriority;
+  color: TrackColorKey;
   startDate: string | null;
   targetDate: string | null;
 };
@@ -105,9 +107,12 @@ export type LocalFixedCommitment = LocalRecord & {
 };
 
 export type CreateLocalGoal = Pick<LocalGoal, 'title'> &
-  Partial<Pick<LocalGoal, 'description' | 'priority' | 'startDate' | 'targetDate'>>;
+  Partial<Pick<LocalGoal, 'description' | 'priority' | 'color' | 'startDate' | 'targetDate'>>;
 export type UpdateLocalGoal = Partial<
-  Pick<LocalGoal, 'title' | 'description' | 'status' | 'priority' | 'startDate' | 'targetDate'>
+  Pick<
+    LocalGoal,
+    'title' | 'description' | 'status' | 'priority' | 'color' | 'startDate' | 'targetDate'
+  >
 >;
 
 export type CreateLocalArea = Pick<LocalArea, 'goalId' | 'title'> &

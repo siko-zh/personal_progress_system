@@ -43,6 +43,7 @@ import {
   assertTaskDurations,
   mergeDefined,
   requireTitle,
+  resolveGoalColor,
 } from './planning-validation';
 
 function copy<T extends object>(value: T): T {
@@ -97,6 +98,10 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
       description: input.description ?? null,
       status: 'ACTIVE',
       priority: input.priority ?? 'MEDIUM',
+      color: resolveGoalColor(
+        input.color,
+        [...this.goals.values()].filter((goal) => goal.status === 'ACTIVE').map((goal) => goal.color),
+      ),
       startDate: input.startDate ?? null,
       targetDate: input.targetDate ?? null,
       createdAt: now,
@@ -110,6 +115,7 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
     const current = this.require(this.goals, 'Goal', id);
     const updated = mergeDefined<LocalGoal>(current, input);
     if (input.title !== undefined) updated.title = requireTitle(input.title);
+    if (input.color !== undefined) updated.color = resolveGoalColor(input.color, []);
     updated.updatedAt = this.clock();
     assertDateOrder(updated.startDate, updated.targetDate);
     this.goals.set(id, updated);

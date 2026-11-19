@@ -6,12 +6,19 @@ cloud sync, merge, or an account identity transfer.
 ## File contract
 
 - `format: "pps-backup"`, `schema_version: 1` (portable file format).
-- `database_schema_version: 5`: explicitly supported SQLite data version.
-  Version 4 files are still accepted: they are validated and integrity-checked
-  exactly as written, then upgraded in memory like local migration 5 (each task
-  and area-only habit gets the track of its legacy area). Other older or newer
-  versions are rejected, never guessed or silently truncated. Future changes
-  require a tested backup-format migration before acceptance.
+- `database_schema_version: 7`: explicitly supported SQLite data version.
+  Files of versions 4, 5 and 6 are still accepted: they are validated and
+  integrity-checked exactly as written, then upgraded in memory. Version 4 files
+  get the track of the legacy area on each task and area-only habit (local
+  migration 5). Versions 4 to 6 have no goal colour: tracks get palette keys in
+  order from the oldest (`created_at`, then `id`), cycling after eight, like
+  local migration 7. Other older or newer versions are rejected, never guessed or
+  silently truncated. Future changes require a tested backup-format migration
+  before acceptance.
+- Schema 7 (spec v3.3 §0.7): `local_goals.color` is a palette key (`teal`, `green`,
+  `amber`, `orange`, `rose`, `violet`, `brown`, `slate`), never a hex value. The
+  streak norm history `local_goal_streak_norms` (migration 7) is empty until the
+  streak work and is not part of the file yet; it joins the format with that task.
 - Schema 5 (spec v3.2 §0.6): `local_tasks.goal_id` links a task to its track.
   A task may keep a legacy `area_id` only when that area belongs to the same
   track; the backup is rejected otherwise.

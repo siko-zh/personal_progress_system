@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { LOCAL_SCHEMA_VERSION } from '../migrations';
+import { TRACK_COLOR_KEYS, trackColorByIndex } from '../track-colors';
 
 const id = z.string().min(1).max(255);
 const instant = z.iso.datetime();
@@ -24,11 +25,12 @@ const json = (kind: 'array' | 'object') => z.string().refine((value) => {
     return kind === 'array' ? Array.isArray(parsed) : parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
   } catch { return false; }
 });
+const trackColor = z.enum(TRACK_COLOR_KEYS);
 const common = { id, workspace_id: id, created_at: instant, updated_at: instant };
 
 // Fixed column allowlists are also the only SQL identifiers used by the adapter.
 export const BACKUP_TABLE_SCHEMAS = {
-  local_goals: z.strictObject({ ...common, title, description: nullableText, status, priority, start_date: date.nullable(), target_date: date.nullable() }),
+  local_goals: z.strictObject({ ...common, title, description: nullableText, status, priority, color: trackColor, start_date: date.nullable(), target_date: date.nullable() }),
   local_areas: z.strictObject({ ...common, goal_id: id, title, description: nullableText, weight: positive, status }),
   local_habits: z.strictObject({ ...common, goal_id: id.nullable(), area_id: id.nullable(), title, description: nullableText,
     measurement_type: z.enum(['TIME', 'COUNT', 'BOOLEAN', 'OPTIONAL_RESULT']),
@@ -84,25 +86,45 @@ const documentShape = {
   workspace: z.strictObject({ record: WORKSPACE_SCHEMA, profile: PROFILE_SCHEMA, theme_mode: z.enum(['system', 'light', 'dark']) }),
   integrity: z.strictObject({ algorithm: z.literal('SHA-256'), checksum: z.string().regex(/^[a-f0-9]{64}$/), counts: z.strictObject(countsShape) }),
 };
-/** Schema 6 only lets a skipped habit entry go without a reason, so schema-5 files restore as written. */
-export const PREVIOUS_DATABASE_SCHEMA_VERSION = 5;
+/** Files of database schema 5 and 6 lack the track colour (7); schema 5 also keeps the skip reason rule of 6. */
+export const PREVIOUS_DATABASE_SCHEMA_VERSIONS = [5, 6] as const;
 export const BACKUP_SCHEMA = z.strictObject({
-  ...documentShape,
-  database_schema_version: z.union([z.literal(PREVIOUS_DATABASE_SCHEMA_VERSION), z.literal(LOCAL_SCHEMA_VERSION)]),
+  ...documentShape, database_schema_version: z.literal(LOCAL_SCHEMA_VERSION),
   domain_data: z.strictObject(domainShape),
 });
 
-/** Database schema 4 differs only by tasks without the direct `goal_id` track link. */
+const goalsWithoutColor = z.array(BACKUP_TABLE_SCHEMAS.local_goals.omit({ color: true }));
+export const BACKUP_SCHEMA_V6 = z.strictObject({
+  ...documentShape, database_schema_version: z.union(PREVIOUS_DATABASE_SCHEMA_VERSIONS.map((version) => z.literal(version)) as [z.ZodLiteral<5>, z.ZodLiteral<6>]),
+  domain_data: z.strictObject({ ...domainShape, local_goals: goalsWithoutColor }),
+});
+
+/** Database schema 4 differs only by tasks without the direct `goal_id` track link (and no goal colour). */
 export const LEGACY_V4_DATABASE_SCHEMA_VERSION = 4;
 export const BACKUP_SCHEMA_V4 = z.strictObject({
   ...documentShape, database_schema_version: z.literal(LEGACY_V4_DATABASE_SCHEMA_VERSION),
-  domain_data: z.strictObject({ ...domainShape, local_tasks: z.array(BACKUP_TABLE_SCHEMAS.local_tasks.omit({ goal_id: true })) }),
+  domain_data: z.strictObject({ ...domainShape, local_goals: goalsWithoutColor, local_tasks: z.array(BACKUP_TABLE_SCHEMAS.local_tasks.omit({ goal_id: true })) }),
 });
+
+/** Colours tracks by palette order from the oldest (created_at, then id), exactly like local migration 7. */
+function withGoalColors(goals: z.infer<typeof goalsWithoutColor>) {
+  const ranked = [...goals].sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const colors = new Map(ranked.map((goal, index) => [goal.id, trackColorByIndex(index)]));
+  return goals.map((goal) => ({ ...goal, color: colors.get(goal.id)! }));
+}
+
+/** Upgrades a verified schema-5/6 document in memory; integrity stays the one verified against the original file. */
+export function upgradeV6Document(document: z.infer<typeof BACKUP_SCHEMA_V6>): BackupDocument {
+  return {
+    ...document, database_schema_version: LOCAL_SCHEMA_VERSION,
+    domain_data: { ...document.domain_data, local_goals: withGoalColors(document.domain_data.local_goals) },
+  } as BackupDocument;
+}
 
 /**
  * Upgrades a verified schema-4 document in memory: each task gets the track of
- * its legacy area, exactly like local migration 5. Integrity stays the one that
- * was verified against the original file; the document is only read for restore.
+ * its legacy area, exactly like local migration 5, then goals get colours.
+ * Integrity stays the one that was verified against the original file.
  */
 export function upgradeV4Document(document: z.infer<typeof BACKUP_SCHEMA_V4>): BackupDocument {
   const areaGoals = new Map(document.domain_data.local_areas.map((area) => [area.id, area.goal_id]));
@@ -114,7 +136,7 @@ export function upgradeV4Document(document: z.infer<typeof BACKUP_SCHEMA_V4>): B
   }));
   return {
     ...document, database_schema_version: LOCAL_SCHEMA_VERSION,
-    domain_data: { ...document.domain_data, local_tasks, local_habits },
+    domain_data: { ...document.domain_data, local_goals: withGoalColors(document.domain_data.local_goals), local_tasks, local_habits },
   } as BackupDocument;
 }
 

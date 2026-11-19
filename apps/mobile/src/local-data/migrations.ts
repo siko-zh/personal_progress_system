@@ -412,6 +412,34 @@ export const LOCAL_MIGRATIONS: readonly LocalMigration[] = [
       `);
     },
   },
+  {
+    // Track colour (DS203): a palette key per track, existing tracks coloured in palette
+    // order from the oldest. The norm history stays empty until the streak work uses it.
+    version: 7,
+    name: 'track_color_and_streak_norms',
+    up: async (database) => {
+      await database.exec(`
+        ALTER TABLE local_goals ADD COLUMN color TEXT NOT NULL DEFAULT 'teal'
+          CHECK (color IN ('teal', 'green', 'amber', 'orange', 'rose', 'violet', 'brown', 'slate'));
+
+        UPDATE local_goals SET color = CASE (
+          SELECT COUNT(*) FROM local_goals older
+            WHERE older.created_at < local_goals.created_at
+              OR (older.created_at = local_goals.created_at AND older.id < local_goals.id)
+        ) % 8
+          WHEN 0 THEN 'teal' WHEN 1 THEN 'green' WHEN 2 THEN 'amber' WHEN 3 THEN 'orange'
+          WHEN 4 THEN 'rose' WHEN 5 THEN 'violet' WHEN 6 THEN 'brown' ELSE 'slate'
+        END;
+
+        CREATE TABLE IF NOT EXISTS local_goal_streak_norms (
+          goal_id TEXT NOT NULL REFERENCES local_goals(id) ON DELETE CASCADE,
+          effective_week TEXT NOT NULL,
+          weekly_norm INTEGER CHECK (weekly_norm IS NULL OR weekly_norm BETWEEN 1 AND 7),
+          PRIMARY KEY (goal_id, effective_week)
+        );
+      `);
+    },
+  },
 ];
 
 export const LOCAL_SCHEMA_VERSION = LOCAL_MIGRATIONS.at(-1)?.version ?? 0;

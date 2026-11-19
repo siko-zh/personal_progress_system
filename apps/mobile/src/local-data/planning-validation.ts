@@ -9,6 +9,7 @@ import {
   type LocalHabit,
   type LocalTask,
 } from './planning';
+import { isTrackColorKey, pickDefaultTrackColor, type TrackColorKey } from './track-colors';
 
 export function mergeDefined<T extends object>(current: T, patch: Partial<T>): T {
   const merged = { ...current };
@@ -166,4 +167,16 @@ export function assertFixedCommitment(
   }
   if (commitment.dayOfWeek != null) assertDayOfWeek(commitment.dayOfWeek);
   assertTimeRange(commitment.startTime, commitment.endTime);
+}
+
+/** Validates an explicit colour, or picks the first palette key no active track uses. */
+export function resolveGoalColor(
+  color: string | undefined,
+  activeColors: readonly string[],
+): TrackColorKey {
+  if (color === undefined) return pickDefaultTrackColor(activeColors);
+  if (!isTrackColorKey(color)) {
+    throw new InvalidLocalPlanningDataError('Track color is not supported.');
+  }
+  return color;
 }

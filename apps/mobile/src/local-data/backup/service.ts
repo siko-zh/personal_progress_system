@@ -1,7 +1,7 @@
 import { LOCAL_SCHEMA_VERSION } from '../migrations';
 import type { LocalBackupRepository } from './repository';
-import { BACKUP_SCHEMA, BACKUP_SCHEMA_V4, LEGACY_V4_DATABASE_SCHEMA_VERSION, MAX_BACKUP_BYTES, BackupError, backupCounts,
-  canonicalJson, upgradeV4Document, validateBackupRelations,
+import { BACKUP_SCHEMA, BACKUP_SCHEMA_V4, BACKUP_SCHEMA_V6, LEGACY_V4_DATABASE_SCHEMA_VERSION, MAX_BACKUP_BYTES, BackupError, backupCounts,
+  canonicalJson, upgradeV4Document, upgradeV6Document, validateBackupRelations,
   type BackupDocument, type BackupPayload, type BackupSnapshot } from './schema';
 
 export type BackupDigest = (text: string) => Promise<string>;
@@ -38,16 +38,18 @@ export class LocalBackupService {
     assertSafeSize(text);
     let input: unknown;
     try { input = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new BackupError('invalid_backup', 'Choose a valid PPS JSON backup.'); }
-    // Files from database schema 4 are verified as written, then upgraded in memory.
-    const legacy = (input as { database_schema_version?: unknown } | null)?.database_schema_version === LEGACY_V4_DATABASE_SCHEMA_VERSION;
-    const parsed = legacy ? BACKUP_SCHEMA_V4.safeParse(input) : BACKUP_SCHEMA.safeParse(input);
+    // Files from database schemas 4 to 6 are verified as written, then upgraded in memory.
+    const version = (input as { database_schema_version?: unknown } | null)?.database_schema_version;
+    const legacy = version === LEGACY_V4_DATABASE_SCHEMA_VERSION ? 4 : version === 5 || version === 6 ? 6 : 0;
+    const parsed = legacy === 4 ? BACKUP_SCHEMA_V4.safeParse(input) : legacy === 6 ? BACKUP_SCHEMA_V6.safeParse(input) : BACKUP_SCHEMA.safeParse(input);
     if (!parsed.success) throw new BackupError('invalid_backup', 'The backup format or schema is not supported. No data was changed.');
     const verified = parsed.data as BackupDocument;
     const { integrity, ...payload } = verified;
     if (await this.digest(canonicalJson(payload)) !== integrity.checksum || canonicalJson(backupCounts(verified)) !== canonicalJson(integrity.counts)) {
       throw new BackupError('backup_integrity', 'The backup integrity check failed. No data was changed.');
     }
-    const document = legacy ? upgradeV4Document(parsed.data as Parameters<typeof upgradeV4Document>[0]) : verified;
+    const document = legacy === 4 ? upgradeV4Document(parsed.data as Parameters<typeof upgradeV4Document>[0])
+      : legacy === 6 ? upgradeV6Document(parsed.data as Parameters<typeof upgradeV6Document>[0]) : verified;
     validateBackupRelations(document);
     return { document, counts: integrity.counts, totalRecords: Object.values(integrity.counts).reduce((sum, count) => sum + count, 0) };
   }

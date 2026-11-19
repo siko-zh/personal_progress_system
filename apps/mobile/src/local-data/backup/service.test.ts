@@ -111,11 +111,13 @@ describe('LocalBackupService / real SQLite', () => {
     // A file written before migration 5: no task track link, schema 4.
     const legacy = await changedBackup(current, (doc) => {
       doc.database_schema_version = 4;
+      for (const goal of doc.domain_data.local_goals) delete (goal as Record<string, unknown>).color;
       for (const task of doc.domain_data.local_tasks) delete (task as Record<string, unknown>).goal_id;
     });
 
     const preview = await service(target).preview(legacy);
-    expect(preview.document.database_schema_version).toBe(6);
+    expect(preview.document.database_schema_version).toBe(7);
+    expect(preview.document.domain_data.local_goals[0].color).toBe('teal');
     const [area] = preview.document.domain_data.local_areas;
     expect(preview.document.domain_data.local_tasks[0].goal_id).toBe(area.goal_id);
 
@@ -125,17 +127,60 @@ describe('LocalBackupService / real SQLite', () => {
     expect(await target.database.all('PRAGMA foreign_key_check')).toEqual([]);
   });
 
-  it('restores a schema-5 file as written: schema 6 only made the skip reason optional', async () => {
+  it('restores a schema-5 file as written, colouring tracks: schema 6 only made the skip reason optional', async () => {
     const original = await populatedData();
     const target = await createTestLocalData();
     const previous = await changedBackup(await service(original).export('1.0.0', 'system'), (doc) => {
       doc.database_schema_version = 5;
+      for (const goal of doc.domain_data.local_goals) delete (goal as Record<string, unknown>).color;
     });
 
     await service(target).restore(previous, true);
 
-    expect(await service(target).export('1.0.0', 'system')).toContain('"database_schema_version": 6');
+    expect(await service(target).export('1.0.0', 'system')).toContain('"database_schema_version": 7');
     expect(await target.repositories.planning.listTasks()).toEqual(await original.repositories.planning.listTasks());
+  });
+
+  it('upgrades a schema-6 file in memory: tracks get palette colours from the oldest, integrity is checked on the original', async () => {
+    const original = await populatedData();
+    const target = await createTestLocalData();
+    const { planning } = original.repositories;
+    for (const title of ['B', 'C']) await planning.createGoal({ title });
+    const ranked = await planning.listGoals();
+    const v6 = await changedBackup(await service(original).export('1.0.0', 'system'), (doc) => {
+      doc.database_schema_version = 6;
+      for (const goal of doc.domain_data.local_goals) delete (goal as Record<string, unknown>).color;
+    });
+
+    const preview = await service(target).preview(v6);
+    expect(preview.document.database_schema_version).toBe(7);
+    expect(ranked.map((goal) => goal.id).map((id) => preview.document.domain_data.local_goals.find((goal) => goal.id === id)?.color)).toEqual(['teal', 'green', 'amber']);
+    await service(target).restore(v6, true);
+    expect((await target.repositories.planning.listGoals()).map((goal) => goal.color)).toEqual(['teal', 'green', 'amber']);
+    const tampered = JSON.parse(v6) as BackupDocument;
+    tampered.domain_data.local_goals[0].title = 'Changed';
+    await expect(service(target).preview(JSON.stringify(tampered))).rejects.toMatchObject({ code: 'backup_integrity' });
+    // A schema-7 file must carry the colour.
+    const noColor = await changedBackup(await service(original).export('1.0.0', 'system'), (doc) => { delete (doc.domain_data.local_goals[0] as Record<string, unknown>).color; });
+    await expect(service(target).preview(noColor)).rejects.toMatchObject({ code: 'invalid_backup' });
+  });
+
+  it.each([['a name outside the palette', 'blue'], ['a hex value', '#FF0000']])('rejects a schema-7 file whose track colour is %s', async (_name, color) => {
+    const data = await populatedData();
+    const bad = await changedBackup(await service(data).export('1.0.0', 'system'), (doc) => { (doc.domain_data.local_goals[0] as Record<string, unknown>).color = color; });
+    await expect(service(data).preview(bad)).rejects.toMatchObject({ code: 'invalid_backup' });
+  });
+
+  it('keeps track colours through a schema-7 export and restore', async () => {
+    const original = await populatedData();
+    const { planning } = original.repositories;
+    await planning.createGoal({ title: 'Second', color: 'violet' });
+    await planning.createGoal({ title: 'Third', color: 'slate' });
+    const target = await createTestLocalData();
+    await service(target).restore(await service(original).export('1.0.0', 'system'), true);
+    const colors = async (data: typeof original) => (await data.repositories.planning.listGoals()).map((goal) => [goal.id, goal.color]);
+    expect(await colors(target)).toEqual(await colors(original));
+    expect((await colors(target)).map(([, color]) => color).sort()).toEqual(['slate', 'teal', 'violet']);
   });
 
   it('rejects a schema-4 file that already carries schema-5 task links', async () => {

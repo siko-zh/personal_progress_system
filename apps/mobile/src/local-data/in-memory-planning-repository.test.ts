@@ -191,4 +191,28 @@ describe('InMemoryLocalPlanningRepository', () => {
       }),
     ).rejects.toBeInstanceOf(InvalidLocalPlanningDataError);
   });
+
+  it('assigns the first palette colour unused by active tracks and validates colours', async () => {
+    const planning = repository();
+    const goals = [];
+    for (let i = 0; i < 3; i++) goals.push(await planning.createGoal({ title: `G${i}` }));
+    expect(goals.map((goal) => goal.color)).toEqual(['teal', 'green', 'amber']);
+
+    // An archived track frees its colour; an explicit colour is kept even if taken.
+    await planning.updateGoal(goals[1].id, { status: 'ARCHIVED' });
+    expect((await planning.createGoal({ title: 'Reuse' })).color).toBe('green');
+    expect((await planning.createGoal({ title: 'Explicit', color: 'teal' })).color).toBe('teal');
+
+    // All eight in use: back to teal.
+    const full = repository();
+    for (let i = 0; i < 8; i++) await full.createGoal({ title: `F${i}`, color: (['teal', 'green', 'amber', 'orange', 'rose', 'violet', 'brown', 'slate'] as const)[i] });
+    expect((await full.createGoal({ title: 'Ninth' })).color).toBe('teal');
+
+    const updated = await planning.updateGoal(goals[0].id, { color: 'slate' });
+    expect(updated.color).toBe('slate');
+    expect((await planning.getGoal(goals[0].id))?.color).toBe('slate');
+    await expect(planning.updateGoal(goals[0].id, { color: '#ff0000' as never })).rejects.toBeInstanceOf(InvalidLocalPlanningDataError);
+    await expect(planning.createGoal({ title: 'Bad', color: 'blue' as never })).rejects.toBeInstanceOf(InvalidLocalPlanningDataError);
+    expect((await planning.getGoal(goals[0].id))?.color).toBe('slate');
+  });
 });

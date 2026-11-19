@@ -5,6 +5,7 @@ import {
   type LocalMigration,
 } from './migrations';
 import { RecordingLocalDatabase } from './test-database';
+import { TRACK_COLOR_KEYS } from './track-colors';
 import { NodeSqliteLocalDatabase } from './testing/node-sqlite-database';
 
 describe('local database migrations', () => {
@@ -25,6 +26,7 @@ describe('local database migrations', () => {
       { version: 4, name: 'create_local_habit_revisions' },
       { version: 5, name: 'link_tasks_to_goals' },
       { version: 6, name: 'optional_habit_skip_reason' },
+      { version: 7, name: 'track_color_and_streak_norms' },
     ]);
     expect(database.statements.join('\n')).toContain(
       'CREATE TABLE IF NOT EXISTS local_workspace',
@@ -227,6 +229,59 @@ describe('local database migrations', () => {
         "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'local_habit_entries' AND name LIKE 'ix_%' ORDER BY name",
       )).map((row) => row.name),
     ).toEqual(['ix_local_habit_entries_habit_date', 'ix_local_habit_entries_workspace_date']);
+    expect(await database.all('PRAGMA foreign_key_check')).toEqual([]);
+    database.close();
+  });
+
+  it('colours existing tracks in palette order from the oldest and adds the norm history (v7)', async () => {
+    const database = new NodeSqliteLocalDatabase();
+    const clock = () => '2026-11-19T08:00:00.000Z';
+    await migrateLocalDatabase(database, LOCAL_MIGRATIONS.slice(0, 6), clock);
+    const now = clock();
+    await database.run(
+      `INSERT INTO local_workspace (singleton_key, id, timezone, locale, created_at, updated_at)
+       VALUES (1, 'workspace-1', 'Asia/Bishkek', 'ru', ?, ?)`,
+      [now, now],
+    );
+    // 10 tracks: ids sort against creation order, two share a timestamp; the oldest is 'g-old'.
+    const rows: [string, string][] = [['g-old', '2026-01-01T00:00:00.000Z'], ['g-b', '2026-01-02T00:00:00.000Z'], ['g-a', '2026-01-02T00:00:00.000Z']];
+    for (let i = 3; i < 10; i++) rows.push([`g-${i}`, `2026-02-0${i - 2}T00:00:00.000Z`]);
+    for (const [id, createdAt] of rows) {
+      await database.run(
+        "INSERT INTO local_goals (id, workspace_id, title, created_at, updated_at) VALUES (?, 'workspace-1', ?, ?, ?)",
+        [id, id, createdAt, createdAt],
+      );
+    }
+
+    await migrateLocalDatabase(database, LOCAL_MIGRATIONS, clock);
+
+    expect(
+      (await database.all<{ id: string; color: string }>('SELECT id, color FROM local_goals ORDER BY created_at, id')).map(
+        (row) => `${row.id}:${row.color}`,
+      ),
+    ).toEqual([
+      'g-old:teal', 'g-a:green', 'g-b:amber', 'g-3:orange', 'g-4:rose', 'g-5:violet', 'g-6:brown', 'g-7:slate', 'g-8:teal', 'g-9:green',
+    ]);
+    // The SQL key list must stay equal to the app's palette keys.
+    const ddl = (await database.all<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name = 'local_goals'"))[0].sql;
+    expect([...ddl.match(/color IN \(([^)]*)\)/)![1].matchAll(/'(\w+)'/g)].map((match) => match[1])).toEqual([...TRACK_COLOR_KEYS]);
+    await expect(database.run("UPDATE local_goals SET color = 'blue' WHERE id = 'g-old'")).rejects.toThrow();
+    await expect(
+      database.run(
+        "INSERT INTO local_goals (id, workspace_id, title, color, created_at, updated_at) VALUES ('g-bad', 'workspace-1', 'x', '#FF0000', ?, ?)",
+        [now, now],
+      ),
+    ).rejects.toThrow();
+    expect(await database.all('SELECT * FROM local_goal_streak_norms')).toEqual([]);
+    const norm = (week: string, value: number | null) =>
+      database.run('INSERT INTO local_goal_streak_norms (goal_id, effective_week, weekly_norm) VALUES (?, ?, ?)', ['g-old', week, value]);
+    await norm('2026-11-16', null);
+    await norm('2026-11-23', 7);
+    await expect(norm('2026-11-30', 0)).rejects.toThrow();
+    await expect(norm('2026-11-30', 8)).rejects.toThrow();
+    await expect(norm('2026-11-16', 3)).rejects.toThrow();
+    await database.run("DELETE FROM local_goals WHERE id = 'g-old'");
+    expect(await database.all('SELECT * FROM local_goal_streak_norms')).toEqual([]);
     expect(await database.all('PRAGMA foreign_key_check')).toEqual([]);
     database.close();
   });

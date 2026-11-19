@@ -54,7 +54,9 @@ import {
   assertTaskDurations,
   mergeDefined,
   requireTitle,
+  resolveGoalColor,
 } from '../planning-validation';
+import type { TrackColorKey } from '../track-colors';
 import { LocalWorkspaceNotFoundError } from '../workspace';
 
 type GoalRow = {
@@ -64,6 +66,7 @@ type GoalRow = {
   description: string | null;
   status: LocalGoalStatus;
   priority: LocalPriority;
+  color: TrackColorKey;
   start_date: string | null;
   target_date: string | null;
   created_at: string;
@@ -158,6 +161,7 @@ const mapGoal = (row: GoalRow): LocalGoal => ({
   description: row.description,
   status: row.status,
   priority: row.priority,
+  color: row.color,
   startDate: row.start_date,
   targetDate: row.target_date,
   createdAt: row.created_at,
@@ -311,17 +315,25 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
     const workspaceId = await this.workspaceId();
     const id = this.idFactory();
     const now = this.clock();
+    const activeColors = (
+      await this.database.all<{ color: string }>(
+        "SELECT color FROM local_goals WHERE workspace_id = ? AND status = 'ACTIVE'",
+        [workspaceId],
+      )
+    ).map((row) => row.color);
+    const color = resolveGoalColor(input.color, activeColors);
     await this.database.run(
       `INSERT INTO local_goals (
-        id, workspace_id, title, description, status, priority,
+        id, workspace_id, title, description, status, priority, color,
         start_date, target_date, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?, ?, ?)`,
       [
         id,
         workspaceId,
         requireTitle(input.title),
         input.description ?? null,
         input.priority ?? 'MEDIUM',
+        color,
         input.startDate ?? null,
         input.targetDate ?? null,
         now,
@@ -335,16 +347,18 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
     const current = await this.requireGoal(id);
     const updated = mergeDefined<LocalGoal>(current, input);
     if (input.title !== undefined) updated.title = requireTitle(input.title);
+    if (input.color !== undefined) updated.color = resolveGoalColor(input.color, []);
     updated.updatedAt = this.clock();
     assertDateOrder(updated.startDate, updated.targetDate);
     await this.database.run(
-      `UPDATE local_goals SET title = ?, description = ?, status = ?, priority = ?,
+      `UPDATE local_goals SET title = ?, description = ?, status = ?, priority = ?, color = ?,
        start_date = ?, target_date = ?, updated_at = ? WHERE id = ? AND workspace_id = ?`,
       [
         updated.title,
         updated.description,
         updated.status,
         updated.priority,
+        updated.color,
         updated.startDate,
         updated.targetDate,
         updated.updatedAt,
