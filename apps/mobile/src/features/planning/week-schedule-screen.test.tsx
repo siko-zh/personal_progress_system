@@ -34,8 +34,13 @@ describe('Week schedule', () => {
     mockPush.mockClear();
     mockBack.mockClear();
     mockParams = {};
-    // Thursday 15 October 2026.
+    // Thursday 15 October 2026. The screen reads the wall clock, so fake only Date to match.
+    jest.useFakeTimers({ now: new Date('2026-10-15T06:00:00.000Z'), doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance', 'hrtime', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback'] });
     data = await setupTestLocalData({ now: '2026-10-15T06:00:00.000Z' });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('lists free and busy time by weekday and opens a line for a change', async () => {
