@@ -45,7 +45,10 @@ describe('GoalCreateScreen', () => {
     await data.repositories.planning.createGoal({ title: 'First' });
 
     const { findByText, findByTestId } = await renderWithClient(<GoalCreateScreen />);
-    expect(await findByTestId('track-color-green')).toHaveProp('accessibilityState', { checked: true });
+    // The goals query may resolve after the picker first renders.
+    await waitFor(async () =>
+      expect(await findByTestId('track-color-green')).toHaveProp('accessibilityState', { checked: true }),
+    );
 
     fireEvent.press(await findByTestId('track-color-rose'));
     fireEvent.changeText(await findByTestId('goal-title'), 'Second');

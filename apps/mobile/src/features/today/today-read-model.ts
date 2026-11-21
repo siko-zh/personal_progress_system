@@ -8,6 +8,7 @@ import { loadEvidence, momentumWindow, summarizeMomentum, localToday } from '@/l
 import { momentumBreakdown } from '@/local-data/progress/momentum';
 import { localDateOf } from '@/local-data/time';
 import type { LocalHabitEntry, LocalWorkSession } from '@/local-data/tracking';
+import { buildDayPlan, planProgress } from './day-plan';
 import type { ActiveSessionDto, DashboardTodayDto, TodayHabitDto } from './types';
 
 const CAPACITY_NOTE = 'Connect health data for capacity insights';
@@ -153,8 +154,34 @@ export async function loadTodayDashboard(context: LocalDataContext): Promise<Das
   );
   const todaysEntries = sources.entries.filter((entry) => entry.localDate === today);
 
+  const missedTasks = missedActions({
+    tasks: sources.tasks,
+    sessions: sources.sessions,
+    entries: sources.entries,
+    constraints: { timezone, rules, commitments, tasks: sources.tasks },
+    now: context.clock(),
+  });
+  const tracks = Object.fromEntries(goals.map((goal) => [goal.id, { title: goal.title, color: goal.color }]));
+  const todayTasks = newestFirst(sources.tasks.filter((task) => isTodayTask(task, today, timezone)));
+  const plan = buildDayPlan({
+    tasks: todayTasks,
+    entries: todaysEntries,
+    tracks,
+    // Minutes only for time habits, like the Calendar's habit blocks.
+    habitMinimums: new Map(
+      sources.habits.map((habit) => [habit.id, habit.measurementType === 'TIME' ? habit.minimumTarget : null]),
+    ),
+    missedIds: new Set(missedTasks.map((item) => item.task.id)),
+    today,
+    timezone,
+  });
+
   return {
     date: today,
+    now: context.clock(),
+    timezone,
+    plan,
+    ...planProgress(plan),
     momentum: {
       score: momentum.today.score,
       weekChange: momentum.weekChange,
@@ -162,14 +189,8 @@ export async function loadTodayDashboard(context: LocalDataContext): Promise<Das
       trend7d: momentum.trend7d,
       breakdown: momentumBreakdown(momentum.today),
     },
-    todayTasks: newestFirst(sources.tasks.filter((task) => isTodayTask(task, today, timezone))),
-    missedTasks: missedActions({
-      tasks: sources.tasks,
-      sessions: sources.sessions,
-      entries: sources.entries,
-      constraints: { timezone, rules, commitments, tasks: sources.tasks },
-      now: context.clock(),
-    }),
+    todayTasks,
+    missedTasks,
     todayHabits: todayHabits(
       sources.habits,
       goals,
@@ -183,7 +204,7 @@ export async function loadTodayDashboard(context: LocalDataContext): Promise<Das
       .filter((goal) => goal.status === 'ACTIVE')
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .map((goal) => ({ id: goal.id, title: goal.title, color: goal.color })),
-    tracks: Object.fromEntries(goals.map((goal) => [goal.id, { title: goal.title, color: goal.color }])),
+    tracks,
     activeSession: toActiveSession(activeSession),
     capacity: { level: 'UNKNOWN', note: CAPACITY_NOTE },
   };

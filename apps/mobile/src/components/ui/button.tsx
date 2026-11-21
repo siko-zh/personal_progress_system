@@ -23,6 +23,8 @@ export type ButtonProps = {
   size?: ButtonSize;
   disabled?: boolean;
   loading?: boolean;
+  /** Set on a button that reveals or hides content. */
+  expanded?: boolean;
   icon?: ReactNode;
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -38,6 +40,7 @@ export function Button({
   size = 'lg',
   disabled = false,
   loading = false,
+  expanded,
   icon,
   fullWidth = false,
   style,
@@ -64,7 +67,7 @@ export function Button({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={title}
-      accessibilityState={{ disabled: inactive, busy: loading }}
+      accessibilityState={{ disabled: inactive, busy: loading, ...(expanded !== undefined ? { expanded } : {}) }}
       disabled={inactive}
       onPress={onPress}
       hitSlop={size === 'sm' ? 6 : size === 'md' ? 2 : undefined}

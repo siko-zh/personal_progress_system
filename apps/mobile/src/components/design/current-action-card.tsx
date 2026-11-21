@@ -1,126 +1,118 @@
-import { t, useTranslation } from '@/lib/i18n';
-import type { ReactNode } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/ui/button';
 import { useTheme } from '@/hooks/use-theme';
+import type { TrackColorKey } from '@/local-data/track-colors';
+import { TrackTag } from './track-tag';
 
-export type CurrentActionCardProps = {
-  eyebrow?: string;
+export type NowCardProps = {
+  /** Top line: «Сейчас · до 19:45», «Через 25 мин», «Восстановление». */
+  eyebrow: string;
   title: string;
-  contribution?: string | null;
-  /** Opens the track the action builds; the contribution line becomes a link. */
-  onContributionPress?: () => void;
   meta?: string | null;
-  progress?: ReactNode;
-  action: ReactNode;
-  secondaryAction?: ReactNode;
-  tone?: 'accent' | 'neutral';
+  track?: { name: string; color: TrackColorKey } | null;
+  /** Opens the track the action builds; shown as a link line under the meta. */
+  contribution?: string | null;
+  onContributionPress?: () => void;
+  /** Start time for the plan grid's left column; omit outside the plan. */
+  time?: string;
+  /** The one full-width inverse button. */
+  action: { title: string; onPress: () => void; testID?: string; loading?: boolean; play?: boolean };
+  /** A quiet text link under the button. */
+  secondaryAction?: { title: string; onPress: () => void; testID?: string };
   testID?: string;
   style?: StyleProp<ViewStyle>;
 };
 
-/** The command-center object: action first, destination visibly attached. */
-export function CurrentActionCard({
-  eyebrow = t("What matters now"),
+/** The next step of the day: the only filled accent surface on Today. */
+export function NowCard({
+  eyebrow,
   title,
+  meta,
+  track,
   contribution,
   onContributionPress,
-  meta,
-  progress,
+  time,
   action,
   secondaryAction,
-  tone = 'accent',
   testID,
   style,
-}: CurrentActionCardProps) {
-  "use no memo"; // Formatting helpers read the current language; do not cache their output.
-  useTranslation();
+}: NowCardProps) {
   const theme = useTheme();
-  const accent = tone === 'accent';
+  const { colors } = theme;
 
   return (
-    <View
-      testID={testID}
-      style={[
-        styles.field,
-        {
-          backgroundColor: accent ? theme.colors.accentFaint : theme.colors.backgroundElevated,
-          borderColor: accent ? theme.colors.accentBorder : theme.colors.separator,
-          borderRadius: theme.radius.lg,
-          boxShadow: accent ? theme.shadow.glowSoft : theme.shadow.sm,
-        },
-        style,
-      ]}>
+    <View style={[styles.grid, style]}>
+      {time ? (
+        <View style={[styles.timeCol, { width: theme.size.planTimeCol }]}>
+          <ThemedText variant="small" color="accentPrimary" style={styles.time}>{time}</ThemedText>
+        </View>
+      ) : null}
       <View
-        style={[
-          styles.ambient,
-          { backgroundColor: accent ? theme.colors.accentSoft : theme.colors.backgroundSecondary },
-        ]}
-      />
-      <View style={styles.eyebrowRow}>
-        <View style={[styles.nowMark, { borderColor: theme.colors.accentPrimary }]}>
-          <View style={[styles.nowCore, { backgroundColor: theme.colors.accentPrimary }]} />
-        </View>
-        <ThemedText variant="micro" color={accent ? 'accentPrimary' : 'textTertiary'}>
-          {eyebrow}
-        </ThemedText>
-      </View>
-
-      <View style={styles.story}>
-        <View style={styles.path}>
-          <View style={[styles.pathNode, { backgroundColor: theme.colors.accentPrimary }]} />
-          <View style={[styles.pathLine, { backgroundColor: theme.colors.accentBorder }]} />
-          <View style={[styles.pathDestination, { borderColor: theme.colors.accentBorder }]} />
-        </View>
-        <View style={styles.storyCopy}>
-          <ThemedText variant="title" numberOfLines={3} style={styles.title}>
-            {title}
+        testID={testID}
+        style={[styles.card, { backgroundColor: colors.accentPrimary, borderRadius: theme.radius.lg }]}>
+        <View style={styles.topLine}>
+          <ThemedText variant="caption" color="accentContrast" style={styles.eyebrow} numberOfLines={1}>
+            {eyebrow}
           </ThemedText>
-          {meta ? (
-            <ThemedText variant="small" color="textSecondary">{meta}</ThemedText>
-          ) : null}
-          {progress ? <View style={styles.progress}>{progress}</View> : null}
-          {contribution ? (
-            <Pressable
-              style={styles.destination}
-              disabled={!onContributionPress}
-              onPress={onContributionPress}
-              accessibilityRole={onContributionPress ? 'link' : undefined}
-              testID={testID ? `${testID}-contribution` : undefined}>
-              <ThemedText variant="caption" color="textTertiary">{t("Builds toward")}</ThemedText>
-              <ThemedText
-                variant="body"
-                color={onContributionPress ? 'accentPrimary' : 'textPrimary'}
-                numberOfLines={2}>
-                {contribution.replace(/^→\s*/, '')}
-              </ThemedText>
-            </Pressable>
-          ) : null}
+          {track ? <TrackTag name={track.name} color={track.color} variant="onAccent" /> : null}
         </View>
+        <ThemedText variant="headline" color="accentContrast" numberOfLines={3}>{title}</ThemedText>
+        {meta ? <ThemedText variant="small" color="accentContrastMuted">{meta}</ThemedText> : null}
+        {contribution ? (
+          <Pressable
+            disabled={!onContributionPress}
+            onPress={onContributionPress}
+            accessibilityRole={onContributionPress ? 'link' : undefined}
+            testID={testID ? `${testID}-contribution` : undefined}>
+            <ThemedText variant="small" color="accentContrast" numberOfLines={2}>
+              {contribution.replace(/^→\s*/, '→ ')}
+            </ThemedText>
+          </Pressable>
+        ) : null}
+        <Button
+          title={action.title}
+          size="md"
+          variant="inverse"
+          fullWidth
+          loading={action.loading}
+          onPress={action.onPress}
+          testID={action.testID}
+          icon={action.play ? <Ionicons name="play" size={14} color={colors.accentPrimary} /> : undefined}
+          style={styles.button}
+        />
+        {secondaryAction ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={secondaryAction.title}
+            hitSlop={8}
+            onPress={secondaryAction.onPress}
+            testID={secondaryAction.testID}
+            style={styles.secondary}>
+            <ThemedText variant="small" color="accentContrast" style={styles.secondaryText}>
+              {secondaryAction.title}
+            </ThemedText>
+          </Pressable>
+        ) : null}
       </View>
-
-      <View style={styles.action}>{action}</View>
-      {secondaryAction ? <View style={styles.secondary}>{secondaryAction}</View> : null}
     </View>
   );
 }
 
+/** Existing name of the card; callers and tests keep importing it. */
+export const CurrentActionCard = NowCard;
+export type CurrentActionCardProps = NowCardProps;
+
 const styles = StyleSheet.create({
-  field: { alignSelf: 'stretch', gap: 16, padding: 20, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
-  ambient: { position: 'absolute', width: 180, height: 180, borderRadius: 90, right: -96, bottom: -100, opacity: 0.55, pointerEvents: 'none' },
-  eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  nowMark: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  nowCore: { width: 6, height: 6, borderRadius: 3 },
-  story: { flexDirection: 'row', gap: 12 },
-  path: { width: 12, alignItems: 'center', paddingVertical: 7 },
-  pathNode: { width: 9, height: 9, borderRadius: 5 },
-  pathLine: { width: 1, flex: 1, minHeight: 42, opacity: 0.8 },
-  pathDestination: { width: 9, height: 9, borderRadius: 5, borderWidth: 1.5 },
-  storyCopy: { flex: 1, gap: 6 },
-  title: { marginTop: -2 },
-  progress: { paddingVertical: 4 },
-  destination: { gap: 1, paddingTop: 6 },
-  action: { alignSelf: 'stretch' },
-  secondary: { alignSelf: 'center', marginTop: -6 },
+  grid: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginVertical: 6 },
+  timeCol: { paddingTop: 14 },
+  time: { fontVariant: ['tabular-nums'], fontWeight: '700' },
+  card: { flex: 1, padding: 14, gap: 6 },
+  topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  eyebrow: { fontWeight: '600', flexShrink: 1 },
+  button: { marginTop: 8 },
+  secondary: { alignSelf: 'center', paddingVertical: 4 },
+  secondaryText: { fontWeight: '600' },
 });

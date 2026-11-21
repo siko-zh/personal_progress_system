@@ -109,6 +109,8 @@ export function useLogHabitEntry() {
       if (previous?.todayHabits) {
         queryClient.setQueryData(['dashboard', 'today'], {
           ...previous,
+          // dataUpdatedAt moves to now with this write; the anchor clock must follow.
+          now: new Date().toISOString(),
           todayHabits: previous.todayHabits.map((habit) =>
             habit.id === payload.habitId
               ? {

@@ -328,6 +328,14 @@ export const ru: Record<string, string> = {
   'Missed': 'Пропущено', 'Planned for {{0}}': 'Планировалось на {{0}}', 'Yesterday · {{0}}': 'Вчера · {{0}}',
   'Later today · {{0}}': 'Позже сегодня · {{0}}', 'Tomorrow · {{0}}': 'Завтра · {{0}}',
   'Show all ({{0}})': 'Показать все ({{0}})', 'Show fewer': 'Свернуть',
+  // Today plan (DS204)
+  'Plan for today': 'План на сегодня', '{{0}} of {{1}} completed': '{{0}} из {{1}} сделано',
+  'Now · until {{0}}': 'Сейчас · до {{0}}', 'In {{0}}': 'Через {{0}}', 'Open focus': 'Открыть фокус',
+  'Not done yet': 'Ещё не сделано', 'Minimum kept': 'Минимум сделан',
+  'Missed today:': 'Пропущено сегодня:', 'Missed yesterday:': 'Пропущено вчера:', 'Missed {{0}}:': 'Пропущено {{0}}:',
+  'Missed this week: {{0}}': 'Пропущено за неделю: {{0}}', 'Reschedule': 'Перенести', 'Hide options': 'Скрыть',
+  'Starts focus': 'Запускает фокус', 'Opens the running focus': 'Открывает идущий фокус',
+  '{{0}} · task from a track': '{{0}} · задача из трека', '{{0}} · task': '{{0}} · задача', '{{0}} · habit': '{{0}} · привычка',
   // Placing work on the Calendar (CAL006)
   'This time overlaps busy time or another plan': 'Это время занято или пересекается с другим планом',
   'The action would end after midnight': 'Действие закончится после полуночи — выберите время пораньше',

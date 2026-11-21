@@ -12,9 +12,12 @@ export { MomentumCard, MomentumLine, type MomentumCardProps } from './momentum-c
 export { GoalCard, type GoalCardProps } from './goal-card';
 export { HabitRow, type HabitRowProps, type HabitRowStatus } from './habit-row';
 export {
+  NowCard,
   CurrentActionCard,
+  type NowCardProps,
   type CurrentActionCardProps,
 } from './current-action-card';
+export { PlanRow, type PlanRowProps, type PlanRowState } from './plan-row';
 export { RecoveryCard, type RecoveryCardProps, type RecoveryStep } from './recovery-card';
 export { SessionTimer, type SessionTimerProps } from './session-timer';
 export {

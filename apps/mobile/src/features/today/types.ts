@@ -63,8 +63,36 @@ export type TodayGoalDto = {
 
 export type MissedTaskDto = MissedAction;
 
+export type PlanItemState = 'open' | 'minimum' | 'done';
+
+/** One block of today's plan: a task, or a habit placed in time (a task with `habitId`). */
+export type PlanItemDto = {
+  taskId: string;
+  habitId: string | null;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  /** HH:mm in the profile timezone. */
+  startLabel: string;
+  endLabel: string;
+  state: PlanItemState;
+  trackTitle: string | null;
+  trackColor: TrackColorKey | null;
+  /** Length of a habit block, shown next to its name. */
+  minutes: number | null;
+  minimumMinutes: number | null;
+};
+
 export type DashboardTodayDto = {
   date: string;
+  /** The clock the plan was read at: the Now card is chosen against it. */
+  now: string;
+  /** Profile timezone: where the day starts and ends. */
+  timezone: string;
+  /** Today's blocks by start time; missed work waits in the banner instead. */
+  plan: PlanItemDto[];
+  planDone: number;
+  planTotal: number;
   momentum: MomentumBlockDto;
   todayTasks: TaskDto[];
   /** Planned actions whose time passed with no work recorded, newest first. */

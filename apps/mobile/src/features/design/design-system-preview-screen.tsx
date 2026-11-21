@@ -62,10 +62,8 @@ export function DesignSystemPreviewScreen() {
           title="Study Spring Boot"
           contribution="→ Junior Java Backend Developer"
           meta="24 / 60 min · Planned 60 min"
-          action={<Button title="Start session" onPress={() => undefined} testID="preview-start" />}
-          secondaryAction={
-            <Button title="Skip for today" variant="ghost" size="sm" onPress={() => undefined} />
-          }
+          action={{ title: 'Start session', onPress: () => undefined, testID: 'preview-start', play: true }}
+          secondaryAction={{ title: 'Skip for today', onPress: () => undefined }}
           testID="preview-current-action"
         />
 

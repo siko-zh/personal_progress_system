@@ -2,14 +2,48 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { invalidateLocalQueries, localRepositories, withLocalData } from '@/local-data/access';
 import { loadTodayDashboard } from './today-read-model';
-import type { WorkSessionDto } from './types';
+import { addDays, startOfLocalDay } from '@/local-data/time';
+import type { DashboardTodayDto, WorkSessionDto } from './types';
 
 const TODAY_KEY = ['dashboard', 'today'];
+const MIN_REFETCH_MS = 5_000;
+const MAX_REFETCH_MS = 30 * 60_000;
 
-export function useTodayDashboard() {
+/**
+ * Milliseconds until something on Today changes by itself: an open plan block
+ * ends (it becomes missed) or the local day rolls over. False without data.
+ * The wait is measured from the current moment, not from `data.now`: TanStack
+ * restarts the timer on refocus with data that may be old. A boundary that
+ * passed meanwhile gives the 5 s minimum.
+ */
+export function nextTodayRefetchMs(
+  data: DashboardTodayDto | undefined,
+  dataUpdatedAt: number = Date.now(),
+  nowMs: number = Date.now(),
+): number | false {
+  if (!data) return false;
+  const dataNow = Date.parse(data.now);
+  const current = dataNow + Math.max(0, nowMs - dataUpdatedAt);
+  const boundaries: number[] = [];
+  // shortcut: a midnight not after data.now is ignored (zonedDateTimeToUtc in local-data/time.ts returns
+  // an hour-early start of day in zones that jump forward at midnight, e.g. America/Santiago); remove when fixed.
+  const midnight = Date.parse(startOfLocalDay(addDays(data.date, 1), data.timezone));
+  if (midnight > dataNow) boundaries.push(midnight);
+  for (const item of data.plan) {
+    const end = Date.parse(item.endsAt);
+    if (item.state === 'open' && end > dataNow) boundaries.push(end);
+  }
+  const wait = Math.min(...boundaries) - current + 1_000;
+  return Math.min(MAX_REFETCH_MS, Math.max(MIN_REFETCH_MS, wait));
+}
+
+/** Only the focused Today screen (`live`) rereads on its own; other screens use the plain query. */
+export function useTodayDashboard(options?: { live?: boolean }) {
+  const live = options?.live ?? false;
   return useQuery({
     queryKey: TODAY_KEY,
     queryFn: () => withLocalData(loadTodayDashboard),
+    refetchInterval: live ? (query) => nextTodayRefetchMs(query.state.data, query.state.dataUpdatedAt) : false,
   });
 }
 

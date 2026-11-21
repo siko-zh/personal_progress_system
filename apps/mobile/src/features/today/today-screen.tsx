@@ -1,7 +1,8 @@
-import { t, useTranslation, systemMessage, errorMessage, currentLocaleTag } from '@/lib/i18n';
+import { t, useTranslation, systemMessage, errorMessage, currentLocaleTag, formatMinutes as formatMinutesLabel } from '@/lib/i18n';
 import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useIsFocused, useRouter, type Href } from 'expo-router';
 
 import { Button } from '@/components/ui/button';
 import { ErrorView } from '@/components/ui/states';
@@ -9,11 +10,11 @@ import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Screen } from '@/components/ui/screen';
 import { ThemedText } from '@/components/themed-text';
 import {
-  CurrentActionCard,
   EmptyState,
   HabitRow,
   MomentumLine,
-  ProgressRail,
+  NowCard,
+  PlanRow,
   SectionHeader,
   TrackTag,
 } from '@/components/design';
@@ -24,8 +25,10 @@ import { SecondaryActionRow, TodayPlanningActions } from '@/features/planning/to
 import { useTheme } from '@/hooks/use-theme';
 import { formatElapsed, useElapsedSeconds } from '@/lib/elapsed';
 import { hapticCommit, hapticSuccess } from '@/lib/haptics';
+import { useNowMs } from '@/lib/now';
 import { useLogHabitEntry, useUndoHabitEntry } from '@/features/habits/use-habits';
 import { useProfile } from '@/features/profile/use-profile';
+import { chooseNow } from './day-plan';
 import { habitProgressLabel } from './habit-progress';
 import { MissedActionsSection } from './missed-actions-section';
 import {
@@ -34,10 +37,21 @@ import {
   type StartSessionTarget,
 } from './use-today';
 import type { TrackColorKey } from '@/local-data/track-colors';
-import type { ActiveSessionDto, TaskDto, TodayHabitDto } from './types';
+import type { ActiveSessionDto, PlanItemDto, TaskDto, TodayHabitDto } from './types';
 
 /** The running session as Today's one primary action, with its focus time ticking. */
-function RunningSessionCard({ session, completeParams }: { session: NonNullable<ActiveSessionDto>; completeParams: string }) {
+function RunningSessionCard({
+  session,
+  completeParams,
+  track,
+  time,
+}: {
+  session: NonNullable<ActiveSessionDto>;
+  completeParams: string;
+  track?: TaskTrack;
+  /** Start time when the card sits in the plan grid. */
+  time?: string;
+}) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const router = useRouter();
@@ -48,31 +62,22 @@ function RunningSessionCard({ session, completeParams }: { session: NonNullable<
     (session.focusedSeconds ?? 0) +
     (!paused && (session.currentPhase ?? 'FOCUS') === 'FOCUS' ? segmentSeconds : 0);
   return (
-    <CurrentActionCard
+    <NowCard
       eyebrow={t("In progress")}
       title={session.title ?? session.habitTitle ?? session.taskTitle ?? t("Session")}
-      contribution={session.goalTitle ? `→ ${session.goalTitle}` : null}
+      track={track ? { name: track.title, color: track.color } : null}
+      contribution={session.goalTitle && !track ? `→ ${session.goalTitle}` : null}
       onContributionPress={
         session.goalId ? () => router.push(`/goals?goalId=${session.goalId}` as Href) : undefined
       }
       meta={paused ? t("Paused · {{0}}", formatElapsed(focused)) : t("Recording effort · {{0}}", formatElapsed(focused))}
-      action={
-        <Button
-          title={t("Continue")}
-          onPress={() => router.push('/session')}
-          testID="open-session-timer"
-          fullWidth
-        />
-      }
-      secondaryAction={
-        <Button
-          title={t("Finish & record result")}
-          variant="quiet"
-          size="sm"
-          onPress={() => router.push(`/complete?${completeParams}`)}
-          testID="stop-session"
-        />
-      }
+      action={{ title: t("Open focus"), onPress: () => router.push('/session'), testID: 'open-session-timer', play: true }}
+      secondaryAction={{
+        title: t("Finish & record result"),
+        onPress: () => router.push(`/complete?${completeParams}`),
+        testID: 'stop-session',
+      }}
+      time={time}
       testID="session-goal-block"
     />
   );
@@ -170,47 +175,29 @@ function habitStatusLabel(habit: TodayHabitDto): string | null {
   }
 }
 
-/** Quiet secondary list item — never competes with Current Action. */
 type TaskTrack = { title: string; color: TrackColorKey } | undefined;
 
-function TaskRow({
-  task,
-  track,
-  onStart,
-  starting,
-}: {
-  task: TaskDto;
-  track?: TaskTrack;
-  onStart: (target: StartSessionTarget) => void;
-  starting: boolean;
-}) {
-  "use no memo"; // Formatting helpers read the current language; do not cache their output.
-  useTranslation();
-  const meta = taskMeta(task);
+/** «Английский · 20 мин», «Spring Boot · минимум 15 мин»: a habit block carries its amount. */
+function planTitle(item: PlanItemDto): string {
+  if (item.habitId === null) return item.title;
+  const amount =
+    item.state === 'minimum' && item.minimumMinutes !== null
+      ? t('minimum {{0}}', formatMinutesLabel(item.minimumMinutes))
+      : item.minutes
+        ? formatMinutesLabel(item.minutes)
+        : null;
+  return amount ? `${item.title} · ${amount}` : item.title;
+}
 
-  return (
-    <View style={styles.taskRow}>
-      <View style={styles.taskInfo}>
-        <ThemedText variant="body" numberOfLines={1}>
-          {task.title}
-        </ThemedText>
-        {meta ? (
-          <ThemedText variant="caption" color="textTertiary">
-            {meta}
-          </ThemedText>
-        ) : null}
-        {track ? <TrackTag name={track.title} color={track.color} /> : null}
-      </View>
-      <Button
-        title={t("Start focus")}
-        variant="quiet"
-        size="sm"
-        onPress={() => onStart({ taskId: task.id })}
-        loading={starting}
-        testID={`start-task-${task.id}`}
-      />
-    </View>
-  );
+/** «45 мин · задача из трека»: the length and what kind of block it is. */
+function planMeta(item: PlanItemDto, track: boolean): string {
+  const length = formatMinutesLabel(Math.round((Date.parse(item.endsAt) - Date.parse(item.startsAt)) / 60_000));
+  if (item.habitId !== null) return t('{{0}} · habit', length);
+  return track ? t('{{0}} · task from a track', length) : t('{{0}} · task', length);
+}
+
+function planStateLabel(item: PlanItemDto): string {
+  return item.state === 'done' ? t('Done') : item.state === 'minimum' ? t('Minimum kept') : t('Not done yet');
 }
 
 function NeedsTimeRow({ task, track, onFindTime }: { task: TaskDto; track?: TaskTrack; onFindTime: () => void }) {
@@ -366,7 +353,8 @@ export function TodayScreen() {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const aiAvailable = useAiAssistantAvailable();
-  const dashboard = useTodayDashboard();
+  // Tabs stay mounted: only the visible Today rereads when a block's time passes.
+  const dashboard = useTodayDashboard({ live: useIsFocused() });
   const profile = useProfile();
   const startSession = useStartSession();
   const logEntry = useLogHabitEntry();
@@ -375,6 +363,16 @@ export function TodayScreen() {
   const recoveryPlan = useRecoveryPlan();
   const router = useRouter();
   const theme = useTheme();
+  // Ticks with the clock so Now and Next move on without a reload.
+  const nowMs = useNowMs(dashboard.data?.now, dashboard.dataUpdatedAt);
+  const [startError, setStartError] = useState<string | null>(null);
+  const hasSession = Boolean(dashboard.data?.activeSession);
+  // A start error is stale once the running session ends (state reset during render, not in an effect).
+  const [hadSession, setHadSession] = useState(hasSession);
+  if (hadSession !== hasSession) {
+    setHadSession(hasSession);
+    if (!hasSession) setStartError(null);
+  }
 
   if (dashboard.isPending) {
     return (
@@ -403,43 +401,74 @@ export function TodayScreen() {
   const trackOf = (task: TaskDto): TaskTrack => (task.goalId ? data.tracks[task.goalId] : undefined);
   const missedTasks = data.missedTasks ?? [];
   const missedIds = new Set(missedTasks.map((item) => item.task.id));
-  const completedTasks = data.todayTasks.filter((task) => task.status === 'COMPLETED');
-  // A missed action waits in its own section; Now/Next/Later are still ahead.
-  const openTasks = data.todayTasks.filter(
-    (task) => task.status !== 'COMPLETED' && !missedIds.has(task.id),
+  const plan = data.plan ?? [];
+  const planIds = new Set(plan.map((item) => item.taskId));
+  // Completed work outside the plan (no time of its own) keeps its list.
+  const completedTasks = data.todayTasks.filter((task) => task.status === 'COMPLETED' && !planIds.has(task.id));
+  // A task already under way keeps its place even when it was planned for another day.
+  const anytimeTasks = data.todayTasks.filter(
+    (task) =>
+      task.status !== 'COMPLETED' &&
+      !missedIds.has(task.id) &&
+      !planIds.has(task.id) &&
+      (task.scheduledStart === null || task.status === 'IN_PROGRESS'),
   );
-  const scheduledToday = openTasks
-    .filter(
-      (task): task is TaskDto & { scheduledStart: string } => task.scheduledStart !== null,
-    )
-    .sort((a, b) => a.scheduledStart.localeCompare(b.scheduledStart));
-  const anytimeTasks = openTasks.filter((task) => task.scheduledStart === null);
+  // A habit with a block in the plan or in the missed banner is not also offered as Now.
+  const plannedHabitIds = new Set(
+    [...plan.map((item) => item.habitId), ...missedTasks.map((item) => item.task.habitId)].filter(
+      (id): id is string => id !== null,
+    ),
+  );
+  const freeOpenHabits = openHabits.filter((habit) => !plannedHabitIds.has(habit.id));
   // After a break the first open recovery step leads, at its minimum (spec §7.2).
   const recoveryStep = !session && recoveryStatus.data?.active
-    ? (recoveryPlan.data?.items ?? []).find((item) => openHabits.some((habit) => habit.id === item.habitId)) ?? null
+    ? (recoveryPlan.data?.items ?? []).find((item) => freeOpenHabits.some((habit) => habit.id === item.habitId)) ?? null
     : null;
-  const recoveryHabit = recoveryStep ? (openHabits.find((habit) => habit.id === recoveryStep.habitId) ?? null) : null;
-  const focusTask = !session && !recoveryHabit ? (scheduledToday[0] ?? anytimeTasks[0] ?? null) : null;
-  const focusHabit = !session && !focusTask ? (recoveryHabit ?? openHabits[0] ?? null) : null;
+  const recoveryHabit = recoveryStep ? (freeOpenHabits.find((habit) => habit.id === recoveryStep.habitId) ?? null) : null;
+  const choice = chooseNow({
+    hasSession: Boolean(session),
+    recoveryHabit,
+    plan,
+    nowMs,
+    anytimeTask: anytimeTasks[0] ?? null,
+    openHabit: freeOpenHabits[0] ?? null,
+  });
+  // The running session takes the place of its own block in the plan.
+  const sessionItem = session
+    ? (plan.find((item) => item.state === 'open' && (item.taskId === session.taskId || (item.habitId !== null && item.habitId === session.habitId))) ??
+      plan.find((item) => item.taskId === session.taskId || (item.habitId !== null && item.habitId === session.habitId)) ??
+      null)
+    : null;
+  const focusTask = choice?.kind === 'anytime' ? choice.task : null;
+  const focusHabit = choice?.kind === 'recovery' || choice?.kind === 'habit' ? choice.habit : null;
+  const planFocus = choice?.kind === 'now' || choice?.kind === 'next' ? choice : null;
+  const cardTaskId = sessionItem?.taskId ?? planFocus?.item.taskId ?? null;
   const listedOpenHabits = openHabits.filter((habit) => habit.id !== focusHabit?.id);
-  // Later planned work is a plain list; busy and free time live in Calendar.
-  const nextTasks = scheduledToday.filter((task) => task.id !== focusTask?.id);
-  const needsTimeTasks = anytimeTasks.filter((task) => task.id !== focusTask?.id);
+  const needsTimeTasks = anytimeTasks.filter((task) => task.id !== focusTask?.id && task.id !== session?.taskId);
   const isEmptySystem =
     habits.length === 0 && data.todayTasks.length === 0 && missedTasks.length === 0 && !session;
   // A goal without actions (e.g. the onboarding direction) needs its first habit, not another goal.
   const firstGoal = isEmptySystem ? (data.activeGoals[0] ?? null) : null;
-  const hasFocal = Boolean(session || focusHabit || focusTask);
+  const hasFocal = choice !== null;
 
   const onStart = (target: StartSessionTarget) => {
+    // One session at a time: while one runs, every start leads back to it.
+    if (session) {
+      router.push('/session');
+      return;
+    }
     void hapticCommit();
-    startSession.mutate(target, { onSuccess: () => router.push('/session') });
+    setStartError(null);
+    startSession.mutate(target, {
+      onSuccess: () => {
+        setStartError(null);
+        router.push('/session');
+      },
+      onError: (error) => setStartError(error instanceof Error ? errorMessage(error) : t('Request failed')),
+    });
   };
 
-  const onStartHabit = (habitId: string) => {
-    void hapticCommit();
-    startSession.mutate({ habitId }, { onSuccess: () => router.push('/session') });
-  };
+  const onStartHabit = (habitId: string) => onStart({ habitId });
 
   const onMarkDone = (habit: TodayHabitDto) => {
     void hapticCommit();
@@ -550,43 +579,46 @@ export function TodayScreen() {
           testID="today-momentum"
         />
 
-        {session ? <RunningSessionCard session={session} completeParams={completeParams} /> : null}
+        {startError ? (
+          <ThemedText variant="small" color="statusError" accessibilityLiveRegion="polite" testID="today-start-error">
+            {startError}
+          </ThemedText>
+        ) : null}
 
-        {!session && focusTask ? (
-          <CurrentActionCard
-            eyebrow={t('Now')}
-            title={focusTask.title}
-            meta={taskMeta(focusTask)}
-            action={
-              <Button
-                title={t("Start focus")}
-                onPress={() => onStart({ taskId: focusTask.id })}
-                loading={startSession.isPending}
-                testID="current-action"
-                fullWidth
-              />
-            }
-            secondaryAction={
-              focusTask.scheduledStart === null ? (
-                <Button
-                  title={t('Find time')}
-                  variant="quiet"
-                  size="sm"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/planner/schedule',
-                      params: { taskId: focusTask.id, date: data.date },
-                    } as unknown as Href)
-                  }
-                  testID={`find-time-${focusTask.id}`}
-                />
-              ) : undefined
-            }
+        {session && !sessionItem ? (
+          <RunningSessionCard
+            session={session}
+            completeParams={completeParams}
+            track={session.goalId ? data.tracks[session.goalId] : undefined}
           />
         ) : null}
 
-        {!session && !focusTask && focusHabit ? (
-          <CurrentActionCard
+        {focusTask ? (
+          <NowCard
+            eyebrow={t('Now')}
+            title={focusTask.title}
+            meta={taskMeta(focusTask)}
+            action={{
+              title: t("Start focus"),
+              onPress: () => onStart({ taskId: focusTask.id }),
+              loading: startSession.isPending,
+              testID: 'current-action',
+              play: true,
+            }}
+            secondaryAction={{
+              title: t('Find time'),
+              onPress: () =>
+                router.push({
+                  pathname: '/planner/schedule',
+                  params: { taskId: focusTask.id, date: data.date },
+                } as unknown as Href),
+              testID: `find-time-${focusTask.id}`,
+            }}
+          />
+        ) : null}
+
+        {focusHabit ? (
+          <NowCard
             testID="today-now-habit"
             eyebrow={recoveryStep ? t("Recovery") : t("Now")}
             title={focusHabit.title}
@@ -594,68 +626,123 @@ export function TodayScreen() {
             onContributionPress={
               focusHabit.goalId ? () => router.push(`/goals?goalId=${focusHabit.goalId}` as Href) : undefined
             }
-            meta={
-              recoveryStep
-                ? `${recoveryStep.minutes}${t("m minimum")} · ${t("Your history stays intact.")}`
-                : progressLine(focusHabit)
-            }
-            progress={
-              focusHabit.measurementType === 'TIME' || focusHabit.measurementType === 'COUNT' ? (
-                <ProgressRail
-                  ratio={habitRatio(focusHabit)}
-                  height={10}
-                  testID="current-action-rail"
-                />
-              ) : null
-            }
+            meta={recoveryStep ? t("Your history stays intact.") : progressLine(focusHabit)}
             action={
-              habitCanDone(focusHabit) ? (
-                <Button
-                  title={t("Mark done")}
-                  onPress={() => onMarkDone(focusHabit)}
-                  loading={logEntry.isPending}
-                  testID={`habit-done-${focusHabit.id}`}
-                  fullWidth
-                />
-              ) : (
-                <Button
-                  title={t("Start focus")}
-                  onPress={() => onStart({ habitId: focusHabit.id, plannedMinutes: recoveryStep?.minutes })}
-                  loading={startSession.isPending}
-                  testID="current-action"
-                  fullWidth
-                />
-              )
+              recoveryStep
+                ? {
+                    title: t("Do the minimum · {{0}} min", recoveryStep.minutes),
+                    onPress: () => onStart({ habitId: focusHabit.id, plannedMinutes: recoveryStep.minutes }),
+                    loading: startSession.isPending,
+                    testID: 'current-action',
+                    play: true,
+                  }
+                : habitCanDone(focusHabit)
+                  ? {
+                      title: t("Mark done"),
+                      onPress: () => onMarkDone(focusHabit),
+                      loading: logEntry.isPending,
+                      testID: `habit-done-${focusHabit.id}`,
+                    }
+                  : {
+                      title: t("Start focus"),
+                      onPress: () => onStart({ habitId: focusHabit.id }),
+                      loading: startSession.isPending,
+                      testID: 'current-action',
+                      play: true,
+                    }
             }
-            secondaryAction={
-              <Button
-                title={habitCanMinimum(focusHabit) ? t("Mark minimum") : t("Skip for today")}
-                variant={habitCanMinimum(focusHabit) ? "quiet" : "ghost"}
-                size="sm"
-                onPress={() =>
-                  habitCanMinimum(focusHabit)
-                    ? onMarkMinimum(focusHabit)
-                    : router.push(`/habits/${focusHabit.id}/skip`)
-                }
-                testID="current-action-secondary"
-              />
-            }
+            secondaryAction={{
+              title: habitCanMinimum(focusHabit) ? t("Mark minimum") : t("Skip for today"),
+              onPress: () =>
+                habitCanMinimum(focusHabit)
+                  ? onMarkMinimum(focusHabit)
+                  : router.push(`/habits/${focusHabit.id}/skip`),
+              testID: 'current-action-secondary',
+            }}
           />
         ) : null}
 
-        <MissedActionsSection
-          items={missedTasks}
-          today={data.date}
-          onStart={onStart}
-          starting={startSession.isPending}
-        />
+        {plan.length > 0 || missedTasks.length > 0 ? (
+          <View style={styles.group}>
+            {plan.length > 0 ? (
+              <View testID="today-plan">
+                <SectionHeader
+                  title={t('Plan for today')}
+                  meta={t('{{0}} of {{1}} completed', data.planDone, data.planTotal)}
+                />
+              </View>
+            ) : null}
 
-        {nextTasks.length > 0 ? (
-          <View style={styles.group} testID="today-next">
-            <SectionHeader title={t("Next")} />
-            {nextTasks.map((task) => (
-              <TaskRow key={task.id} task={task} track={trackOf(task)} onStart={onStart} starting={startSession.isPending} />
-            ))}
+            <MissedActionsSection
+              items={missedTasks}
+              today={data.date}
+              onStart={onStart}
+              starting={startSession.isPending}
+            />
+
+            {plan.length > 0 ? (
+              <View testID="today-plan-grid">
+                {plan.map((item, index) => {
+                  const track = item.trackTitle && item.trackColor ? { name: item.trackTitle, color: item.trackColor } : null;
+                  if (item === sessionItem && session) {
+                    return (
+                      <RunningSessionCard
+                        key={item.taskId}
+                        session={session}
+                        completeParams={completeParams}
+                        track={session.goalId ? data.tracks[session.goalId] : undefined}
+                        time={item.startLabel}
+                      />
+                    );
+                  }
+                  if (planFocus && item.taskId === planFocus.item.taskId) {
+                    return (
+                      <NowCard
+                        key={item.taskId}
+                        testID="today-now-task"
+                        time={item.startLabel}
+                        eyebrow={
+                          planFocus.kind === 'now'
+                            ? t('Now · until {{0}}', item.endLabel)
+                            : t('In {{0}}', formatMinutesLabel(planFocus.minutes))
+                        }
+                        title={item.title}
+                        meta={planMeta(item, track !== null)}
+                        track={track}
+                        action={{
+                          title: t('Start focus'),
+                          onPress: () => onStart({ taskId: item.taskId }),
+                          loading: startSession.isPending,
+                          testID: 'current-action',
+                          play: true,
+                        }}
+                      />
+                    );
+                  }
+                  return (
+                    <PlanRow
+                      key={item.taskId}
+                      testID={`plan-row-${item.taskId}`}
+                      time={item.startLabel}
+                      title={planTitle(item)}
+                      state={item.state}
+                      stateLabel={planStateLabel(item)}
+                      hint={session ? t('Opens the running focus') : t('Starts focus')}
+                      track={track}
+                      // One session at a time: while one runs, a row leads back to it.
+                      onPress={
+                        item.state === 'done'
+                          ? undefined
+                          : session
+                            ? () => router.push('/session')
+                            : () => onStart({ taskId: item.taskId })
+                      }
+                      isLast={index === plan.length - 1 || plan[index + 1].taskId === cardTaskId}
+                    />
+                  );
+                })}
+              </View>
+            ) : null}
           </View>
         ) : null}
 

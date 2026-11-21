@@ -15,6 +15,7 @@ import { TodayScreen } from './today-screen';
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: jest.fn() }),
+  useIsFocused: () => true,
 }));
 
 const NOW = '2026-09-22T09:30:00.000Z';
@@ -140,7 +141,8 @@ describe('TodayScreen', () => {
     const { findByText, findByTestId } = await renderWithClient(<TodayScreen />);
 
     expect(await findByText('Темп')).toBeOnTheScreen();
-    expect(await findByText('Сейчас')).toBeOnTheScreen();
+    // The 10:00 task starts in 30 minutes, so it is the next step.
+    expect(await findByText('Через 30 мин')).toBeOnTheScreen();
     expect(await findByText('Today')).toBeOnTheScreen();
     expect(await findByText('Progress')).toBeOnTheScreen();
     expect(await findByText('0 / 60 мин')).toBeOnTheScreen();
@@ -449,8 +451,11 @@ describe('TodayScreen', () => {
 
     const { findByText, findByTestId } = await renderWithClient(<TodayScreen />);
 
-    expect(await findByText('Now')).toBeOnTheScreen();
-    expect(await findByTestId('today-next')).toHaveTextContent(/Review Spring Security/);
+    // 09:30: the Kafka task (10:00) is next; the later task is a plan row, not a card.
+    expect(await findByText('In 30m')).toBeOnTheScreen();
+    expect(await findByText('0 of 2 completed')).toBeOnTheScreen();
+    expect(await findByTestId('today-now-task')).toHaveTextContent(/Kafka consumer/);
+    expect(await findByTestId('plan-row-task-next')).toHaveTextContent(/Review Spring Security/);
     expect(await findByTestId('needs-time')).toBeOnTheScreen();
     expect(await findByText('Write project notes')).toBeOnTheScreen();
     expect(await findByTestId('completed-task-task-done')).toBeOnTheScreen();
@@ -481,6 +486,8 @@ describe('TodayScreen', () => {
 
     const { findByTestId, findByText, queryByTestId } = await renderWithClient(<TodayScreen />);
 
+    expect(await findByTestId('today-missed')).toHaveTextContent(/^Missed today: Write report/);
+    await act(async () => fireEvent.press(await findByTestId('missed-toggle')));
     expect(await findByTestId('missed-task-missed')).toHaveTextContent(/Write report/);
     expect(await findByText('Planned for 08:00–08:30')).toBeOnTheScreen();
     // Not offered as Now: the habit stays the one primary action.
@@ -517,6 +524,8 @@ describe('TodayScreen', () => {
 
     const { findByTestId, findByText, queryByTestId } = await renderWithClient(<TodayScreen />);
 
+    expect(await findByTestId('today-missed')).toHaveTextContent(/^Missed yesterday: Mock interview/);
+    await act(async () => fireEvent.press(await findByTestId('missed-toggle')));
     expect(await findByText('Yesterday · 16:00–17:00')).toBeOnTheScreen();
     // No free time is set, so there is nowhere to move it to.
     expect(queryByTestId('missed-later-task-missed')).toBeNull();
@@ -549,9 +558,9 @@ describe('TodayScreen', () => {
     const { findByTestId, getAllByText, queryByTestId } = await renderWithClient(<TodayScreen />);
 
     const now = await findByTestId('today-now-habit');
-    expect(now).toHaveTextContent(/Recovery.*Study Spring Boot.*20m minimum · Your history stays intact\./);
-    // The scheduled task waits under Next; the habit is not listed twice.
-    expect(await findByTestId('today-next')).toHaveTextContent(/Kafka consumer/);
+    expect(now).toHaveTextContent(/Recovery.*Study Spring Boot.*Your history stays intact\..*Do the minimum · 20 min/);
+    // The scheduled task waits in the plan; the habit is not listed twice.
+    expect(await findByTestId('plan-row-task-1')).toHaveTextContent(/Kafka consumer/);
     expect(getAllByText('Study Spring Boot')).toHaveLength(1);
     expect(queryByTestId('recovery-card')).toBeNull();
 
@@ -561,6 +570,279 @@ describe('TodayScreen', () => {
       habitId: 'habit-1',
       plannedMinutes: 20,
     });
+  });
+
+  it('makes the block the clock is in the Now card, until its end', async () => {
+    const data = await seedToday({ habit: false, scheduledTask: false });
+    data.useIds('task-now');
+    await data.repositories.planning.createTask({
+      title: 'Write report',
+      goalId: 'goal-1',
+      scheduledStart: '2026-09-22T09:00:00.000Z',
+      scheduledEnd: '2026-09-22T10:00:00.000Z',
+    });
+
+    const { findByTestId, findByText } = await renderWithClient(<TodayScreen />);
+
+    const now = await findByTestId('today-now-task');
+    expect(now).toHaveTextContent(/Now · until 10:00.*Write report/);
+    expect(await findByText('0 of 1 completed')).toBeOnTheScreen();
+    fireEvent.press(await findByTestId('current-action'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/session'));
+  });
+
+  it('does not keep a morning task as Now in the evening', async () => {
+    const data = await setupTestLocalData({ now: '2026-09-22T20:00:00.000Z' });
+    const { planning } = data.repositories;
+    data.useIds('habit-1', 'task-am', 'task-pm');
+    await planning.createHabit({ title: 'Read', measurementType: 'BOOLEAN', frequencyType: 'DAILY' });
+    await planning.createTask({
+      title: 'Morning run',
+      scheduledStart: '2026-09-22T07:00:00.000Z',
+      scheduledEnd: '2026-09-22T08:00:00.000Z',
+    });
+    await planning.updateTask('task-am', { status: 'COMPLETED' });
+    await planning.createTask({
+      title: 'Lunch call',
+      scheduledStart: '2026-09-22T12:00:00.000Z',
+      scheduledEnd: '2026-09-22T13:00:00.000Z',
+    });
+
+    const { findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+
+    // Nothing in the plan is current or ahead: the open habit takes the card.
+    expect(await findByTestId('today-now-habit')).toHaveTextContent(/Read/);
+    expect(queryByTestId('today-now-task')).toBeNull();
+    expect(await findByTestId('plan-row-task-am')).toBeOnTheScreen();
+  });
+
+  it('shows a habit block with its amount and a kept minimum as settled', async () => {
+    const data = await seedToday({ scheduledTask: false });
+    data.useIds('task-habit');
+    await data.repositories.planning.createTask({
+      title: 'Study Spring Boot',
+      habitId: 'habit-1',
+      goalId: 'goal-1',
+      estimatedMinutes: 60,
+      scheduledStart: '2026-09-22T18:00:00.000Z',
+      scheduledEnd: '2026-09-22T19:00:00.000Z',
+    });
+    await data.repositories.tracking.upsertHabitEntry({
+      habitId: 'habit-1',
+      localDate: '2026-09-22',
+      status: 'MINIMUM',
+      value: 20,
+    });
+
+    const { findByTestId, findByText } = await renderWithClient(<TodayScreen />);
+
+    const row = await findByTestId('plan-row-task-habit');
+    expect(row).toHaveTextContent(/Study Spring Boot · minimum 20m/);
+    expect(row).toHaveProp('accessibilityLabel', expect.stringContaining('Minimum kept'));
+    expect(await findByText('1 of 1 completed')).toBeOnTheScreen();
+  });
+
+  it('folds several missed actions into one count and reveals the options', async () => {
+    const data = await seedToday({ habit: false, scheduledTask: false });
+    data.useIds('task-a', 'task-b');
+    for (const title of ['Mock interview', 'Read chapter']) {
+      await data.repositories.planning.createTask({
+        title,
+        scheduledStart: '2026-09-21T16:00:00.000Z',
+        scheduledEnd: '2026-09-21T17:00:00.000Z',
+      });
+    }
+
+    const { findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+
+    expect(await findByTestId('today-missed')).toHaveTextContent(/^Missed this week: 2/);
+    expect(queryByTestId('missed-skip-task-a')).toBeNull();
+    await act(async () => fireEvent.press(await findByTestId('missed-toggle')));
+    expect(await findByTestId('missed-skip-task-a')).toBeOnTheScreen();
+    expect(await findByTestId('missed-skip-task-b')).toBeOnTheScreen();
+  });
+
+  it('shows a running session as the card with Open focus', async () => {
+    const data = await seedToday();
+    await data.repositories.tracking.startSession({ habitId: 'habit-1' });
+
+    const { findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+
+    expect(await findByTestId('open-session-timer')).toHaveTextContent(/Open focus/);
+    expect(await findByTestId('stop-session')).toBeOnTheScreen();
+    // The plan's own Now card steps aside while a session runs.
+    expect(queryByTestId('today-now-task')).toBeNull();
+  });
+
+  it('moves Now to Next to missed as the clock ticks, without a reload', async () => {
+    jest.useFakeTimers({
+      now: new Date(NOW),
+      doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'queueMicrotask', 'performance', 'hrtime'],
+    });
+    try {
+      const data = await seedToday({ habit: false });
+      const { findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+
+      // 09:30: the 10:00 task is next.
+      expect(await findByTestId('today-now-task')).toHaveTextContent(/In 30m.*Kafka consumer/);
+
+      data.advanceMinutes(40);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(40 * 60_000);
+      });
+      // 10:10: it is running now.
+      await waitFor(() => expect(queryByTestId('today-now-task')).toHaveTextContent(/Now · until 11:30/));
+
+      data.advanceMinutes(100);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(100 * 60_000);
+      });
+      // 11:50: its time passed with no work recorded.
+      await waitFor(() => expect(queryByTestId('today-missed')).toHaveTextContent(/^Missed today: Kafka consumer/));
+      expect(queryByTestId('today-now-task')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('shows the running session in the plan grid in place of its block, and routes other rows to it', async () => {
+    const data = await seedToday({ scheduledTask: false });
+    data.useIds('task-habit', 'task-other');
+    const { planning, tracking } = data.repositories;
+    await planning.createTask({
+      title: 'Study Spring Boot',
+      habitId: 'habit-1',
+      goalId: 'goal-1',
+      scheduledStart: '2026-09-22T09:00:00.000Z',
+      scheduledEnd: '2026-09-22T10:00:00.000Z',
+    });
+    await planning.createTask({
+      title: 'Evening read',
+      scheduledStart: '2026-09-22T18:00:00.000Z',
+      scheduledEnd: '2026-09-22T19:00:00.000Z',
+    });
+    const session = await tracking.startSession({ habitId: 'habit-1' });
+
+    const { findByTestId, queryAllByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+
+    const grid = await findByTestId('today-plan-grid');
+    expect(within(grid).getByTestId('session-goal-block')).toBeOnTheScreen();
+    expect(within(grid).getByTestId('open-session-timer')).toHaveTextContent(/Open focus/);
+    // One card for the session, not a second one above the plan; the block is not a row as well.
+    expect(queryAllByTestId('session-goal-block')).toHaveLength(1);
+    expect(queryByTestId('plan-row-task-habit')).toBeNull();
+
+    const row = await findByTestId('plan-row-task-other');
+    expect(row).toHaveProp('accessibilityHint', 'Opens the running focus');
+    await act(async () => fireEvent.press(row));
+    expect(mockPush).toHaveBeenCalledWith('/session');
+    expect((await tracking.listSessions()).map((item) => item.id)).toEqual([session.id]);
+  });
+
+  it('leads any start back to the running session instead of starting another', async () => {
+    const data = await seedToday({ scheduledTask: false });
+    data.useIds('habit-2');
+    await data.repositories.planning.createHabit({
+      title: 'Read',
+      goalId: 'goal-1',
+      measurementType: 'TIME',
+      frequencyType: 'DAILY',
+      normalTarget: 30,
+      minimumTarget: 10,
+      targetUnit: 'MINUTES',
+    });
+    const { tracking } = data.repositories;
+    const session = await tracking.startSession({ habitId: 'habit-1' });
+
+    const { findByTestId } = await renderWithClient(<TodayScreen />);
+
+    await act(async () => fireEvent.press(await findByTestId('habit-start-habit-2')));
+    expect(mockPush).toHaveBeenCalledWith('/session');
+    expect((await tracking.listSessions()).map((item) => item.id)).toEqual([session.id]);
+  });
+
+  it('keeps the standalone session card when no block of the plan matches', async () => {
+    const data = await seedToday();
+    await data.repositories.tracking.startSession({ habitId: 'habit-1' });
+
+    const { findByTestId } = await renderWithClient(<TodayScreen />);
+
+    const card = await findByTestId('session-goal-block');
+    expect(within(await findByTestId('today-plan-grid')).queryByTestId('session-goal-block')).toBeNull();
+    expect(card).toBeOnTheScreen();
+  });
+
+  it('does not offer a habit as Now when it already has a block in the plan or the missed banner', async () => {
+    const data = await setupTestLocalData({ now: '2026-09-22T20:00:00.000Z' });
+    const { planning } = data.repositories;
+    data.useIds('habit-read', 'habit-write', 'task-read');
+    await planning.createHabit({ title: 'Read', measurementType: 'BOOLEAN', frequencyType: 'DAILY' });
+    await planning.createHabit({ title: 'Write', measurementType: 'BOOLEAN', frequencyType: 'DAILY' });
+    await planning.createTask({
+      title: 'Read',
+      habitId: 'habit-read',
+      scheduledStart: '2026-09-22T07:00:00.000Z',
+      scheduledEnd: '2026-09-22T08:00:00.000Z',
+    });
+
+    const { findByTestId } = await renderWithClient(<TodayScreen />);
+
+    expect(await findByTestId('today-missed')).toHaveTextContent(/Missed today: Read/);
+    expect(await findByTestId('today-now-habit')).toHaveTextContent(/Write/);
+    expect(await findByTestId('today-now-habit')).not.toHaveTextContent(/Read/);
+  });
+
+  it('keeps a task under way that was planned for another day with the work without a time', async () => {
+    const data = await seedToday({ habit: false, scheduledTask: false });
+    data.useIds('task-old');
+    await data.repositories.planning.createTask({
+      title: 'Carry-over task',
+      scheduledStart: '2026-09-20T10:00:00.000Z',
+      scheduledEnd: '2026-09-20T11:00:00.000Z',
+    });
+    await data.repositories.planning.updateTask('task-old', { status: 'IN_PROGRESS' });
+
+    const { findByTestId, findByText } = await renderWithClient(<TodayScreen />);
+
+    expect(await findByText('Carry-over task')).toBeOnTheScreen();
+    expect(await findByTestId('current-action')).toBeOnTheScreen();
+  });
+
+  it('gives a habit block minutes only for time habits', async () => {
+    const data = await seedToday({ habit: false, scheduledTask: false });
+    data.useIds('habit-time', 'habit-count', 'task-time', 'task-count');
+    const { planning } = data.repositories;
+    await planning.createHabit({
+      title: 'Study',
+      measurementType: 'TIME',
+      frequencyType: 'DAILY',
+      normalTarget: 60,
+      minimumTarget: 20,
+      targetUnit: 'MINUTES',
+    });
+    await planning.createHabit({
+      title: 'LeetCode',
+      measurementType: 'COUNT',
+      frequencyType: 'DAILY',
+      normalTarget: 2,
+      minimumTarget: 1,
+      targetUnit: 'TIMES',
+    });
+    for (const [title, habitId, hour] of [['Study', 'habit-time', 14], ['LeetCode', 'habit-count', 16]] as const) {
+      await planning.createTask({
+        title,
+        habitId,
+        scheduledStart: `2026-09-22T${hour}:00:00.000Z`,
+        scheduledEnd: `2026-09-22T${hour}:30:00.000Z`,
+      });
+    }
+
+    const dashboard = await loadTodayDashboard(data);
+
+    expect(dashboard.plan.map((item) => [item.title, item.minimumMinutes])).toEqual([
+      ['Study', 20],
+      ['LeetCode', null],
+    ]);
   });
 
   it('shows a skeleton while the local database opens', async () => {

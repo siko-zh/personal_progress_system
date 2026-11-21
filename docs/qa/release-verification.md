@@ -52,7 +52,7 @@ visual set.
 
 | ID | Scenario | Required evidence | Status |
 | --- | --- | --- | --- |
-| A | Today populated | Now, Next, Later, needs-time, habits and recovery hierarchy | PENDING |
+| A | Today populated | time-ordered plan with the Now card, missed banner, habits, needs-time and recovery hierarchy | PENDING |
 | B | Today empty/loading/error | skeleton, fresh-account actions, failed request and retry | PENDING |
 | C | Quick Add | task, habit, manual log and modal dismissal | PENDING |
 | D | Focus | simple timer and Pomodoro setup, running and background/foreground | PENDING |

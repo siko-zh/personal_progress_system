@@ -69,7 +69,8 @@ describe('design primitives', () => {
     const { findByTestId } = await render(
       <CurrentActionCard
         title="Study Spring Boot"
-        action={<Chip label="Start" tone="accent" testID="cta" />}
+        eyebrow="Now"
+        action={{ title: 'Start', onPress: () => undefined, testID: 'cta' }}
         testID="action"
       />,
     );

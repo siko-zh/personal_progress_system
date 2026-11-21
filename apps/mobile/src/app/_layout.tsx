@@ -2,10 +2,10 @@ import { t, useTranslation } from '@/lib/i18n';
 import '@/global.css';
 
 import { useEffect } from 'react';
-import { StyleSheet } from 'react-native';
+import { AppState, Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { PageTitle } from '@/components/page-title';
 import { ErrorView, LoadingView } from '@/components/ui/states';
@@ -17,6 +17,14 @@ import { useAiSettingsStore } from '@/store/ai-settings';
 import { useResolvedScheme, useThemeStore } from '@/store/theme';
 
 const queryClient = new QueryClient();
+
+// On native there is no window focus: foregrounding the app is the focus event (web keeps its default).
+if (Platform.OS !== 'web') {
+  focusManager.setEventListener((handleFocus) => {
+    const sub = AppState.addEventListener('change', (state) => handleFocus(state === 'active'));
+    return () => sub.remove();
+  });
+}
 
 const TABS_SCREEN_OPTIONS = { headerShown: false } as const;
 const MODALS_SCREEN_OPTIONS = { headerShown: false } as const;
