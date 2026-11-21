@@ -163,6 +163,15 @@ export async function loadTodayDashboard(context: LocalDataContext): Promise<Das
   });
   const tracks = Object.fromEntries(goals.map((goal) => [goal.id, { title: goal.title, color: goal.color }]));
   const todayTasks = newestFirst(sources.tasks.filter((task) => isTodayTask(task, today, timezone)));
+  const habitsToday = todayHabits(
+    sources.habits,
+    goals,
+    sources.areas,
+    todaysSessions,
+    todaysEntries,
+    today,
+    sources.entries,
+  );
   const plan = buildDayPlan({
     tasks: todayTasks,
     entries: todaysEntries,
@@ -174,6 +183,8 @@ export async function loadTodayDashboard(context: LocalDataContext): Promise<Das
     missedIds: new Set(missedTasks.map((item) => item.task.id)),
     today,
     timezone,
+    habits: habitsToday,
+    sessions: todaysSessions,
   });
 
   return {
@@ -191,15 +202,7 @@ export async function loadTodayDashboard(context: LocalDataContext): Promise<Das
     },
     todayTasks,
     missedTasks,
-    todayHabits: todayHabits(
-      sources.habits,
-      goals,
-      sources.areas,
-      todaysSessions,
-      todaysEntries,
-      today,
-      sources.entries,
-    ),
+    todayHabits: habitsToday,
     activeGoals: goals
       .filter((goal) => goal.status === 'ACTIVE')
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))

@@ -68,6 +68,8 @@ export type PlanItemState = 'open' | 'minimum' | 'done';
 /** One block of today's plan: a task, or a habit placed in time (a task with `habitId`). */
 export type PlanItemDto = {
   taskId: string;
+  /** Work logged without a block: a settled row, not a task; it cannot be started. */
+  synthetic?: boolean;
   habitId: string | null;
   title: string;
   startsAt: string;

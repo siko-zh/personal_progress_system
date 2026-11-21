@@ -102,8 +102,8 @@ export const ru: Record<string, string> = {
   'When you submit, this text is sent to the configured AI service. Your local database stays on this device.': 'После отправки этот текст передаётся настроенному ИИ-сервису. Локальная база остаётся на устройстве.',
   'Today': 'Сегодня', 'Statistics': 'Статистика', 'Calendar': 'Календарь', 'Progress': 'Прогресс',
   'Now': 'Сейчас', 'Next': 'Дальше', 'In progress': 'В работе', 'Continue': 'Продолжить',
-  'Find time': 'Найти время', 'Habits & small actions': 'Привычки и небольшие шаги',
-  'Needs a time': 'Нужно найти время', 'Completed': 'Выполнено',
+  'Find time': 'Найти время', 'Without a time in the plan': 'Без времени в плане', 'Without time: {{0}}': 'Без времени: {{0}}', '{{0}} more': 'Ещё {{0}}',
+  'Completed': 'Выполнено',
   'Analytics': 'Аналитика', 'Tracks': 'Треки', 'Profile': 'Профиль', 'Quick add': 'Быстро добавить',
   'Start now or put work on the plan.': 'Начните сейчас или добавьте работу в план.',
   'Start Focus Session': 'Начать фокус-сессию', 'Begin a simple timer': 'Запустить простой таймер',
@@ -245,8 +245,8 @@ export const ru: Record<string, string> = {
   'Skip break': 'Пропустить перерыв', 'Start break': 'Начать перерыв',
   'Finish & record result': 'Завершить и записать результат', 'Back to Today · timer keeps running': 'На экран «Сегодня» · таймер продолжит работу',
   'Good night': 'Доброй ночи', 'Good morning': 'Доброе утро', 'Good afternoon': 'Добрый день', 'Good evening': 'Добрый вечер',
-  'Not marked': 'Не отмечено', 'Done today': 'Сегодня выполнено', 'Minimum kept the pace': 'Минимум сохранил темп',
-  'Skipped · history intact': 'Пропущено · история сохранена', 'Mark done': 'Отметить выполнение', 'Planning': 'Планирование',
+  'Not marked': 'Не отмечено', 'Long press for actions': 'Долгое нажатие открывает действия',
+  'Mark done': 'Отметить выполнение', 'Planning': 'Планирование',
   'Where does important work fit?': 'Когда заняться важным?', 'Week': 'Неделя', '· keep building what matters': '· продолжайте двигаться к важному',
   'Open timer': 'Открыть таймер', 'What to do now': 'Что сделать сейчас', 'Mark minimum': 'Отметить минимум',
   'Skip for today': 'Пропустить сегодня', 'More habits': 'Другие привычки', "Today's habits": 'Привычки на сегодня',
@@ -294,8 +294,7 @@ export const ru: Record<string, string> = {
   // Contribution map (UIX002)
   'Less': 'Меньше', 'More': 'Больше',
   // Today: one primary action (UIX003)
-  'Plan and log': 'Планирование и записи', 'Add work you did without the timer': 'Работа, сделанная без таймера',
-  'Suggest times for habits that have none today': 'Подобрать время привычкам, у которых его сегодня нет',
+  'Add work you did without the timer': 'Работа, сделанная без таймера',
   'Recording effort · {{0}}': 'Идёт работа · {{0}}', 'Paused · {{0}}': 'На паузе · {{0}}',
   // Onboarding (UIX005)
   'Step {{0}} of {{1}}': 'Шаг {{0}} из {{1}}', 'Change': 'Изменить', 'City or timezone': 'Город или часовой пояс',

@@ -83,6 +83,7 @@ describe('TodayScreen', () => {
     expect(await findByTestId('log-work')).toBeOnTheScreen();
     // The week schedule lives in "+" and Profile, not on Today.
     expect(queryByTestId('planning-add-commitment')).toBeNull();
+    // Without free time there is no plan button at all; the way to set it is right above.
     expect(queryByTestId('plan-my-day')).toBeNull();
     expect(queryByTestId('today-capacity')).toBeNull();
 
@@ -128,6 +129,7 @@ describe('TodayScreen', () => {
     // Free windows and the schedule row are Calendar's, not Today's.
     expect(queryByTestId('planning-availability')).toBeNull();
     expect(queryByText(/available$/)).toBeNull();
+    // The button appears once the day's planning data is in.
     await act(async () => {
       fireEvent.press(await findByTestId('plan-my-day'));
     });
@@ -263,10 +265,14 @@ describe('TodayScreen', () => {
       durationMinutes: 62,
     });
 
-    const { findByText, queryByTestId } = await renderWithClient(<TodayScreen />);
+    const { findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
 
-    expect(await findByText('62 / 60 min')).toBeOnTheScreen();
-    expect(await findByText('Done today')).toBeOnTheScreen();
+    // Done without a block: no tile, a settled row in the plan at the time it was logged.
+    const row = await findByTestId('plan-row-habit:habit-1');
+    expect(row).toHaveTextContent(/08:00/);
+    expect(row).toHaveTextContent(/Study Spring Boot · 1h 2m/);
+    expect(row).toHaveProp('accessibilityLabel', expect.stringContaining('Done'));
+    expect(queryByTestId('habit-habit-1')).toBeNull();
     expect(queryByTestId('habit-done-habit-1')).toBeNull();
     expect(await data.repositories.tracking.listHabitEntries('habit-1')).toEqual([
       expect.objectContaining({ localDate: '2026-09-22', status: 'DONE', value: 62 }),
@@ -288,11 +294,12 @@ describe('TodayScreen', () => {
       durationMinutes: 31,
     });
 
-    const { findByText, queryByText } = await renderWithClient(<TodayScreen />);
+    const { findByTestId, queryByText } = await renderWithClient(<TodayScreen />);
 
-    expect(await findByText('31 / 60 min')).toBeOnTheScreen();
-    expect(await findByText('Minimum kept the pace')).toBeOnTheScreen();
-    expect(queryByText(/history intact/)).toBeNull();
+    const row = await findByTestId('plan-row-habit:habit-1');
+    expect(row).toHaveTextContent(/Study Spring Boot · 31m/);
+    expect(row).toHaveProp('accessibilityLabel', expect.stringContaining('Minimum kept'));
+    expect(queryByText('Skipped')).toBeNull();
     expect(await tracking.listHabitEntries('habit-1')).toEqual([
       expect.objectContaining({ status: 'MINIMUM', value: 31, skipReason: null }),
     ]);
@@ -315,7 +322,7 @@ describe('TodayScreen', () => {
 
     const { findByTestId, findByText, queryByText } = await renderWithClient(<TodayScreen />);
 
-    expect(await findByText(/history intact/)).toBeOnTheScreen();
+    expect(await findByText('Skipped')).toBeOnTheScreen();
     // A skip reads as a status, not as a dash for a missing value.
     expect(queryByText('–')).toBeNull();
     const undo = await findByTestId('habit-undo-skip-habit-1');
@@ -388,7 +395,8 @@ describe('TodayScreen', () => {
     const done = await findByTestId('habit-done-habit-count');
     await act(async () => fireEvent.press(done));
 
-    expect(await findByText('2 / 2 times')).toBeOnTheScreen();
+    // Marked without a slot: the work moves into the plan as a settled row.
+    expect(await findByTestId('plan-row-habit:habit-count')).toHaveTextContent(/LeetCode/);
     expect(await data.repositories.tracking.listHabitEntries('habit-count')).toEqual([
       expect.objectContaining({ status: 'DONE', value: 2 }),
     ]);
@@ -424,15 +432,15 @@ describe('TodayScreen', () => {
     });
     await planning.createTask({ title: 'Review PR comments', estimatedMinutes: 30 });
 
-    const { findByText, findByTestId } = await renderWithClient(<TodayScreen />);
+    const { findByText, findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
 
-    expect(await findByText('Study Spring Boot')).toBeOnTheScreen();
-    expect(await findByText('LeetCode drills')).toBeOnTheScreen();
-    expect(await findByText('Done today')).toBeOnTheScreen();
-    expect(await findByText('English listening')).toBeOnTheScreen();
-    expect(await findByText(/history intact/)).toBeOnTheScreen();
+    // The open and the skipped habit are tiles; the done one is a settled row in the plan.
+    expect(await findByTestId('habit-habit-1')).toHaveTextContent(/Study Spring Boot/);
+    expect(await findByTestId('plan-row-habit:habit-2')).toHaveTextContent(/LeetCode drills/);
+    expect(queryByTestId('habit-habit-2')).toBeNull();
+    expect(await findByTestId('habit-habit-3')).toHaveTextContent(/English listening/);
+    expect(await findByText('Skipped')).toBeOnTheScreen();
     expect(await findByText('Review PR comments')).toBeOnTheScreen();
-    expect(await findByText('Find time')).toBeOnTheScreen();
     expect(await findByTestId('current-action')).toBeOnTheScreen();
   });
 
@@ -756,6 +764,8 @@ describe('TodayScreen', () => {
 
     const { findByTestId } = await renderWithClient(<TodayScreen />);
 
+    const tile = await findByTestId('habit-habit-2');
+    await act(async () => fireEvent(tile, 'longPress'));
     await act(async () => fireEvent.press(await findByTestId('habit-start-habit-2')));
     expect(mockPush).toHaveBeenCalledWith('/session');
     expect((await tracking.listSessions()).map((item) => item.id)).toEqual([session.id]);
@@ -843,6 +853,179 @@ describe('TodayScreen', () => {
       ['Study', 20],
       ['LeetCode', null],
     ]);
+  });
+
+  describe('habits without a time', () => {
+    async function seedHabits(titles: string[], extra: (data: TestLocalData) => Promise<void> = async () => {}) {
+      const data = await setupTestLocalData({ now: NOW });
+      const { planning } = data.repositories;
+      for (const [index, title] of titles.entries()) {
+        data.useIds(`h${index}`);
+        await planning.createHabit({
+          title,
+          measurementType: 'COUNT',
+          frequencyType: 'DAILY',
+          normalTarget: 2,
+          minimumTarget: 1,
+          targetUnit: 'TIMES',
+        });
+      }
+      await extra(data);
+      return data;
+    }
+    // A planned task keeps the Now card off the habits.
+    const withBlock = async (data: TestLocalData) => {
+      data.useIds('task-block');
+      await data.repositories.planning.createTask({
+        title: 'Block',
+        scheduledStart: '2026-09-22T12:00:00.000Z',
+        scheduledEnd: '2026-09-22T13:00:00.000Z',
+      });
+    };
+
+    it('lists them as tiles under a counter with Russian plurals', async () => {
+      useLocaleStore.setState({ locale: 'ru' });
+      await seedHabits(['Шахматы', 'Чтение'], withBlock);
+      const { findByText, findByTestId } = await renderWithClient(<TodayScreen />);
+      expect(await findByText('Без времени в плане')).toBeOnTheScreen();
+      expect(await findByText('2 привычки')).toBeOnTheScreen();
+      expect(await findByTestId('habit-h0')).toBeOnTheScreen();
+      expect(await findByTestId('habit-h1')).toBeOnTheScreen();
+    });
+
+    it('shows four tiles and expands the rest with «more»', async () => {
+      await seedHabits(['A', 'B', 'C', 'D', 'E', 'F'], withBlock);
+      const { findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+      // Newest first: F, E, D, C show; B and A wait.
+      expect(await findByTestId('habit-h5')).toBeOnTheScreen();
+      expect(queryByTestId('habit-h1')).toBeNull();
+      const more = await findByTestId('habit-tiles-more');
+      expect(more).toHaveProp('accessibilityLabel', '2 more');
+      await act(async () => fireEvent.press(more));
+      expect(await findByTestId('habit-h0')).toBeOnTheScreen();
+      expect(queryByTestId('habit-tiles-more')).toBeNull();
+    });
+
+    it('shows a habit with a block only in the plan, and hides the section when all are placed', async () => {
+      await seedHabits(['Read', 'Write'], async (seed) => {
+        for (const [id, habit, start] of [['task-read', 'h0', '12:00'], ['task-write', 'h1', '14:00']]) {
+          seed.useIds(id);
+          await seed.repositories.planning.createTask({
+            title: id,
+            habitId: habit,
+            scheduledStart: `2026-09-22T${start}:00.000Z`,
+            scheduledEnd: `2026-09-22T${start.slice(0, 2)}:30:00.000Z`,
+          });
+        }
+      });
+      const { findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+      expect(await findByTestId('plan-row-task-write')).toBeOnTheScreen();
+      expect(queryByTestId('habit-h0')).toBeNull();
+      expect(queryByTestId('habit-h1')).toBeNull();
+      expect(queryByTestId('today-untimed')).toBeNull();
+    });
+
+    it('reaches Start, Done, Minimum and Skip by long press and by accessibility actions', async () => {
+      const data = await seedHabits(['LeetCode'], withBlock);
+      const { findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+      const tile = await findByTestId('habit-h0');
+      expect(tile.props.accessibilityActions.map((action: { name: string }) => action.name)).toEqual(['done', 'minimum', 'skip', 'find-time']);
+      expect(tile.props.accessibilityHint).toBe('Long press for actions');
+      await act(async () => fireEvent(tile, 'accessibilityAction', { nativeEvent: { actionName: 'find-time' } }));
+      expect(mockPush).toHaveBeenCalledWith(
+        expect.objectContaining({ pathname: '/planner/schedule', params: { habitId: 'h0', date: '2026-09-22' } }),
+      );
+      await act(async () => fireEvent(tile, 'longPress'));
+      expect(await findByTestId('habit-minimum-h0')).toBeOnTheScreen();
+      expect(await findByTestId('habit-skip-h0')).toBeOnTheScreen();
+      await act(async () => fireEvent.press(await findByTestId('habit-done-h0')));
+      expect(queryByTestId('habit-actions-h0')).toBeNull();
+      expect(await findByTestId('plan-row-habit:h0')).toBeOnTheScreen();
+      expect(await data.repositories.tracking.listHabitEntries('h0')).toEqual([
+        expect.objectContaining({ status: 'DONE' }),
+      ]);
+    });
+
+    it('gives a habit whose block was missed yesterday its tile today', async () => {
+      await seedHabits(['Read'], async (seed) => {
+        await withBlock(seed);
+        seed.useIds('task-old');
+        await seed.repositories.planning.createTask({
+          title: 'Yesterday block',
+          habitId: 'h0',
+          scheduledStart: '2026-09-21T10:00:00.000Z',
+          scheduledEnd: '2026-09-21T10:30:00.000Z',
+        });
+      });
+      const { findByTestId } = await renderWithClient(<TodayScreen />);
+      expect(await findByTestId('habit-h0')).toBeOnTheScreen();
+    });
+
+    it('does not start anything from a settled row of work logged without a block', async () => {
+      const data = await seedHabits(['Read'], async (seed) => {
+        await withBlock(seed);
+        await seed.repositories.tracking.upsertHabitEntry({ habitId: 'h0', localDate: '2026-09-22', status: 'MINIMUM', value: 1 });
+      });
+      const { findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+      const row = await findByTestId('plan-row-habit:h0');
+      await act(async () => fireEvent.press(row));
+      expect(queryByTestId('today-start-error')).toBeNull();
+      expect(await data.repositories.tracking.getActiveSession()).toBeNull();
+      expect(mockPush).not.toHaveBeenCalledWith('/session');
+    });
+
+    it('shows a running habit session once, not also as a tile', async () => {
+      const data = await seedHabits(['Read'], withBlock);
+      await data.repositories.tracking.startSession({ habitId: 'h0' });
+      const { findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+      expect(await findByTestId('session-goal-block')).toBeOnTheScreen();
+      expect(queryByTestId('habit-h0')).toBeNull();
+    });
+
+    it('opens the slot picker for the habit from «Find time»', async () => {
+      await seedHabits(['LeetCode'], withBlock);
+      const { findByTestId } = await renderWithClient(<TodayScreen />);
+      fireEvent.press(await findByTestId('habit-h0-find-time'));
+      expect(mockPush).toHaveBeenCalledWith(
+        expect.objectContaining({ pathname: '/planner/schedule', params: { habitId: 'h0', date: '2026-09-22' } }),
+      );
+    });
+
+    it('keeps tasks without a time in the same section and counts them', async () => {
+      await seedHabits(['LeetCode'], async (data) => {
+        await withBlock(data);
+        data.useIds('task-loose');
+        await data.repositories.planning.createTask({ title: 'Loose task' });
+        data.useIds('task-loose-2');
+        await data.repositories.planning.createTask({ title: 'Other loose task' });
+      });
+      const { findByText, findByTestId } = await renderWithClient(<TodayScreen />);
+      expect(await findByText('Without time: 3')).toBeOnTheScreen();
+      expect(await findByTestId('needs-time')).toBeOnTheScreen();
+      expect(await findByTestId('find-time-task-loose')).toBeOnTheScreen();
+    });
+  });
+
+  it('closes the day with two equal buttons: plan the day and log work', async () => {
+    const data = await seedToday({ scheduledTask: false });
+    await data.repositories.planning.createAvailabilityRule({
+      dayOfWeek: 2,
+      startTime: '13:00',
+      endTime: '18:00',
+      kind: 'AVAILABLE',
+    });
+    const { findByTestId } = await renderWithClient(<TodayScreen />);
+    expect(await findByTestId('plan-my-day')).toBeOnTheScreen();
+    fireEvent.press(await findByTestId('log-work'));
+    expect(mockPush).toHaveBeenCalledWith('/log');
+  });
+
+  it('shows only «Log work» when there is nothing to plan', async () => {
+    await seedToday({ habit: false, scheduledTask: false });
+    const { findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+    expect(await findByTestId('log-work')).toBeOnTheScreen();
+    expect(queryByTestId('plan-my-day')).toBeNull();
+    expect(queryByTestId('planning-needs-availability')).toBeNull();
   });
 
   it('shows a skeleton while the local database opens', async () => {

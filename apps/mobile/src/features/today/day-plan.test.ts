@@ -1,4 +1,4 @@
-import type { LocalHabitEntry } from '@/local-data/tracking';
+import type { LocalHabitEntry, LocalWorkSession } from '@/local-data/tracking';
 import type { LocalTask } from '@/local-data/planning';
 import { buildDayPlan, chooseNow, pickPlanFocus, planProgress } from './day-plan';
 import type { PlanItemDto } from './types';
@@ -165,5 +165,53 @@ describe('buildDayPlan', () => {
       ],
     });
     expect([a.endLabel, b.endLabel]).toEqual(['07:45', '10:00']);
+  });
+
+  describe('work logged without a block', () => {
+    const habit = { id: 'h1', title: 'Read', goalId: 'g1', measurementType: 'TIME' as const, todayValue: 25 };
+    const session = (start: string, minutes: number) =>
+      ({ habitId: 'h1', status: 'COMPLETED', startedAt: `2026-09-22T${start}:00.000Z`, endedAt: null, durationMinutes: minutes }) as LocalWorkSession;
+    const done = (status: LocalHabitEntry['status']) =>
+      ({ habitId: 'h1', status, updatedAt: '2026-09-22T20:00:00.000Z' }) as LocalHabitEntry;
+    const plan = (over: Partial<Parameters<typeof buildDayPlan>[0]>) =>
+      buildDayPlan({ ...input, tasks: [], habits: [habit], sessions: [session('08:00', 10), session('09:00', 15)], ...over });
+
+    it('joins the plan as a settled row at the first session, with the logged minutes', () => {
+      expect(plan({ entries: [done('DONE')] })).toEqual([
+        expect.objectContaining({
+          taskId: 'habit:h1', habitId: 'h1', state: 'done', startLabel: '08:00', endLabel: '09:15', minutes: 25, trackTitle: 'English',
+        }),
+      ]);
+      expect(plan({ entries: [done('MINIMUM')] })[0].state).toBe('minimum');
+    });
+
+    it('uses the entry time when there is no session', () => {
+      expect(plan({ entries: [done('DONE')], sessions: [] })[0]).toMatchObject({ startLabel: '20:00', endLabel: '20:00' });
+    });
+
+    it('shows the entry time in the profile timezone', () => {
+      // 10:00 UTC is 15:00 in Almaty (UTC+5).
+      const entryAt = { habitId: 'h1', status: 'DONE', updatedAt: '2026-09-22T10:00:00.000Z' } as LocalHabitEntry;
+      expect(plan({ entries: [entryAt], sessions: [], timezone: 'Asia/Almaty' })[0]).toMatchObject({
+        synthetic: true, startLabel: '15:00', endLabel: '15:00',
+      });
+    });
+
+    it('still shows a done habit whose own block was skipped', () => {
+      const skippedBlock = task('t', { scheduledStart: '2026-09-22T12:00:00.000Z', habitId: 'h1', status: 'SKIPPED' });
+      expect(plan({ entries: [done('DONE')], tasks: [skippedBlock] }).map((entry) => entry.taskId)).toEqual(['habit:h1']);
+    });
+
+    it('stays hidden when today\'s block of that habit is missed', () => {
+      const missed = task('t', { scheduledStart: '2026-09-22T06:00:00.000Z', habitId: 'h1' });
+      expect(plan({ entries: [done('DONE')], tasks: [missed], missedIds: new Set(['t']) })).toEqual([]);
+    });
+
+    it('leaves out skipped, unlogged and habits that already have a block', () => {
+      expect(plan({ entries: [done('SKIPPED')] })).toEqual([]);
+      expect(plan({ entries: [] })).toEqual([]);
+      const block = task('t', { scheduledStart: '2026-09-22T12:00:00.000Z', scheduledEnd: '2026-09-22T12:30:00.000Z', habitId: 'h1' });
+      expect(plan({ entries: [done('DONE')], tasks: [block] }).map((entry) => entry.taskId)).toEqual(['t']);
+    });
   });
 });

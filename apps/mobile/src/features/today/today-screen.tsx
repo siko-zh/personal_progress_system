@@ -1,4 +1,4 @@
-import { t, useTranslation, systemMessage, errorMessage, currentLocaleTag, formatMinutes as formatMinutesLabel } from '@/lib/i18n';
+import { t, useTranslation, countOf, systemMessage, errorMessage, currentLocaleTag, formatMinutes as formatMinutesLabel } from '@/lib/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -11,7 +11,7 @@ import { Screen } from '@/components/ui/screen';
 import { ThemedText } from '@/components/themed-text';
 import {
   EmptyState,
-  HabitRow,
+  HabitTile,
   MomentumLine,
   NowCard,
   PlanRow,
@@ -21,7 +21,7 @@ import {
 import { useAiAssistantAvailable } from '@/features/ai/availability';
 import { useRecoveryPlan, useRecoveryStatus } from '@/features/recovery/use-recovery';
 import { MomentumBreakdownView } from '@/features/progress/momentum-breakdown';
-import { SecondaryActionRow, TodayPlanningActions } from '@/features/planning/today-planning-actions';
+import { TodayPlanningActions } from '@/features/planning/today-planning-actions';
 import { useTheme } from '@/hooks/use-theme';
 import { formatElapsed, useElapsedSeconds } from '@/lib/elapsed';
 import { hapticCommit, hapticSuccess } from '@/lib/haptics';
@@ -29,7 +29,7 @@ import { useNowMs } from '@/lib/now';
 import { useLogHabitEntry, useUndoHabitEntry } from '@/features/habits/use-habits';
 import { useProfile } from '@/features/profile/use-profile';
 import { chooseNow } from './day-plan';
-import { habitProgressLabel } from './habit-progress';
+import { habitProgressLabel, habitProgressParts } from './habit-progress';
 import { MissedActionsSection } from './missed-actions-section';
 import {
   useStartSession,
@@ -155,24 +155,56 @@ function habitCanMinimum(habit: TodayHabitDto): boolean {
 
 const progressLine = habitProgressLabel;
 
-function habitStatus(habit: TodayHabitDto): 'open' | 'done' | 'minimum' | 'skipped' {
-  if (habit.entryStatus === 'DONE') return 'done';
-  if (habit.entryStatus === 'MINIMUM') return 'minimum';
-  if (habit.entryStatus === 'SKIPPED') return 'skipped';
-  return 'open';
-}
+/** Tiles shown before «Ещё N». */
+const TILE_LIMIT = 4;
 
-function habitStatusLabel(habit: TodayHabitDto): string | null {
-  switch (habit.entryStatus) {
-    case 'DONE':
-      return t("Done today");
-    case 'MINIMUM':
-      return t("Minimum kept the pace");
-    case 'SKIPPED':
-      return t("Skipped · history intact");
-    default:
-      return null;
-  }
+type QuickAction = {
+  key: 'start' | 'done' | 'minimum' | 'skip';
+  title: string;
+  onPress: () => void;
+  loading?: boolean;
+};
+
+/** Start, Done, Minimum and Skip for a habit tile, opened by a long press. */
+function HabitQuickActions({
+  habit,
+  actions,
+  onClose,
+}: {
+  habit: TodayHabitDto;
+  actions: QuickAction[];
+  onClose: () => void;
+}) {
+  "use no memo"; // Copy follows the current locale.
+  useTranslation();
+  const theme = useTheme();
+  return (
+    <View
+      testID={`habit-actions-${habit.id}`}
+      style={[
+        styles.quickActions,
+        { backgroundColor: theme.colors.backgroundElevated, borderColor: theme.colors.separator, borderRadius: theme.radius.lg },
+      ]}>
+      <ThemedText variant="label" numberOfLines={1}>{habit.title}</ThemedText>
+      <View style={styles.quickButtons}>
+        {actions.map((action) => (
+          <Button
+            key={action.key}
+            title={action.title}
+            variant={action.key === 'skip' ? 'ghost' : 'secondary'}
+            size="sm"
+            loading={action.loading}
+            onPress={() => {
+              onClose();
+              action.onPress();
+            }}
+            testID={`habit-${action.key}-${habit.id}`}
+          />
+        ))}
+        <Button title={t('Close')} variant="ghost" size="sm" onPress={onClose} testID={`habit-actions-close-${habit.id}`} />
+      </View>
+    </View>
+  );
 }
 
 type TaskTrack = { title: string; color: TrackColorKey } | undefined;
@@ -245,110 +277,6 @@ function CompletedTaskRow({ task, track }: { task: TaskDto; track?: TaskTrack })
   );
 }
 
-function TodayHabitItem({
-  habit,
-  onStart,
-  onMarkDone,
-  onMarkMinimum,
-  onSkip,
-  onUndoSkip,
-  starting,
-  marking,
-  undoing,
-}: {
-  habit: TodayHabitDto;
-  onStart: (habitId: string) => void;
-  onMarkDone: (habit: TodayHabitDto) => void;
-  onMarkMinimum: (habit: TodayHabitDto) => void;
-  onSkip: (habitId: string) => void;
-  onUndoSkip: (habitId: string) => void;
-  starting: boolean;
-  marking: boolean;
-  undoing: boolean;
-}) {
-  "use no memo"; // Formatting helpers read the current language; do not cache their output.
-  useTranslation();
-  const router = useRouter();
-  const canDone = habitCanDone(habit);
-  const canMinimum = habitCanMinimum(habit);
-  const isBoolean =
-    habit.measurementType === 'BOOLEAN' || habit.measurementType === 'OPTIONAL_RESULT';
-  const settled = habit.entryStatus != null;
-
-  return (
-    <HabitRow
-      testID={`habit-${habit.id}`}
-      title={habit.title}
-      goalTitle={habit.goalTitle}
-      goalColor={habit.goalColor}
-      progressLabel={progressLine(habit)}
-      ratio={isBoolean ? undefined : habitRatio(habit)}
-      status={habitStatus(habit)}
-      statusLabel={habitStatusLabel(habit)}
-      actions={
-        settled ? (
-          habit.entryStatus === 'SKIPPED' ? (
-            <Button
-              title={t("Undo skip")}
-              variant="quiet"
-              size="sm"
-              onPress={() => onUndoSkip(habit.id)}
-              loading={undoing}
-              testID={`habit-undo-skip-${habit.id}`}
-            />
-          ) : null
-        ) : (
-          // Direct children of the row's wrapping action line, so narrow screens wrap them.
-          <>
-            {isBoolean || canDone ? (
-              <Button
-                title={t("Mark done")}
-                size="sm"
-                variant="secondary"
-                onPress={() => onMarkDone(habit)}
-                loading={marking}
-                testID={`habit-done-${habit.id}`}
-              />
-            ) : (
-              <Button
-                title={t("Start")}
-                variant="secondary"
-                size="sm"
-                onPress={() => onStart(habit.id)}
-                loading={starting}
-                testID={`habit-start-${habit.id}`}
-              />
-            )}
-            {canMinimum ? (
-              <Button
-                title={t("Minimum")}
-                variant="secondary"
-                size="sm"
-                onPress={() => onMarkMinimum(habit)}
-                loading={marking}
-                testID={`habit-minimum-${habit.id}`}
-              />
-            ) : null}
-            <Button
-              title={t("Skip")}
-              variant="ghost"
-              size="sm"
-              onPress={() => {
-                if (isBoolean) {
-                  onSkip(habit.id);
-                } else {
-                  router.push(`/habits/${habit.id}/skip`);
-                }
-              }}
-              testID={`habit-skip-${habit.id}`}
-            />
-          </>
-        )
-      }
-    />
-  );
-}
-
 export function TodayScreen() {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
@@ -366,6 +294,8 @@ export function TodayScreen() {
   // Ticks with the clock so Now and Next move on without a reload.
   const nowMs = useNowMs(dashboard.data?.now, dashboard.dataUpdatedAt);
   const [startError, setStartError] = useState<string | null>(null);
+  const [menuHabitId, setMenuHabitId] = useState<string | null>(null);
+  const [showAllTiles, setShowAllTiles] = useState(false);
   const hasSession = Boolean(dashboard.data?.activeSession);
   // A start error is stale once the running session ends (state reset during render, not in an effect).
   const [hadSession, setHadSession] = useState(hasSession);
@@ -397,7 +327,6 @@ export function TodayScreen() {
   const session = data.activeSession;
   const habits = data.todayHabits ?? [];
   const openHabits = habits.filter((habit) => habit.entryStatus == null);
-  const settledHabits = habits.filter((habit) => habit.entryStatus != null);
   const trackOf = (task: TaskDto): TaskTrack => (task.goalId ? data.tracks[task.goalId] : undefined);
   const missedTasks = data.missedTasks ?? [];
   const missedIds = new Set(missedTasks.map((item) => item.task.id));
@@ -413,9 +342,13 @@ export function TodayScreen() {
       !planIds.has(task.id) &&
       (task.scheduledStart === null || task.status === 'IN_PROGRESS'),
   );
-  // A habit with a block in the plan or in the missed banner is not also offered as Now.
+  // A habit with a block in the plan or today's missed banner is not also offered as Now;
+  // a block missed on an earlier day does not take today's place.
   const plannedHabitIds = new Set(
-    [...plan.map((item) => item.habitId), ...missedTasks.map((item) => item.task.habitId)].filter(
+    [
+      ...plan.map((item) => item.habitId),
+      ...missedTasks.filter((item) => item.planned.date === data.date).map((item) => item.task.habitId),
+    ].filter(
       (id): id is string => id !== null,
     ),
   );
@@ -434,16 +367,27 @@ export function TodayScreen() {
     openHabit: freeOpenHabits[0] ?? null,
   });
   // The running session takes the place of its own block in the plan.
+  const sessionPlan = plan.filter((item) => !item.synthetic);
   const sessionItem = session
-    ? (plan.find((item) => item.state === 'open' && (item.taskId === session.taskId || (item.habitId !== null && item.habitId === session.habitId))) ??
-      plan.find((item) => item.taskId === session.taskId || (item.habitId !== null && item.habitId === session.habitId)) ??
+    ? (sessionPlan.find((item) => item.state === 'open' && (item.taskId === session.taskId || (item.habitId !== null && item.habitId === session.habitId))) ??
+      sessionPlan.find((item) => item.taskId === session.taskId || (item.habitId !== null && item.habitId === session.habitId)) ??
       null)
     : null;
   const focusTask = choice?.kind === 'anytime' ? choice.task : null;
   const focusHabit = choice?.kind === 'recovery' || choice?.kind === 'habit' ? choice.habit : null;
   const planFocus = choice?.kind === 'now' || choice?.kind === 'next' ? choice : null;
   const cardTaskId = sessionItem?.taskId ?? planFocus?.item.taskId ?? null;
-  const listedOpenHabits = openHabits.filter((habit) => habit.id !== focusHabit?.id);
+  // Habits without a block: a block, a missed block or the Now card already show the rest; done work is a plan row.
+  // A running session already shows its habit in its own card.
+  const tileHabits = habits.filter(
+    (habit) => !plannedHabitIds.has(habit.id) && habit.id !== focusHabit?.id && habit.id !== session?.habitId,
+  );
+  const visibleTiles = showAllTiles ? tileHabits : tileHabits.slice(0, TILE_LIMIT);
+  const hiddenTiles = tileHabits.length - visibleTiles.length;
+  const tileRows = Array.from({ length: Math.ceil(visibleTiles.length / 2) }, (_, row) =>
+    visibleTiles.slice(row * 2, row * 2 + 2),
+  );
+  const menuHabit = tileHabits.find((habit) => habit.id === menuHabitId) ?? null;
   const needsTimeTasks = anytimeTasks.filter((task) => task.id !== focusTask?.id && task.id !== session?.taskId);
   const isEmptySystem =
     habits.length === 0 && data.todayTasks.length === 0 && missedTasks.length === 0 && !session;
@@ -515,6 +459,23 @@ export function TodayScreen() {
   const onUndoSkip = (habitId: string) => {
     void hapticCommit();
     undoEntry.mutate({ habitId, localDate: data.date });
+  };
+
+  const quickActions = (habit: TodayHabitDto): QuickAction[] => {
+    const isBoolean = habit.measurementType === 'BOOLEAN' || habit.measurementType === 'OPTIONAL_RESULT';
+    return [
+      isBoolean || habitCanDone(habit)
+        ? { key: 'done', title: t('Mark done'), onPress: () => onMarkDone(habit), loading: logEntry.isPending }
+        : { key: 'start', title: t('Start'), onPress: () => onStartHabit(habit.id), loading: startSession.isPending },
+      ...(habitCanMinimum(habit)
+        ? [{ key: 'minimum', title: t('Minimum'), onPress: () => onMarkMinimum(habit), loading: logEntry.isPending } as const]
+        : []),
+      {
+        key: 'skip',
+        title: t('Skip'),
+        onPress: () => (isBoolean ? onSkipHabit(habit.id) : router.push(`/habits/${habit.id}/skip`)),
+      },
+    ];
   };
 
   const completeParams = session
@@ -727,11 +688,11 @@ export function TodayScreen() {
                       title={planTitle(item)}
                       state={item.state}
                       stateLabel={planStateLabel(item)}
-                      hint={session ? t('Opens the running focus') : t('Starts focus')}
+                      hint={item.synthetic ? undefined : session ? t('Opens the running focus') : t('Starts focus')}
                       track={track}
                       // One session at a time: while one runs, a row leads back to it.
                       onPress={
-                        item.state === 'done'
+                        item.state === 'done' || item.synthetic
                           ? undefined
                           : session
                             ? () => router.push('/session')
@@ -746,42 +707,90 @@ export function TodayScreen() {
           </View>
         ) : null}
 
-        {listedOpenHabits.length > 0 || settledHabits.length > 0 ? (
-          <View style={styles.group}>
-            <SectionHeader title={t("Habits & small actions")} />
-            {[...listedOpenHabits, ...settledHabits].map((habit) => (
-              <TodayHabitItem
-                key={habit.id}
-                habit={habit}
-                onStart={onStartHabit}
-                onMarkDone={onMarkDone}
-                onMarkMinimum={onMarkMinimum}
-                onSkip={onSkipHabit}
-                onUndoSkip={onUndoSkip}
-                undoing={undoEntry.isPending}
-                starting={startSession.isPending}
-                marking={logEntry.isPending}
+        {tileHabits.length > 0 || needsTimeTasks.length > 0 ? (
+          <View style={styles.group} testID="today-untimed">
+            <SectionHeader
+              title={t('Without a time in the plan')}
+              meta={
+                needsTimeTasks.length > 0
+                  ? t('Without time: {{0}}', tileHabits.length + needsTimeTasks.length)
+                  : countOf(tileHabits.length, 'habit')
+              }
+            />
+            {tileRows.length > 0 ? (
+              <View style={styles.tileGrid} testID="today-habit-tiles">
+                {tileRows.map((row) => (
+                  <View key={row[0].id} style={styles.tileRow}>
+                    {row.map((habit) => {
+                      const skipped = habit.entryStatus === 'SKIPPED';
+                      const isBoolean = habit.measurementType === 'BOOLEAN' || habit.measurementType === 'OPTIONAL_RESULT';
+                      const parts = habitProgressParts(habit);
+                      const actions = skipped ? [] : quickActions(habit);
+                      return (
+                        <HabitTile
+                          key={habit.id}
+                          testID={`habit-${habit.id}`}
+                          name={habit.title}
+                          track={habit.goalTitle && habit.goalColor ? { name: habit.goalTitle, color: habit.goalColor } : null}
+                          value={isBoolean ? null : parts.value}
+                          target={isBoolean ? null : parts.target}
+                          ratio={isBoolean ? 0 : habitRatio(habit)}
+                          skippedLabel={skipped ? t('Skipped') : null}
+                          findTimeLabel={t('Find time')}
+                          undoSkipLabel={t('Undo skip')}
+                          onPress={() => router.push(`/habits/${habit.id}` as Href)}
+                          onFindTime={() =>
+                            router.push({
+                              pathname: '/planner/schedule',
+                              params: { habitId: habit.id, date: data.date },
+                            } as unknown as Href)
+                          }
+                          onUndoSkip={() => onUndoSkip(habit.id)}
+                          undoSkipTestID={`habit-undo-skip-${habit.id}`}
+                          onLongPress={skipped ? undefined : () => setMenuHabitId(habit.id)}
+                          accessibilityHint={skipped ? undefined : t('Long press for actions')}
+                          accessibilityActions={actions.map((action) => ({ name: action.key, label: action.title }))}
+                          onAccessibilityAction={(event) =>
+                            actions.find((action) => action.key === event.nativeEvent.actionName)?.onPress()
+                          }
+                        />
+                      );
+                    })}
+                    {row.length === 1 ? <View style={styles.tileSpacer} /> : null}
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            {menuHabit ? (
+              <HabitQuickActions habit={menuHabit} actions={quickActions(menuHabit)} onClose={() => setMenuHabitId(null)} />
+            ) : null}
+            {hiddenTiles > 0 ? (
+              <Button
+                title={t('{{0}} more', hiddenTiles)}
+                variant="quiet"
+                size="sm"
+                expanded={false}
+                onPress={() => setShowAllTiles(true)}
+                testID="habit-tiles-more"
               />
-            ))}
-          </View>
-        ) : null}
-
-        {needsTimeTasks.length > 0 ? (
-          <View style={styles.group} testID="needs-time">
-            <SectionHeader title={t("Needs a time")} />
-            {needsTimeTasks.map((task) => (
-              <NeedsTimeRow
-                key={task.id}
-                task={task}
-                track={trackOf(task)}
-                onFindTime={() =>
-                  router.push({
-                    pathname: '/planner/schedule',
-                    params: { taskId: task.id, date: data.date },
-                  } as unknown as Href)
-                }
-              />
-            ))}
+            ) : null}
+            {needsTimeTasks.length > 0 ? (
+              <View testID="needs-time">
+                {needsTimeTasks.map((task) => (
+                  <NeedsTimeRow
+                    key={task.id}
+                    task={task}
+                    track={trackOf(task)}
+                    onFindTime={() =>
+                      router.push({
+                        pathname: '/planner/schedule',
+                        params: { taskId: task.id, date: data.date },
+                      } as unknown as Href)
+                    }
+                  />
+                ))}
+              </View>
+            ) : null}
           </View>
         ) : null}
 
@@ -845,16 +854,8 @@ export function TodayScreen() {
           <ThemedText variant="body" color="textSecondary">{t("Nothing else planned for today.")}</ThemedText>
         ) : null}
 
-        <View style={styles.group} testID="today-secondary-actions">
-          <SectionHeader title={t("Plan and log")} />
-          <TodayPlanningActions />
-          <SecondaryActionRow
-            title={t("Log work")}
-            description={t("Add work you did without the timer")}
-            icon="create-outline"
-            onPress={() => router.push('/log')}
-            testID="log-work"
-          />
+        <View testID="today-secondary-actions">
+          <TodayPlanningActions onLogWork={() => router.push('/log')} />
         </View>
 
         {/* Capacity needs a few weeks of history; until then it would only say "not yet". */}
@@ -896,6 +897,11 @@ const styles = StyleSheet.create({
   group: {
     gap: 10,
   },
+  tileGrid: { gap: 8 },
+  tileRow: { flexDirection: 'row', gap: 8 },
+  tileSpacer: { flex: 1 },
+  quickActions: { gap: 8, padding: 12, borderWidth: StyleSheet.hairlineWidth },
+  quickButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   taskRow: {
     flexDirection: 'row',
     alignItems: 'center',

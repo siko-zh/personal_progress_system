@@ -16,19 +16,29 @@ function unitLabel(unit: string | null): string {
   }
 }
 
-/** Today's progress of a habit as Today and the home-screen widget show it: "20 / 60 min", "Done". */
-export function habitProgressLabel(habit: TodayHabitDto): string {
+/** Today's progress split for a tile: the value, and the target caption («/ 20 мин») when there is one. */
+export function habitProgressParts(habit: TodayHabitDto): { value: string; target: string | null } {
   if (habit.measurementType === 'BOOLEAN' || habit.measurementType === 'OPTIONAL_RESULT') {
-    return habit.entryStatus === 'DONE'
-      ? t("Done")
-      : habit.entryStatus === 'MINIMUM'
-        ? t("Minimum")
-        : habit.entryStatus === 'SKIPPED'
-          ? t("Skipped")
-          : t("Not marked");
+    return {
+      value:
+        habit.entryStatus === 'DONE'
+          ? t("Done")
+          : habit.entryStatus === 'MINIMUM'
+            ? t("Minimum")
+            : habit.entryStatus === 'SKIPPED'
+              ? t("Skipped")
+              : t("Not marked"),
+      target: null,
+    };
   }
   const unit = unitLabel(habit.targetUnit);
   const target = habit.normalTarget ?? habit.minimumTarget;
-  if (target == null) return `${habit.todayValue} ${unit}`;
-  return `${habit.todayValue} / ${target} ${unit}`;
+  if (target == null) return { value: `${habit.todayValue} ${unit}`, target: null };
+  return { value: `${habit.todayValue}`, target: `/ ${target} ${unit}` };
+}
+
+/** Today's progress of a habit as Today and the home-screen widget show it: "20 / 60 min", "Done". */
+export function habitProgressLabel(habit: TodayHabitDto): string {
+  const { value, target } = habitProgressParts(habit);
+  return target ? `${value} ${target}` : value;
 }

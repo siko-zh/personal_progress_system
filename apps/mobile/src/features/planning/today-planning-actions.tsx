@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionRow } from '@/components/ui/action-row';
+import { Button } from '@/components/ui/button';
 import { useTheme } from '@/hooks/use-theme';
 import { localDateToday } from '@/lib/date';
 import { t, useTranslation } from '@/lib/i18n';
@@ -46,13 +47,15 @@ export function SecondaryActionRow({
 }
 
 /**
- * Planning actions for today, as rows: ask for free time first, then propose
- * slots for habits without one. The week schedule lives in "+" and Profile.
+ * The two actions closing Today, side by side: put habits in time (proposals
+ * appear below, nothing changes until applied) and log work done without the
+ * timer. Without free time, the way to set it comes first.
  */
-export function TodayPlanningActions() {
+export function TodayPlanningActions({ onLogWork }: { onLogWork: () => void }) {
   "use no memo"; // Copy follows the current locale.
   useTranslation();
   const router = useRouter();
+  const theme = useTheme();
   const locale = useLocaleStore((state) => state.locale);
   const copy = getPlanningCopy(locale);
   const localToday = usePlanningToday();
@@ -63,9 +66,12 @@ export function TodayPlanningActions() {
 
   // Optional rows: Today itself reports loading and errors, these simply wait.
   const data = calendar.data;
-  if (localToday.isPending || !data) return null;
-  const unscheduledHabits = data.unscheduledHabits;
-  const needsAvailability = !data.hasAvailability && unscheduledHabits.length > 0;
+  const ready = !localToday.isPending && Boolean(data);
+  const unscheduledHabits = data?.unscheduledHabits ?? [];
+  const needsAvailability = ready && !data?.hasAvailability && unscheduledHabits.length > 0;
+  // With nothing to plan, or no free time yet, «Спланировать день» is not shown at all.
+  const canPlan = ready && !needsAvailability && unscheduledHabits.length > 0;
+  const iconColor = theme.colors.accentPrimary;
 
   return (
     <View style={styles.list}>
@@ -82,21 +88,39 @@ export function TodayPlanningActions() {
           onPress={() => router.push('/schedule')}
           testID="planning-set-availability"
         />
-      ) : unscheduledHabits.length > 0 ? (
-        <SecondaryActionRow
-          title={copy.planMyDay}
-          description={t('Suggest times for habits that have none today')}
-          icon="sparkles-outline"
-          disabled={buildPlan.isPending}
-          onPress={() =>
-            buildPlan.mutate(
-              { habitIds: unscheduledHabits.map((habit) => habit.id), date: today, horizonDays: 1 },
-              { onSuccess: setProposals },
-            )
-          }
-          testID="plan-my-day"
-        />
       ) : null}
+      <View style={styles.buttons}>
+        {canPlan ? (
+          <View style={styles.button}>
+            <Button
+              title={copy.planMyDay}
+              variant="secondary"
+              size="lg"
+              fullWidth
+              icon={<Ionicons name="calendar-outline" size={16} color={iconColor} />}
+              disabled={buildPlan.isPending}
+              onPress={() =>
+                buildPlan.mutate(
+                  { habitIds: unscheduledHabits.map((habit) => habit.id), date: today, horizonDays: 1 },
+                  { onSuccess: setProposals },
+                )
+              }
+              testID="plan-my-day"
+            />
+          </View>
+        ) : null}
+        <View style={styles.button}>
+          <Button
+            title={t('Log work')}
+            variant="secondary"
+            size="lg"
+            fullWidth
+            icon={<Ionicons name="create-outline" size={16} color={iconColor} />}
+            onPress={onLogWork}
+            testID="log-work"
+          />
+        </View>
+      </View>
       {proposals.length > 0 ? (
         <PlanProposalCard key={proposals.map((proposal) => proposal.id).join()} proposals={proposals} onClose={() => setProposals([])} />
       ) : null}
@@ -107,4 +131,6 @@ export function TodayPlanningActions() {
 const styles = StyleSheet.create({
   list: { gap: 10 },
   notice: { gap: 4 },
+  buttons: { flexDirection: 'row', gap: 8 },
+  button: { flex: 1 },
 });

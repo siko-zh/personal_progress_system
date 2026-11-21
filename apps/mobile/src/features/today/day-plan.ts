@@ -2,14 +2,16 @@ import type { LocalTask } from '@/local-data/planning';
 import type { TrackColorKey } from '@/local-data/track-colors';
 import { taskScheduledEnd } from '@/local-data/planning-engine';
 import { localDateOf, localTimeOf } from '@/local-data/time';
-import type { LocalHabitEntry } from '@/local-data/tracking';
-import type { PlanItemDto, PlanItemState } from './types';
+import type { LocalHabitEntry, LocalWorkSession } from '@/local-data/tracking';
+import type { PlanItemDto, PlanItemState, TodayHabitDto } from './types';
 
 const MINUTE = 60_000;
 
 /**
  * Today's time-ordered plan: every task starting today, including the task a
  * habit was placed in time as. Missed and skipped work is not part of it.
+ * A habit done or kept at its minimum without a block (logged as work) joins
+ * as a settled row at the time it was logged.
  */
 export function buildDayPlan(input: {
   tasks: readonly LocalTask[];
@@ -19,6 +21,9 @@ export function buildDayPlan(input: {
   missedIds: ReadonlySet<string>;
   today: string;
   timezone: string;
+  /** Today's habits and sessions: work logged without a block still shows in the plan. */
+  habits?: readonly Pick<TodayHabitDto, 'id' | 'title' | 'goalId' | 'measurementType' | 'todayValue'>[];
+  sessions?: readonly LocalWorkSession[];
 }): PlanItemDto[] {
   const entryByHabit = new Map(input.entries.map((entry) => [entry.habitId, entry]));
   const items: PlanItemDto[] = [];
@@ -52,6 +57,47 @@ export function buildDayPlan(input: {
       minimumMinutes: task.habitId
         ? (task.minimumMinutes ?? input.habitMinimums.get(task.habitId) ?? null)
         : null,
+    });
+  }
+  // Habits already shown by a block in the plan, or by today's missed block (a skipped block is in neither).
+  const blocked = new Set<string | null>([
+    ...items.map((item) => item.habitId),
+    ...input.tasks
+      .filter(
+        (task) =>
+          input.missedIds.has(task.id) &&
+          task.scheduledStart &&
+          localDateOf(task.scheduledStart, input.timezone) === input.today,
+      )
+      .map((task) => task.habitId),
+  ]);
+  for (const habit of input.habits ?? []) {
+    const entry = entryByHabit.get(habit.id);
+    if (!entry || entry.status === 'SKIPPED' || blocked.has(habit.id)) continue;
+    const sessions = (input.sessions ?? [])
+      .filter((session) => session.habitId === habit.id && session.status === 'COMPLETED')
+      .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+    const last = sessions[sessions.length - 1];
+    const startsAt = sessions[0]?.startedAt ?? entry.updatedAt;
+    const loggedEnd = last
+      ? (last.endedAt ?? new Date(Date.parse(last.startedAt) + (last.durationMinutes ?? 0) * MINUTE).toISOString())
+      : startsAt;
+    const endsAt = loggedEnd < startsAt ? startsAt : loggedEnd;
+    const track = habit.goalId ? input.tracks[habit.goalId] : undefined;
+    items.push({
+      taskId: `habit:${habit.id}`,
+      synthetic: true,
+      habitId: habit.id,
+      title: habit.title,
+      startsAt,
+      endsAt,
+      startLabel: localTimeOf(startsAt, input.timezone),
+      endLabel: localTimeOf(endsAt, input.timezone),
+      state: entry.status === 'MINIMUM' ? 'minimum' : 'done',
+      trackTitle: track?.title ?? null,
+      trackColor: track?.color ?? null,
+      minutes: habit.measurementType === 'TIME' && habit.todayValue > 0 ? habit.todayValue : null,
+      minimumMinutes: null,
     });
   }
   return items.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
