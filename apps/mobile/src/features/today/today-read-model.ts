@@ -196,7 +196,6 @@ export async function loadTodayDashboard(context: LocalDataContext): Promise<Das
     momentum: {
       score: momentum.today.score,
       weekChange: momentum.weekChange,
-      streak: momentum.streak,
       trend7d: momentum.trend7d,
       breakdown: momentumBreakdown(momentum.today),
     },

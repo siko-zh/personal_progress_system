@@ -55,7 +55,17 @@ export function DesignSystemPreviewScreen() {
           <ThemedText variant="title">Progress · action · reward</ThemedText>
         </View>
 
-        <MomentumCard score={77} weekChange={7} streak={3} trend7d={71} />
+        <MomentumCard
+          score={64}
+          weekChange={6}
+          activeDays={5}
+          tracks={[
+            { key: "a", name: "Java", color: "teal", minutes: 135 },
+            { key: "b", name: "English", color: "violet", minutes: 50 },
+          ]}
+          details={<ThemedText variant="small">Breakdown</ThemedText>}
+        />
+        <MomentumCard score={0} weekChange={0} activeDays={0} />
 
         <CurrentActionCard
           eyebrow="What to do now"

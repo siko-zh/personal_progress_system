@@ -5,10 +5,11 @@
 export { Chip, type ChipProps, type ChipTone } from './chip';
 export { TrackTag, type TrackTagProps } from './track-tag';
 export { TrackColorPicker, type TrackColorPickerProps } from './track-color-picker';
+export { TrackBreakdown, type TrackBreakdownProps } from './track-breakdown';
 export { SectionHeader, type SectionHeaderProps } from './section-header';
 export { EmptyState, type EmptyStateProps } from './empty-state';
 export { ProgressRail, type ProgressRailProps } from './progress-rail';
-export { MomentumCard, MomentumLine, type MomentumCardProps } from './momentum-card';
+export { MomentumCard, type MomentumCardProps } from './momentum-card';
 export { GoalCard, type GoalCardProps } from './goal-card';
 export { HabitTile, type HabitTileProps } from './habit-tile';
 export { HabitRow, type HabitRowProps, type HabitRowStatus } from './habit-row';

@@ -9,7 +9,6 @@ export type TaskDto = LocalTask;
 export type MomentumBlockDto = {
   score: number;
   weekChange: number;
-  streak: number;
   trend7d: number;
   breakdown: MomentumBreakdown;
 };
@@ -71,6 +70,8 @@ export type PlanItemDto = {
   /** Work logged without a block: a settled row, not a task; it cannot be started. */
   synthetic?: boolean;
   habitId: string | null;
+  /** The goal (track) the row belongs to. */
+  goalId: string | null;
   title: string;
   startsAt: string;
   endsAt: string;

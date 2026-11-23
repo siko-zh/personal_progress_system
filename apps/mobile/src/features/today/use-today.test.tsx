@@ -9,6 +9,7 @@ import type { DashboardTodayDto, PlanItemDto } from './types';
 const item = (endsAt: string, state: PlanItemDto['state'] = 'open'): PlanItemDto => ({
   taskId: endsAt,
   habitId: null,
+  goalId: null,
   title: 't',
   startsAt: '2026-09-22T09:00:00.000Z',
   endsAt,

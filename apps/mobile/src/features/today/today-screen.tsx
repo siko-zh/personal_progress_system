@@ -12,7 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import {
   EmptyState,
   HabitTile,
-  MomentumLine,
+  MomentumCard,
   NowCard,
   PlanRow,
   SectionHeader,
@@ -21,6 +21,7 @@ import {
 import { useAiAssistantAvailable } from '@/features/ai/availability';
 import { useRecoveryPlan, useRecoveryStatus } from '@/features/recovery/use-recovery';
 import { MomentumBreakdownView } from '@/features/progress/momentum-breakdown';
+import { trackMinutesOfPlan } from '@/features/today/track-minutes';
 import { TodayPlanningActions } from '@/features/planning/today-planning-actions';
 import { useTheme } from '@/hooks/use-theme';
 import { formatElapsed, useElapsedSeconds } from '@/lib/elapsed';
@@ -531,11 +532,11 @@ export function TodayScreen() {
           </Pressable>
         </View>
 
-        <MomentumLine
+        <MomentumCard
           score={data.momentum.score}
           weekChange={data.momentum.weekChange}
-          streak={data.momentum.streak}
-          trend7d={data.momentum.trend7d}
+          activeDays={data.momentum.breakdown.activeDaysLast7}
+          tracks={trackMinutesOfPlan(data.plan)}
           details={<MomentumBreakdownView breakdown={data.momentum.breakdown} />}
           testID="today-momentum"
         />

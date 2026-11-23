@@ -30,7 +30,7 @@ describe('local progress read models', () => {
     expect(heatmap.metric).toBe('WORK_MINUTES');
   });
 
-  it('keeps Momentum separate from streak and reports the algorithm version', async () => {
+  it('reports the Momentum breakdown and the algorithm version', async () => {
     const data = await createTestLocalData({ now: '2026-09-22T18:00:00.000Z' });
     const { planning, tracking } = data.repositories;
     const goal = await planning.createGoal({ title: 'Backend' });
@@ -56,7 +56,6 @@ describe('local progress read models', () => {
     expect(momentum.breakdown.consistencyScore).toBeCloseTo(10.71, 2);
     expect(momentum.breakdown.recoveryScore).toBe(6);
     expect(momentum.score).toBe(56);
-    expect(momentum.streak).toBe(1);
     expect(momentum.minimumDayMaintained).toBe(true);
     expect(momentum.algorithmVersion).toBe('1.1');
   });

@@ -23,7 +23,6 @@ export async function loadMomentumDetail(context: LocalDataContext): Promise<Mom
     date: summary.date,
     score: summary.today.score,
     weekChange: summary.weekChange,
-    streak: summary.streak,
     trend7d: summary.trend7d,
     trend14d: summary.trend14d,
     trend30d: summary.trend30d,

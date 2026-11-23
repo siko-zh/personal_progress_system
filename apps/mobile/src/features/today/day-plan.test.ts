@@ -9,6 +9,7 @@ function item(taskId: string, start: string, end: string, state: PlanItemDto['st
   return {
     taskId,
     habitId: null,
+    goalId: null,
     title: taskId,
     startsAt: `2026-09-22T${start}:00.000Z`,
     endsAt: `2026-09-22T${end}:00.000Z`,

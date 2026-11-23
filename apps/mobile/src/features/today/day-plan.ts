@@ -45,6 +45,7 @@ export function buildDayPlan(input: {
     items.push({
       taskId: task.id,
       habitId: task.habitId,
+      goalId: task.goalId ?? null,
       title: task.title,
       startsAt: task.scheduledStart,
       endsAt,
@@ -88,6 +89,7 @@ export function buildDayPlan(input: {
       taskId: `habit:${habit.id}`,
       synthetic: true,
       habitId: habit.id,
+      goalId: habit.goalId ?? null,
       title: habit.title,
       startsAt,
       endsAt,

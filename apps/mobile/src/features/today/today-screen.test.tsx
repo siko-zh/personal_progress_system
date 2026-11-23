@@ -67,11 +67,13 @@ describe('TodayScreen', () => {
       durationMinutes: 150,
     });
 
-    const { findByText, findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+    const { findByText, findByTestId, queryByTestId, queryByText } = await renderWithClient(<TodayScreen />);
 
     // Yesterday was active, today not yet: consistency 15 × 1/7 → 2, week change +2.
     expect(await findByTestId('momentum-score')).toHaveTextContent('2');
     expect(await findByText('+2 this week')).toBeOnTheScreen();
+    expect(await findByText('· 1 of 7 active days')).toBeOnTheScreen();
+    expect(queryByText(/streak/i)).toBeNull();
     expect(await findByText('Study Spring Boot')).toBeOnTheScreen();
     expect(await findByText('Junior Java Backend Developer')).toBeOnTheScreen();
     expect(await findByTestId('current-action')).toBeOnTheScreen();
@@ -114,6 +116,37 @@ describe('TodayScreen', () => {
     expect(within(await findByTestId('habit-habit-1')).getByText('Diploma')).toBeOnTheScreen();
   });
 
+  it('shows the by-track breakdown only when tracked blocks are planned today', async () => {
+    const data = await setupTestLocalData({ now: NOW });
+    data.useIds('goal-1', 'task-1', 'task-2');
+    await data.repositories.planning.createGoal({ title: 'Diploma', color: 'violet' });
+    await data.repositories.planning.createTask({
+      title: 'Outline',
+      goalId: 'goal-1',
+      scheduledStart: '2026-09-22T10:00:00.000Z',
+      scheduledEnd: '2026-09-22T11:00:00.000Z',
+    });
+    await data.repositories.planning.createTask({
+      title: 'Loose',
+      scheduledStart: '2026-09-22T12:00:00.000Z',
+      scheduledEnd: '2026-09-22T13:00:00.000Z',
+    });
+    const first = await renderWithClient(<TodayScreen />);
+    expect(await first.findByTestId('today-track-breakdown')).toBeOnTheScreen();
+    first.unmount();
+
+    const empty = await setupTestLocalData({ now: NOW });
+    empty.useIds('task-1');
+    await empty.repositories.planning.createTask({
+      title: 'Loose',
+      scheduledStart: '2026-09-22T12:00:00.000Z',
+      scheduledEnd: '2026-09-22T13:00:00.000Z',
+    });
+    const second = await renderWithClient(<TodayScreen />);
+    expect(await second.findByText('Loose')).toBeOnTheScreen();
+    expect(second.queryByTestId('today-track-breakdown')).toBeNull();
+  });
+
   it('plans the day from a secondary row once free time is known', async () => {
     const data = await seedToday({ scheduledTask: false });
     await data.repositories.planning.createAvailabilityRule({
@@ -142,7 +175,7 @@ describe('TodayScreen', () => {
 
     const { findByText, findByTestId } = await renderWithClient(<TodayScreen />);
 
-    expect(await findByText('Темп')).toBeOnTheScreen();
+    expect(await findByText('Готовы двигаться')).toBeOnTheScreen();
     // The 10:00 task starts in 30 minutes, so it is the next step.
     expect(await findByText('Через 30 мин')).toBeOnTheScreen();
     expect(await findByText('Today')).toBeOnTheScreen();

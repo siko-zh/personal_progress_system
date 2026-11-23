@@ -4,7 +4,6 @@ export type MomentumDetailDto = {
   date: string;
   score: number;
   weekChange: number;
-  streak: number;
   trend7d: number;
   trend14d: number;
   trend30d: number;

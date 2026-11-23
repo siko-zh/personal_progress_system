@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import {
   AIProposalCard,
@@ -10,36 +10,87 @@ import {
   GoalCard,
   HabitRow,
   MomentumCard,
-  MomentumLine,
   ProgressRail,
   RecoveryCard,
   SectionHeader,
   SessionTimer,
 } from './index';
+import { meterSegmentColor } from './momentum-card';
 import { useLocaleStore } from '@/store/locale';
 
 beforeEach(() => useLocaleStore.setState({ locale: 'en' }));
 
 describe('design primitives', () => {
-  it('MomentumLine keeps a drop inside the breakdown', async () => {
+  it('MomentumCard shows band, week change and active days, with no streak', async () => {
     const view = await render(
-      <MomentumLine score={6} weekChange={-64} streak={0} trend7d={33} details={<Text>Parts</Text>} testID="line" />,
+      <MomentumCard score={64} weekChange={6} activeDays={5} details={<Text>Parts</Text>} testID="card" />,
     );
-
-    expect(view.getByTestId('momentum-score')).toHaveTextContent('6');
-    expect(view.queryByText(/-64/)).toBeNull();
-    await act(async () => fireEvent.press(view.getByTestId('line')));
-    expect(view.getByTestId('momentum-line-details')).toHaveTextContent(/7-day average 33 · -64 this week/);
+    expect(view.getByTestId('momentum-score')).toHaveTextContent('64');
+    expect(view.getByText('Steady pace')).toBeOnTheScreen();
+    expect(view.getByTestId('momentum-week-change')).toHaveTextContent('+6 this week');
+    expect(view.getByTestId('momentum-active-days')).toHaveTextContent('· 5 of 7 active days');
+    expect(view.queryByText(/streak/i)).toBeNull();
+    expect(view.queryByTestId('momentum-streak')).toBeNull();
+    expect(view.getByTestId('card').props.accessibilityLabel).toBe(
+      'Momentum 64 out of 100, Steady pace, +6 this week, 5 of 7 active days',
+    );
+    expect(view.queryByText('Parts')).toBeNull();
+    await act(async () => fireEvent.press(view.getByTestId('card')));
     expect(view.getByText('Parts')).toBeOnTheScreen();
   });
 
-  it('MomentumCard keeps momentum and streak distinct', async () => {
-    const { findByText, findByTestId } = await render(
-      <MomentumCard score={77} weekChange={7} streak={3} trend7d={71} />,
+  it('MomentumCard colors the score by band', async () => {
+    const colorOf = async (score: number) => {
+      const view = await render(<MomentumCard score={score} weekChange={0} activeDays={1} />);
+      const style = StyleSheet.flatten(view.getByTestId('momentum-score').props.style);
+      await view.unmount();
+      return style.color;
+    };
+    const low = await colorOf(39);
+    const medium = await colorOf(40);
+    const high = await colorOf(70);
+    expect(new Set([low, medium, high]).size).toBe(3);
+    expect(await colorOf(69)).toBe(medium);
+  });
+
+  it('MomentumCard fills ten segments of ten points, the last one partly', async () => {
+    const view = await render(<MomentumCard score={64} weekChange={0} activeDays={1} />);
+    for (let i = 0; i < 6; i += 1) {
+      expect(view.getByTestId(`momentum-segment-fill-${i}`)).toHaveStyle({ width: '100%' });
+    }
+    expect(view.getByTestId('momentum-segment-fill-6')).toHaveStyle({ width: '40%' });
+    expect(view.queryByTestId('momentum-segment-fill-7')).toBeNull();
+    expect(view.getByText('40')).toBeOnTheScreen();
+    expect(view.getByText('70')).toBeOnTheScreen();
+    expect(meterSegmentColor(3)).toBe('meterLow');
+    expect(meterSegmentColor(4)).toBe('meterMedium');
+    expect(meterSegmentColor(6)).toBe('meterMedium');
+    expect(meterSegmentColor(7)).toBe('meterHigh');
+  });
+
+  it('MomentumCard shows a drop quietly, nothing for no change, and a dormant state at zero', async () => {
+    const down = await render(<MomentumCard score={50} weekChange={-4} activeDays={2} />);
+    expect(down.getByTestId('momentum-week-change')).toHaveTextContent('-4 this week');
+    expect(StyleSheet.flatten(down.getByTestId('momentum-week-change').props.style).color).not.toBe(
+      StyleSheet.flatten(down.getByTestId('momentum-score').props.style).color,
     );
-    expect(await findByText('77')).toBeOnTheScreen();
-    expect(await findByText('Momentum')).toBeOnTheScreen();
-    expect(await findByTestId('momentum-streak')).toBeOnTheScreen();
+    await down.unmount();
+    const flat = await render(<MomentumCard score={50} weekChange={0} activeDays={2} />);
+    expect(flat.queryByTestId('momentum-week-change')).toBeNull();
+    await flat.unmount();
+    const dormant = await render(<MomentumCard score={0} weekChange={0} activeDays={0} />);
+    expect(dormant.queryByTestId('momentum-score')).toBeNull();
+    expect(dormant.getByText('Ready to move')).toBeOnTheScreen();
+  });
+
+  it('MomentumCard shows today by track only when something is planned', async () => {
+    const withTracks = await render(
+      <MomentumCard score={50} weekChange={0} activeDays={2} tracks={[{ key: 'a', name: 'Java', color: 'teal', minutes: 60 }]} />,
+    );
+    expect(withTracks.getByTestId('today-track-breakdown')).toBeOnTheScreen();
+    await withTracks.unmount();
+    const without = await render(<MomentumCard score={50} weekChange={0} activeDays={2} />);
+    expect(without.queryByTestId('today-track-breakdown')).toBeNull();
   });
 
   it('GoalCard shows rail and built-through chips', async () => {
