@@ -8,7 +8,7 @@
 > установить и обновить приложение, как устроен код.
 >
 > **Source of truth:** [`docs/product/personal-progress-system-spec.md`](docs/product/personal-progress-system-spec.md)
-> Спецификация v3.1. Продуктовые инварианты, метрики и архитектурные принципы
+> Спецификация v3.3. Продуктовые инварианты, метрики и архитектурные принципы
 > не меняются без явной команды владельца продукта.
 
 ## Основная цепочка продукта
@@ -42,7 +42,6 @@ npm start
 | Product storage | Device-local SQLite, versioned migrations, repository ports/adapters       |
 | Optional AI     | Owner's own key in device SecureStore (direct, OpenAI-compatible) or a stateless relay |
 | Legacy only     | Retained Java 25 / Spring / PostgreSQL source, optional manual maintenance |
-| Native (later)  | Kotlin, Expo Modules API, Huawei Health Kit                                 |
 | CI              | Mobile lint, TypeScript, tests, web + Android/iOS JS exports                |
 
 ## Структура репозитория
@@ -76,14 +75,15 @@ personal-progress-system/
 - The optional relay contract does not require an account or product database.
 - **Momentum ≠ Streak ≠ Historical Progress** (ADR-003).
 - Аналитика сначала rule-based / SQL-first, без ML (ADR-004).
-- Huawei Health — опциональный слой интеграции, не зависимость MVP (ADR-005).
 - Каждая инфраструктурная технология должна иметь конкретную задачу (spec §1.10).
 
 ## План и legacy
 
 Актуальные статусы и acceptance criteria находятся только в
 [`docs/architecture/backlog.md`](docs/architecture/backlog.md).
-Local-first этапы LF001–LF009 реализованы; native release QA — LF010.
+Local-first этапы LF001–LF009, UX-аудиты и редизайн Personal Progress 2
+(DS200–DS207) реализованы; далее — стрики по трекам (STR001–STR003) и
+приёмка на Android (DS2QA, LF010).
 
 Старый backend сохранён для истории и обслуживания, не используется mobile.
 Его проверки запускаются отдельно через `Legacy backend (manual only)` в Actions.

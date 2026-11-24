@@ -1431,24 +1431,6 @@ Use for:
 
 Never make Redis the source of truth for important progress data.
 
-## 16.5. Messaging
-
-```text
-Kafka — later phase
-```
-
-Do not add Kafka to MVP merely because the portfolio stack lists Kafka.
-
-## 16.6. Native health integration
-
-```text
-Kotlin
-Expo Modules API
-Huawei Health Kit / Health Service Kit APIs
-```
-
-Expo provides development builds for custom native code and Expo Modules API for Swift/Kotlin native modules. Expo documentation also recommends development builds for production-grade apps that need native code. citeturn269525search3turn269525search8turn269525search10
-
 ---
 
 # 17. Backend architecture
@@ -1654,113 +1636,11 @@ Pattern detection
 Momentum snapshots
 ```
 
-## Phase 3
-
-Kafka event stream.
-
-Example:
-
-```text
-API
- ↓
-Domain Event
- ↓
-Kafka
- ├── Momentum Processor
- ├── Analytics Processor
- └── Notification Processor
-```
-
 ## ML
 
 Do not use ML initially.
 
 First accumulate reliable user data. Determine later whether statistical rules are sufficient.
-
----
-
-# 22. Huawei Health integration
-
-## 22.1. Product role
-
-Huawei Health integration exists to provide context around productivity:
-
-```text
-Sleep
-Training
-        ↓
-Daily context
-        ↓
-Work / Momentum
-        ↓
-Personal patterns
-```
-
-## 22.2. Native architecture
-
-```text
-React Native / Expo
-        ↓
-Local Expo Native Module
-        ↓
-Kotlin
-        ↓
-Huawei Health APIs
-        ↓
-Huawei Health / wearable
-```
-
-The native module should return normalized DTOs to JavaScript.
-
-Example:
-
-```ts
-SleepRecord {
-  start: string;
-  end: string;
-  totalMinutes: number;
-  lightMinutes?: number;
-  deepMinutes?: number;
-  remMinutes?: number;
-  score?: number;
-}
-```
-
-## 22.3. Sync strategy
-
-```text
-Mobile reads external health data
-        ↓
-Normalize
-        ↓
-Deduplicate using external_id / hash
-        ↓
-POST to backend
-        ↓
-Persist normalized records
-        ↓
-Analytics
-```
-
-## 22.4. Development strategy
-
-### Phase 1
-
-Manual sleep/workout input.
-
-### Phase 2
-
-Huawei connection + permissions + latest sleep sync.
-
-### Phase 3
-
-Historical sync + workouts + analytics correlations.
-
-Do not allow Huawei SDK work to block the rest of the MVP.
-
-Expo's documentation confirms that custom native libraries/code should use development builds rather than Expo Go, and Expo Modules API supports Kotlin native modules. citeturn269525search3turn269525search8turn269525search10
-
-Huawei's official Health/Health Kit documentation should be consulted for the exact scopes, permissions, supported APIs and device availability at implementation time.
 
 ---
 
@@ -1870,7 +1750,6 @@ Use environment variables / secret storage:
 DATABASE_URL
 JWT_SECRET
 REDIS_URL
-HUAWEI_*_CONFIG
 APP_BASE_URL
 ```
 
@@ -1907,7 +1786,6 @@ architecture changes
 complex concurrency bugs
 security review
 complex analytics
-native Huawei integration
 large refactoring
 production incident investigation
 ```
@@ -2427,9 +2305,6 @@ calendar integrations
 # 32. Version 1.1
 
 ```text
-Huawei sleep sync
-Huawei workout sync
-Health context
 X→Y correlations
 richer weekly reports
 personal baselines
@@ -2441,8 +2316,6 @@ notification engine
 # 33. Version 2
 
 ```text
-Kafka
-Event-driven analytics
 Automatic insight generation
 Advanced recommendation engine
 Calendar integration
@@ -2557,20 +2430,6 @@ privacy and data-loss QA
 optional stateless AI relay only if required
 ```
 
-## Phase 10 — Huawei
-
-```text
-native module
-permissions
-sleep sync
-workout sync
-privacy checks
-```
-
-## Phase 11 — Kafka
-
-Only if event-driven requirements are now justified.
-
 ---
 
 # 35. Example implementation backlog
@@ -2635,20 +2494,9 @@ UI007 — Build Analytics screen
 UI008 — Build Goals screen
 UI009 — Build History
 UI010 — Add loading/error/empty states
-
-H001 — Health integration abstraction
-H002 — Native module skeleton
-H003 — Huawei permissions
-H004 — Sleep sync
-H005 — Workout sync
-
-K001 — Domain event abstraction
-K002 — Kafka integration
-K003 — Momentum consumer
-K004 — Analytics consumer
 ```
 
-The backlog is intentionally sequential. An AI agent should not jump to K001 while foundational tracking and analytics are unstable.
+The backlog is intentionally sequential.
 
 ---
 
@@ -2873,7 +2721,7 @@ still in use.
 
 ## ADR-005
 
-**Huawei integration is an optional native integration layer, not a core dependency of MVP.**
+**Dropped (2026-11-25): Huawei Health integration (Phase 10) and Kafka (Phase 11) removed as out of scope for the personal local-first app.**
 
 ## ADR-006
 
@@ -2921,8 +2769,6 @@ These URLs are references for the coding agent; always prefer the latest officia
 - PostgreSQL: https://www.postgresql.org/docs/
 - Flyway: https://documentation.red-gate.com/flyway/
 - Redis: https://redis.io/docs/
-- Kafka: https://kafka.apache.org/documentation/
-- Huawei Health / Health Kit: https://developer.huawei.com/consumer/en/hms/huaweihealth/
 
 ---
 
