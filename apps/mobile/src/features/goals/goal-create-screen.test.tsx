@@ -7,14 +7,16 @@ import { renderWithClient } from '@/testing/render';
 import { GoalCreateScreen } from './goal-create-screen';
 
 const mockBack = jest.fn();
+const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), back: mockBack }),
+  useRouter: () => ({ push: jest.fn(), back: mockBack, replace: mockReplace }),
 }));
 
 describe('GoalCreateScreen', () => {
   beforeEach(() => {
     useLocaleStore.setState({ locale: 'en' });
     mockBack.mockClear();
+    mockReplace.mockClear();
   });
 
   it('keeps the form scrollable and keyboard actions reachable', async () => {
@@ -80,5 +82,20 @@ describe('GoalCreateScreen', () => {
 
     expect(await findByText('Disk is full')).toBeOnTheScreen();
     expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('creates the track and opens the new habit form from "Add first habit"', async () => {
+    const data = await setupTestLocalData();
+    data.useIds('goal-chess');
+
+    const { findByTestId } = await renderWithClient(<GoalCreateScreen />);
+
+    fireEvent.changeText(await findByTestId('goal-title'), 'Chess');
+    fireEvent.press(await findByTestId('goal-add-first-habit'));
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/habits/new?goalId=goal-chess'));
+    expect(await data.repositories.planning.listGoals()).toEqual([
+      expect.objectContaining({ id: 'goal-chess', title: 'Chess' }),
+    ]);
   });
 });

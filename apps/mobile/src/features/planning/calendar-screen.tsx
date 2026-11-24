@@ -5,10 +5,9 @@ import { StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { Screen } from '@/components/ui/screen';
-import { ThemedText } from '@/components/themed-text';
 import { useStartSession } from '@/features/today/use-today';
 import { hapticCommit } from '@/lib/haptics';
-import { t, useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/lib/i18n';
 import { CalendarScrollContext, type CalendarScroll } from './calendar-scroll';
 import { PlanningView } from './planning-view';
 
@@ -16,7 +15,7 @@ import { PlanningView } from './planning-view';
 const REVEAL_MARGIN = 160;
 
 export function CalendarScreen() {
-  "use no memo"; // Copy follows the current locale.
+  "use no memo"; // Copy follows the current language.
   useTranslation();
   const router = useRouter();
   const startSession = useStartSession();
@@ -40,7 +39,6 @@ export function CalendarScreen() {
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled">
         <View ref={contentRef} style={styles.inner}>
-          <ThemedText variant="title">{t('Calendar')}</ThemedText>
           <CalendarScrollContext.Provider value={scroll}>
             <PlanningView
               onStart={(target) => {
@@ -60,6 +58,6 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   inner: {
-    gap: 16,
+    gap: 20,
   },
 });

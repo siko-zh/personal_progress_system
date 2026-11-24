@@ -1,5 +1,6 @@
-import { t, useTranslation, errorMessage, formatMinutes } from '@/lib/i18n';
-import { useMemo, useRef, useState } from 'react';
+import { countOf, errorMessage, formatMinutes, useTranslation } from '@/lib/i18n';
+import { Ionicons } from '@expo/vector-icons';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 
@@ -7,15 +8,17 @@ import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ErrorView } from '@/components/ui/states';
 import { LoadingSkeleton } from '@/components/ui/skeleton';
-import { SectionHeader } from '@/components/design';
+import { SectionHeader, TrackTag } from '@/components/design';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
-import { formatLocalDate, localDateToday } from '@/lib/date';
+import { formatDateRange, formatLocalDate, isoWeekdayShort, localDateToday } from '@/lib/date';
 import { hapticSuccess } from '@/lib/haptics';
-import { localDateOf, localTimeOf, timeOfDay } from '@/local-data/time';
+import type { TrackColorKey } from '@/local-data/track-colors';
+import { isoDayOfWeek, localDateOf, localTimeOf, timeOfDay } from '@/local-data/time';
 import { useLocaleStore, localeTag } from '@/store/locale';
 import type { StartSessionTarget } from '@/features/today/use-today';
 import { habitTargetMeta } from '@/features/habits/target-label';
+import { trackColors } from '@/theme/track-color';
 import { getPlanningCopy } from './copy';
 import {
   axisMinuteAt,
@@ -27,12 +30,10 @@ import {
   planningMinutes,
 } from './time';
 import { PlanProposalCard } from './proposal-card';
-import { TrackTag } from '@/components/design/track-tag';
-import { trackColors } from '@/theme/track-color';
-import type { CalendarDayDto, PlanProposalDto, TrackRefDto } from './types';
+import type { CalendarDayDto, PlanProposalDto, TrackRefDto, UnscheduledHabitDto } from './types';
 import { DraggableBlock } from './draggable-block';
 import { useCalendarScroll } from './calendar-scroll';
-import { useBuildPlan, usePlaceAction, usePlanningCalendar, usePlanningToday, useUnscheduleAction } from './use-planning';
+import { useBuildPlan, usePlaceAction, usePlanningCalendar, usePlanningToday } from './use-planning';
 
 function addDays(date: string, count: number): string {
   const value = new Date(`${date}T12:00:00`);
@@ -40,18 +41,57 @@ function addDays(date: string, count: number): string {
   return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
 }
 
-function dayLabel(date: string, locale: string): string {
-  return new Date(`${date}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric' });
+function capitalize(text: string): string {
+  return text ? text.charAt(0).toLocaleUpperCase() + text.slice(1) : text;
 }
 
+/** Merges overlapping minute intervals so busy time is not double-counted. */
+function mergedMinutes(intervals: { start: number; end: number }[]): number {
+  const valid = intervals
+    .filter((interval) => interval.end > interval.start)
+    .sort((left, right) => left.start - right.start);
+  let total = 0;
+  let currentEnd = -1;
+  for (const interval of valid) {
+    if (interval.start >= currentEnd) {
+      total += interval.end - interval.start;
+      currentEnd = interval.end;
+    } else if (interval.end > currentEnd) {
+      total += interval.end - currentEnd;
+      currentEnd = interval.end;
+    }
+  }
+  return total;
+}
+
+function actionDurationMinutes(task: CalendarDayDto['scheduledActions'][number], timezone: string): number {
+  const start = task.scheduledStart ? planningMinutes(task.scheduledStart, timezone) : null;
+  const end = task.scheduledEnd ? planningMinutes(task.scheduledEnd, timezone) : null;
+  if (start !== null && end !== null && end > start) return end - start;
+  return task.estimatedMinutes ?? 0;
+}
+
+function daySummary(day: CalendarDayDto, timezone: string) {
+  const busy = mergedMinutes(
+    day.fixedCommitments.flatMap((commitment) => {
+      const start = planningMinutes(commitment.startTime);
+      const end = planningMinutes(commitment.endTime);
+      return start !== null && end !== null ? [{ start, end }] : [];
+    }),
+  );
+  const planned = day.scheduledActions.reduce((sum, task) => sum + actionDurationMinutes(task, timezone), 0);
+  return { free: day.availableMinutes, busy, planned };
+}
 
 type TimelineItem = {
   key: string;
   start: string;
   end: string;
   title: string;
-  meta: string;
+  durationMinutes: number;
   kind: 'fixed' | 'action' | 'free';
+  status?: string;
+  outsideFreeTime?: boolean;
   taskId?: string;
   commitmentId?: string;
   track?: TrackRefDto;
@@ -59,27 +99,40 @@ type TimelineItem = {
 
 type CalendarViewMode = 'DAY' | 'WEEK';
 
-function timelineItems(day: CalendarDayDto, copy: ReturnType<typeof getPlanningCopy>, timezone: string, tracks: Record<string, TrackRefDto>): TimelineItem[] {
+function timelineItems(day: CalendarDayDto, timezone: string, tracks: Record<string, TrackRefDto>): TimelineItem[] {
   return [
-    ...day.fixedCommitments.map((item) => ({
-      key: `fixed-${item.id}`, start: item.startTime, end: item.endTime,
-      title: item.title, meta: item.recurring ? copy.fixedRecurring : copy.fixed, kind: 'fixed' as const, commitmentId: item.id,
+    ...day.freeWindows.map((item, index) => ({
+      key: `free-${index}`,
+      start: item.startTime,
+      end: item.endTime,
+      title: '',
+      durationMinutes: item.durationMinutes,
+      kind: 'free' as const,
     })),
+    ...day.fixedCommitments.map((item) => {
+      const start = planningMinutes(item.startTime) ?? 0;
+      const end = planningMinutes(item.endTime) ?? 0;
+      return {
+        key: `fixed-${item.id}`,
+        start: item.startTime,
+        end: item.endTime,
+        title: item.title,
+        durationMinutes: Math.max(0, end - start),
+        kind: 'fixed' as const,
+        commitmentId: item.id,
+      };
+    }),
     ...day.scheduledActions.map((item) => ({
       key: `task-${item.id}`,
       start: item.scheduledStart ? localTimeOf(item.scheduledStart, timezone) : '',
       end: item.scheduledEnd ? localTimeOf(item.scheduledEnd, timezone) : '',
       title: item.title,
-      meta: day.outsideFreeTime.includes(item.id)
-        ? copy.outsideFreeTime
-        : item.minimumMinutes === item.estimatedMinutes ? copy.minimumPlan : copy.progressAction,
-      kind: 'action' as const, taskId: item.id,
+      durationMinutes: actionDurationMinutes(item, timezone),
+      kind: 'action' as const,
+      status: item.status,
+      outsideFreeTime: day.outsideFreeTime.includes(item.id),
+      taskId: item.id,
       track: item.goalId ? tracks[item.goalId] : undefined,
-    })),
-    ...day.freeWindows.map((item, index) => ({
-      key: `free-${index}`, start: item.startTime, end: item.endTime,
-      title: copy.minutesAvailable(formatMinutes(item.durationMinutes)), meta: item.preferred ? copy.preferredWindow : copy.available,
-      kind: 'free' as const,
     })),
   ].sort((left, right) => (planningMinutes(left.start) ?? 0) - (planningMinutes(right.start) ?? 0));
 }
@@ -95,6 +148,103 @@ function pressY(event: GestureResponderEvent): number | undefined {
   const native = event.nativeEvent as { locationY?: number; offsetY?: number; detail?: number };
   if (Number.isFinite(native.locationY)) return native.locationY;
   return native.detail ? native.offsetY : undefined;
+}
+
+function DaySummaryStrip({
+  free,
+  busy,
+  planned,
+}: {
+  free: number;
+  busy: number;
+  planned: number;
+}) {
+  const theme = useTheme();
+  const locale = useLocaleStore((state) => state.locale);
+  const copy = getPlanningCopy(locale);
+
+  return (
+    <View
+      testID="calendar-summary"
+      style={[
+        styles.summaryCard,
+        {
+          backgroundColor: theme.colors.backgroundElevated,
+          borderColor: theme.colors.separator,
+          borderRadius: theme.radius.lg,
+        },
+      ]}>
+      <View style={styles.summaryCell} testID="calendar-summary-free">
+        <ThemedText variant="caption" color="textSecondary">{copy.freeSummary}</ThemedText>
+        <ThemedText variant="section" color={free > 0 ? 'statusSuccess' : 'textSecondary'} style={styles.tabular}>
+          {formatMinutes(free)}
+        </ThemedText>
+      </View>
+      <View style={[styles.summaryCell, styles.summaryDivider, { borderLeftColor: theme.colors.separator }]} testID="calendar-summary-busy">
+        <ThemedText variant="caption" color="textSecondary">{copy.busySummary}</ThemedText>
+        <ThemedText variant="section" style={styles.tabular}>
+          {formatMinutes(busy)}
+        </ThemedText>
+      </View>
+      <View style={[styles.summaryCell, styles.summaryDivider, { borderLeftColor: theme.colors.separator }]} testID="calendar-summary-planned">
+        <ThemedText variant="caption" color="textSecondary">{copy.plannedSummary}</ThemedText>
+        <ThemedText variant="section" style={styles.tabular}>
+          {formatMinutes(planned)}
+        </ThemedText>
+      </View>
+    </View>
+  );
+}
+
+function DayStrip({
+  days,
+  selected,
+  today,
+  onSelect,
+}: {
+  days: CalendarDayDto[];
+  selected: string;
+  today: string;
+  onSelect: (date: string) => void;
+}) {
+  const theme = useTheme();
+
+  return (
+    <View style={styles.dayStrip} testID="calendar-day-strip">
+      {days.map((item) => {
+        const isSelected = item.date === selected;
+        const isToday = item.date === today;
+        const weekday = capitalize(isoWeekdayShort(isoDayOfWeek(item.date)));
+        const dayNum = Number(item.date.slice(8, 10));
+        return (
+          <Pressable
+            key={item.date}
+            accessibilityRole="button"
+            accessibilityLabel={formatLocalDate(item.date, { weekday: 'long' })}
+            accessibilityState={{ selected: isSelected }}
+            onPress={() => onSelect(item.date)}
+            style={styles.dayStripItem}
+            testID={`calendar-day-${item.date}`}>
+            <ThemedText variant="micro" color={isSelected || isToday ? 'accentPrimary' : 'textTertiary'}>
+              {weekday}
+            </ThemedText>
+            <View
+              style={[
+                styles.dayCircle,
+                isSelected && { backgroundColor: theme.colors.accentPrimary },
+              ]}>
+              <ThemedText
+                variant="body"
+                color={isSelected ? 'accentContrast' : isToday ? 'accentPrimary' : 'textPrimary'}
+                style={styles.dayNumber}>
+                {dayNum}
+              </ThemedText>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
 
 function VerticalDayTimeline({
@@ -121,8 +271,9 @@ function VerticalDayTimeline({
   // The day the current time was already brought into view for.
   const revealedDay = useRef<string | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
-  const items = useMemo(() => timelineItems(day, copy, timezone, tracks), [copy, day, timezone, tracks]);
-  const nowMinutes = planningMinutes(localTimeOf(now, timezone)) ?? 0;
+  const items = useMemo(() => timelineItems(day, timezone, tracks), [day, timezone, tracks]);
+  const nowTime = localTimeOf(now, timezone);
+  const nowMinutes = planningMinutes(nowTime) ?? 0;
   const isToday = day.date === localDateOf(now, timezone);
   const starts = items.map((item) => planningMinutes(item.start)).filter((value): value is number => value !== null);
   const ends = items.map((item) => planningMinutes(item.end)).filter((value): value is number => value !== null);
@@ -154,113 +305,197 @@ function VerticalDayTimeline({
     );
 
   return (
-    <>
-    {moveError ? (
-      <ThemedText variant="small" color="statusError" accessibilityLiveRegion="polite" testID="calendar-move-error">
-        {moveError}
-      </ThemedText>
-    ) : null}
-    <View style={[styles.dayAxis, { height: dayAxisHeight(startHour, endHour) }]} testID="calendar-day-axis">
-      {onPlaceAt ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={copy.placeOnDay}
-          onPress={(event) => placeAt(pressY(event))}
-          style={styles.placeLayer}
-          testID="calendar-place-layer"
-        />
+    <View style={styles.section}>
+      <SectionHeader
+        title={copy.daySchedule}
+        meta={copy.fromHour(`${String(startHour).padStart(2, '0')}:00`)}
+      />
+      <ThemedText variant="caption" color="textTertiary">{copy.tapToPlace}</ThemedText>
+      {moveError ? (
+        <ThemedText variant="small" color="statusError" accessibilityLiveRegion="polite" testID="calendar-move-error">
+          {moveError}
+        </ThemedText>
       ) : null}
-      {hours.map((hour) => (
-        <View key={hour} style={[styles.hourLine, { top: dayAxisTop(hour * 60, startHour), borderColor: theme.colors.separator }]} testID={`calendar-hour-${hour}`}>
-          <ThemedText variant="caption" color="textTertiary" style={styles.hourLabel}>
-            {String(hour).padStart(2, '0')}:00
-          </ThemedText>
-        </View>
-      ))}
-      {items.map((item) => {
-        const start = planningMinutes(item.start);
-        const end = planningMinutes(item.end);
-        if (start === null || end === null || end <= start) return null;
-        const top = dayAxisTop(start, startHour);
-        const height = Math.max(34, ((end - start) / 60) * DAY_AXIS.hourHeight - 4);
-        const track = item.track ? { ...item.track, ...trackColors(theme.colors, item.track.color) } : null;
-        // No coloured edge: the fill carries the track, a hairline only outlines busy and free time.
-        const colors = item.kind === 'action'
-          ? { backgroundColor: track ? track.tint : theme.colors.accentSoft }
-          : { backgroundColor: item.kind === 'fixed' ? theme.colors.backgroundElevated : theme.colors.backgroundSecondary, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.separator };
-        const label = `${item.title}${track ? `, ${track.title}` : ''}, ${formatPlanningTime(item.start, localeTag(locale))}–${formatPlanningTime(item.end, localeTag(locale))}`;
-        const body = (
-          <>
-            <View style={styles.blockTitleRow}>
-              <ThemedText variant="small" numberOfLines={1} style={[styles.blockTitle, track && styles.trackBlockTitle]}>{item.title}</ThemedText>
-              {track ? <ThemedText variant="caption" numberOfLines={1} style={[styles.blockTrack, { color: track.base }]}>{track.title}</ThemedText> : null}
-            </View>
-            {height >= 52 ? <ThemedText variant="caption" color="textSecondary" numberOfLines={1}>{item.meta}</ThemedText> : null}
-          </>
-        );
-        const blockStyle = [styles.calendarBlock, colors, { top, height, zIndex: item.kind === 'free' ? 1 : 3 }];
-        if (item.commitmentId) {
-          // Busy time opens for a change instead of letting the tap through.
-          const commitmentId = item.commitmentId;
+      <View style={[styles.dayAxis, { height: dayAxisHeight(startHour, endHour) }]} testID="calendar-day-axis">
+        {onPlaceAt ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={copy.placeOnDay}
+            onPress={(event) => placeAt(pressY(event))}
+            style={styles.placeLayer}
+            testID="calendar-place-layer"
+          />
+        ) : null}
+        {hours.map((hour) => (
+          <View key={hour} style={[styles.hourLine, { top: dayAxisTop(hour * 60, startHour) }]} testID={`calendar-hour-${hour}`}>
+            <ThemedText variant="small" color="textTertiary" style={styles.hourLabel}>
+              {String(hour).padStart(2, '0')}:00
+            </ThemedText>
+            <View style={[styles.hourRule, { backgroundColor: theme.colors.separator }]} />
+          </View>
+        ))}
+        {items.map((item) => {
+          const start = planningMinutes(item.start);
+          const end = planningMinutes(item.end);
+          if (start === null || end === null || end <= start) return null;
+          const top = dayAxisTop(start, startHour);
+          const rawHeight = ((end - start) / 60) * DAY_AXIS.hourHeight - 4;
+          const height = item.kind === 'free' ? Math.max(14, rawHeight) : Math.max(34, rawHeight);
+          const track = item.track ? { ...item.track, ...trackColors(theme.colors, item.track.color) } : null;
+          const isCurrent =
+            item.kind === 'action' &&
+            isToday &&
+            start <= nowMinutes &&
+            nowMinutes < end &&
+            item.status !== 'COMPLETED' &&
+            item.status !== 'SKIPPED';
+          const isCompleted = item.kind === 'action' && item.status === 'COMPLETED';
+          const rangeLabel = `${formatPlanningTime(item.start, localeTag(locale))}–${formatPlanningTime(item.end, localeTag(locale))}`;
+
+          if (item.kind === 'free') {
+            const freeText = copy.freeBlock(formatMinutes(item.durationMinutes));
+            return (
+              <View
+                key={item.key}
+                accessibilityLabel={`${freeText}, ${rangeLabel}`}
+                style={[
+                  styles.calendarBlock,
+                  styles.freeBlock,
+                  {
+                    top,
+                    height,
+                    backgroundColor: theme.colors.backgroundElevated,
+                    borderColor: theme.colors.statusSuccess,
+                    borderRadius: theme.radius.sm,
+                    zIndex: 1,
+                  },
+                  styles.passThrough,
+                ]}>
+                {height >= 22 ? (
+                  <ThemedText variant="caption" color="statusSuccess" style={styles.semibold} numberOfLines={1}>
+                    {freeText}
+                  </ThemedText>
+                ) : null}
+              </View>
+            );
+          }
+
+          if (item.kind === 'fixed' && item.commitmentId) {
+            const commitmentId = item.commitmentId;
+            return (
+              <Pressable
+                key={item.key}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.title}, ${copy.busyTag}, ${rangeLabel}`}
+                onPress={() => router.push({ pathname: '/planner/commitment', params: { id: commitmentId } })}
+                style={[
+                  styles.calendarBlock,
+                  {
+                    top,
+                    height,
+                    backgroundColor: theme.colors.backgroundSecondary,
+                    borderRadius: theme.radius.sm,
+                    zIndex: 2,
+                  },
+                ]}
+                testID={`calendar-busy-${commitmentId}`}>
+                <View style={styles.blockRow}>
+                  <ThemedText variant="small" color="textSecondary" numberOfLines={1} style={styles.blockTitle}>
+                    {item.title}
+                  </ThemedText>
+                  <ThemedText variant="caption" color="textSecondary" numberOfLines={1} style={styles.blockEdge}>
+                    {copy.busyTag}
+                  </ThemedText>
+                </View>
+              </Pressable>
+            );
+          }
+
+          if (!item.taskId) return null;
+          const taskId = item.taskId;
+          const label = `${item.title}${track ? `, ${track.title}` : ''}, ${rangeLabel}`;
+          const blockStyle = [
+            styles.calendarBlock,
+            {
+              top,
+              height,
+              backgroundColor: isCurrent
+                ? theme.colors.accentPrimary
+                : track
+                  ? track.tint
+                  : theme.colors.accentSoft,
+              borderRadius: theme.radius.sm,
+              zIndex: 3,
+            },
+          ];
+
           return (
-            <Pressable
+            <DraggableBlock
               key={item.key}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              onPress={() => router.push({ pathname: '/planner/commitment', params: { id: commitmentId } })}
+              taskId={taskId}
+              title={item.title}
+              startMinutes={start}
+              endMinutes={end}
               style={blockStyle}
-              testID={`calendar-busy-${commitmentId}`}>
-              {body}
-            </Pressable>
+              accessibilityLabel={label}
+              onOpen={() => router.push({ pathname: '/planner/schedule', params: { taskId, date: day.date } } as unknown as Href)}
+              onMove={(startTime) => moveTo(taskId, startTime)}>
+              <View style={styles.blockRow}>
+                {isCompleted ? (
+                  <ThemedText variant="small" color="statusSuccess" style={styles.blockMark}>✓</ThemedText>
+                ) : null}
+                <ThemedText
+                  variant="small"
+                  color={isCurrent ? 'accentContrast' : 'textPrimary'}
+                  numberOfLines={1}
+                  style={styles.blockTitle}>
+                  {item.title}
+                </ThemedText>
+                {isCurrent ? (
+                  <ThemedText variant="caption" color="accentContrast" numberOfLines={1} style={styles.blockTrack}>
+                    {copy.nowTag}
+                  </ThemedText>
+                ) : track ? (
+                  <ThemedText variant="caption" numberOfLines={1} style={[styles.blockTrack, { color: track.base }]}>
+                    {track.title}
+                  </ThemedText>
+                ) : null}
+              </View>
+              {!isCurrent && item.outsideFreeTime && height >= 52 ? (
+                <ThemedText variant="caption" color="textSecondary" numberOfLines={1}>
+                  {copy.outsideFreeTime}
+                </ThemedText>
+              ) : null}
+            </DraggableBlock>
           );
-        }
-        if (!item.taskId) {
-          // Free time lets a tap through to the placing layer.
-          return (
-            <View key={item.key} accessibilityLabel={label} style={[blockStyle, item.kind === 'free' && styles.passThrough]}>
-              {body}
+        })}
+        {isToday && nowMinutes >= startHour * 60 && nowMinutes <= endHour * 60 ? (
+          <View
+            ref={nowRef}
+            accessibilityLabel={copy.currentTime}
+            style={[styles.nowLine, { top: nowTop }]}
+            onLayout={() => {
+              // Opening today scrolls to the current time once, not on every minute.
+              if (revealedDay.current === day.date) return;
+              revealedDay.current = day.date;
+              scroll?.reveal(nowRef.current);
+            }}
+            testID="calendar-now-line">
+            <View style={[styles.nowPill, { backgroundColor: theme.colors.accentPrimary }]}>
+              <ThemedText variant="caption" color="accentContrast" style={styles.nowPillText}>
+                {nowTime}
+              </ThemedText>
             </View>
-          );
-        }
-        const taskId = item.taskId;
-        return (
-          <DraggableBlock
-            key={item.key}
-            taskId={taskId}
-            title={item.title}
-            startMinutes={start}
-            endMinutes={end}
-            style={blockStyle}
-            accessibilityLabel={label}
-            onOpen={() => router.push({ pathname: '/planner/schedule', params: { taskId, date: day.date } } as unknown as Href)}
-            onMove={(startTime) => moveTo(taskId, startTime)}>
-            {body}
-          </DraggableBlock>
-        );
-      })}
-      {isToday && nowMinutes >= startHour * 60 && nowMinutes <= endHour * 60 ? (
-        <View
-          ref={nowRef}
-          accessibilityLabel={copy.currentTime}
-          style={[styles.nowLine, { top: nowTop }]}
-          onLayout={() => {
-            // Opening today scrolls to the current time once, not on every minute.
-            if (revealedDay.current === day.date) return;
-            revealedDay.current = day.date;
-            scroll?.reveal(nowRef.current);
-          }}
-          testID="calendar-now-line">
-          <View style={[styles.nowDot, { backgroundColor: theme.colors.accentPrimary }]} />
-          <View style={[styles.nowRule, { backgroundColor: theme.colors.accentPrimary }]} />
-        </View>
-      ) : null}
-      {items.length === 0 ? (
-        <View style={styles.axisEmpty}>
-          <ThemedText variant="small" color="textSecondary">{copy.noContext}</ThemedText>
-        </View>
-      ) : null}
+            <View style={[styles.nowRule, { backgroundColor: theme.colors.accentPrimary }]} />
+          </View>
+        ) : null}
+        {items.length === 0 ? (
+          <View style={styles.axisEmpty}>
+            <ThemedText variant="small" color="textSecondary">{copy.noContext}</ThemedText>
+          </View>
+        ) : null}
+      </View>
     </View>
-    </>
   );
 }
 
@@ -269,72 +504,156 @@ function TaskTrackTag({ goalId, tracks }: { goalId: string | null; tracks: Recor
   return track ? <TrackTag name={track.title} color={track.color} /> : null;
 }
 
-function ScheduledActionControls({ day, onStart, timezone, tracks }: { day: CalendarDayDto; onStart: (target: StartSessionTarget) => void; timezone: string; tracks: Record<string, TrackRefDto> }) {
-  const router = useRouter();
-  const locale = useLocaleStore((state) => state.locale);
-  const copy = getPlanningCopy(locale);
-  const unschedule = useUnscheduleAction();
-  if (day.scheduledActions.length === 0) return null;
-
-  return (
-    <View style={styles.section}>
-      <SectionHeader title={copy.manageDay} />
-      {day.scheduledActions.map((task) => (
-        <View key={task.id} style={styles.unscheduled}>
-          <View style={styles.itemCopy}>
-            <ThemedText variant="body">{task.title}</ThemedText>
-            <ThemedText variant="caption" color="textTertiary">
-              {formatPlanningTime(task.scheduledStart ?? '', localeTag(locale), timezone)}–{formatPlanningTime(task.scheduledEnd ?? '', localeTag(locale), timezone)}
-            </ThemedText>
-            <TaskTrackTag goalId={task.goalId} tracks={tracks} />
-          </View>
-          <View style={styles.actions}>
-            <Button title={copy.start} size="sm" variant="secondary" onPress={() => onStart({ taskId: task.id })} />
-            <Button title={copy.move} size="sm" variant="quiet" onPress={() => router.push({ pathname: '/planner/schedule', params: { taskId: task.id, date: day.date } } as unknown as Href)} />
-            <Button title={copy.unschedule} size="sm" variant="quiet" loading={unschedule.isPending} onPress={() => unschedule.mutate(task.id)} />
-          </View>
-        </View>
-      ))}
-    </View>
-  );
+function habitAmountLabel(habit: UnscheduledHabitDto): string | null {
+  if (habit.targetUnit === 'MINUTES' && habit.normalTarget != null) {
+    return formatMinutes(habit.normalTarget);
+  }
+  return habitTargetMeta(habit, 'usually');
 }
 
-function WeekOverview({ days, selected, onSelect }: { days: CalendarDayDto[]; selected: string; onSelect: (date: string) => void }) {
+function WeekOverview({
+  days,
+  today,
+  timezone,
+  tracks,
+  onSelect,
+}: {
+  days: CalendarDayDto[];
+  today: string;
+  timezone: string;
+  tracks: Record<string, TrackRefDto>;
+  onSelect: (date: string) => void;
+}) {
   const theme = useTheme();
   const locale = useLocaleStore((state) => state.locale);
   const copy = getPlanningCopy(locale);
-  const dateLocale = localeTag(locale);
+
   return (
-    <View style={styles.weekList} testID="calendar-week-overview">
-      {days.map((day) => (
-        <Pressable
-          key={day.date}
-          accessibilityRole="button"
-          onPress={() => onSelect(day.date)}
-          style={[styles.weekDay, {
-            backgroundColor: day.date === selected ? theme.colors.accentFaint : theme.colors.backgroundElevated,
-            borderColor: day.date === selected ? theme.colors.accentBorder : theme.colors.separator,
-          }]}
-          testID={`calendar-week-day-${day.date}`}>
-          <View style={styles.weekDayHeader}>
-            <ThemedText variant="headline">{dayLabel(day.date, dateLocale)}</ThemedText>
-            <ThemedText variant="caption" color={day.overloaded ? 'statusWarning' : 'textTertiary'}>{copy.minutesFree(formatMinutes(day.availableMinutes))}</ThemedText>
+    <View style={styles.section} testID="calendar-week-overview">
+      <SectionHeader title={copy.weekDays} meta={countOf(days.length, 'day')} />
+      <View
+        style={[
+          styles.card,
+          styles.weekCard,
+          {
+            backgroundColor: theme.colors.backgroundElevated,
+            borderColor: theme.colors.separator,
+            borderRadius: theme.radius.lg,
+          },
+        ]}>
+        {days.map((day, index) => {
+          const isToday = day.date === today;
+          const summary = daySummary(day, timezone);
+          const byTrack = new Map<string, { color: TrackColorKey | null; minutes: number }>();
+          for (const task of day.scheduledActions) {
+            const minutes = actionDurationMinutes(task, timezone);
+            if (minutes <= 0) continue;
+            const key = task.goalId ?? '_none';
+            const existing = byTrack.get(key);
+            byTrack.set(key, {
+              color: task.goalId && tracks[task.goalId] ? tracks[task.goalId].color : null,
+              minutes: (existing?.minutes ?? 0) + minutes,
+            });
+          }
+          const trackSegments = [...byTrack.entries()];
+          const totalBar = summary.busy + summary.planned + summary.free;
+          const totalBlocks = day.scheduledActions.length;
+          const doneBlocks = day.scheduledActions.filter((task) => task.status === 'COMPLETED').length;
+          const statusLine =
+            totalBlocks === 0
+              ? copy.openDay
+              : day.date <= today
+                ? copy.doneOf(doneBlocks, totalBlocks)
+                : countOf(totalBlocks, 'block');
+          const weekday = capitalize(isoWeekdayShort(isoDayOfWeek(day.date)));
+          const dayNum = Number(day.date.slice(8, 10));
+
+          return (
+            <Fragment key={day.date}>
+              {index > 0 ? <View style={[styles.divider, { backgroundColor: theme.colors.separator }]} /> : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={formatLocalDate(day.date, { weekday: 'long' })}
+                onPress={() => onSelect(day.date)}
+                style={styles.weekRow}
+                testID={`calendar-week-day-${day.date}`}>
+                <View style={styles.weekDateCol}>
+                  <ThemedText variant="micro" color={isToday ? 'accentPrimary' : 'textTertiary'}>
+                    {weekday}
+                  </ThemedText>
+                  <ThemedText
+                    variant="headline"
+                    color={isToday ? 'accentPrimary' : 'textPrimary'}
+                    style={styles.weekDateNum}>
+                    {dayNum}
+                  </ThemedText>
+                </View>
+                <View style={styles.weekBarCol}>
+                  <View style={styles.weekBar} accessible={false}>
+                    {totalBar === 0 ? (
+                      <View style={[styles.weekSegment, { flex: 1, backgroundColor: theme.colors.progressTrack }]} />
+                    ) : (
+                      <>
+                        {summary.busy > 0 ? (
+                          <View style={[styles.weekSegment, { flex: summary.busy, backgroundColor: theme.colors.textTertiary }]} />
+                        ) : null}
+                        {trackSegments.map(([key, segment]) => (
+                          <View
+                            key={key}
+                            style={[
+                              styles.weekSegment,
+                              {
+                                flex: segment.minutes,
+                                backgroundColor: segment.color
+                                  ? trackColors(theme.colors, segment.color).base
+                                  : theme.colors.accentPrimary,
+                              },
+                            ]}
+                          />
+                        ))}
+                        {summary.free > 0 ? (
+                          <View style={[styles.weekSegment, { flex: summary.free, backgroundColor: theme.colors.progressTrack }]} />
+                        ) : null}
+                      </>
+                    )}
+                  </View>
+                  <View style={styles.weekMetaRow}>
+                    <ThemedText variant="caption" color="textSecondary">{statusLine}</ThemedText>
+                    {summary.free > 0 && day.date >= today ? (
+                      <ThemedText variant="caption" color="statusSuccess" style={styles.semibold}>
+                        {copy.freeInline(formatMinutes(summary.free))}
+                      </ThemedText>
+                    ) : null}
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={theme.colors.textTertiary} />
+              </Pressable>
+            </Fragment>
+          );
+        })}
+        <View style={[styles.weekLegend, { borderTopColor: theme.colors.separator }]}>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendSwatch, { backgroundColor: theme.colors.textTertiary }]} />
+            <ThemedText variant="caption" color="textSecondary">{copy.legendBusy}</ThemedText>
           </View>
-          <ThemedText variant="caption" color="textSecondary">
-            {copy.fixedCount(day.fixedCommitments.length)} · {copy.actionCount(day.scheduledActions.length)}
-          </ThemedText>
-          {day.scheduledActions.length > 0
-            ? day.scheduledActions.slice(0, 2).map((task) => <ThemedText key={task.id} variant="small" numberOfLines={1}>• {task.title}</ThemedText>)
-            : <ThemedText variant="small" color="textTertiary">{copy.openDay}</ThemedText>}
-        </Pressable>
-      ))}
+          <View style={styles.legendItem}>
+            <View style={[styles.legendSwatch, { backgroundColor: theme.colors.trackTeal }]} />
+            <ThemedText variant="caption" color="textSecondary">{copy.legendPlanned}</ThemedText>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendSwatch, { backgroundColor: theme.colors.progressTrack }]} />
+            <ThemedText variant="caption" color="textSecondary">{copy.legendFree}</ThemedText>
+          </View>
+        </View>
+      </View>
     </View>
   );
 }
 
-export function PlanningView({ onStart }: { onStart: (target: StartSessionTarget) => void }) {
+export function PlanningView({ onStart: _onStart }: { onStart?: (target: StartSessionTarget) => void }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
+  const theme = useTheme();
   const router = useRouter();
   const locale = useLocaleStore((state) => state.locale);
   const copy = getPlanningCopy(locale);
@@ -354,74 +673,89 @@ export function PlanningView({ onStart }: { onStart: (target: StartSessionTarget
   if (!data || !Array.isArray(data.days)) return null;
   const day = data.days.find((item) => item.date === (selected ?? today)) ?? data.days[0];
   if (!day) return null;
-  const selectedIndex = data.days.findIndex((item) => item.date === day.date);
   const dayPlanning = calendarMode === 'DAY';
-
   const needsAvailability = !data.hasAvailability;
 
-  return <View style={styles.container}>
-    {needsAvailability && data.unscheduledHabits.length > 0 ? (
-      <View style={styles.section} testID="planning-needs-availability">
-        <ThemedText variant="headline">{copy.availabilityFirst}</ThemedText>
-        <ThemedText variant="small" color="textSecondary">{copy.availabilityFirstHint}</ThemedText>
-        <View style={styles.actions}>
-          <Button
-            title={copy.setFreeTime}
-            size="sm"
-            variant="secondary"
-            onPress={() => router.push('/schedule')}
-            testID="planning-set-availability"
-          />
+  const summary = dayPlanning
+    ? daySummary(day, data.timezone)
+    : data.days.reduce(
+        (acc, item) => {
+          const next = daySummary(item, data.timezone);
+          return { free: acc.free + next.free, busy: acc.busy + next.busy, planned: acc.planned + next.planned };
+        },
+        { free: 0, busy: 0, planned: 0 },
+      );
+
+  const unscheduledItems = [
+    ...data.unscheduledHabits.map((habit) => {
+      const amount = habitAmountLabel(habit);
+      return {
+        key: `habit-${habit.id}`,
+        title: amount ? `${habit.title} · ${amount}` : habit.title,
+        goalId: habit.goalId,
+        onSchedule: () =>
+          router.push({ pathname: '/planner/schedule', params: { habitId: habit.id, date: day.date } } as unknown as Href),
+      };
+    }),
+    ...data.unscheduledTasks.map((task) => ({
+      key: `task-${task.id}`,
+      title: task.estimatedMinutes != null ? `${task.title} · ${formatMinutes(task.estimatedMinutes)}` : task.title,
+      goalId: task.goalId,
+      onSchedule: () =>
+        router.push({ pathname: '/planner/schedule', params: { taskId: task.id, date: day.date } } as unknown as Href),
+    })),
+  ];
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.headerRow}>
+        <View style={styles.headerCopy}>
+          <ThemedText variant="title">{copy.calendarTitle}</ThemedText>
+          <ThemedText variant="small" color="textSecondary" numberOfLines={1}>
+            {dayPlanning ? formatLocalDate(day.date, { weekday: 'long' }) : formatDateRange(data.from, data.to)}
+          </ThemedText>
         </View>
+        <SegmentedControl
+          value={calendarMode}
+          onChange={setCalendarMode}
+          options={[{ value: 'DAY', label: copy.dayView }, { value: 'WEEK', label: copy.weekView }]}
+          style={styles.modeControl}
+          testID="calendar-view-mode"
+        />
       </View>
-    ) : null}
-    {needsAvailability ? null : <View style={styles.actions}>
-      <Button
-        title={dayPlanning ? copy.planMyDay : copy.buildMyWeek}
-        size="sm"
-        variant="secondary"
-        loading={buildPlan.isPending}
-        disabled={data.unscheduledHabits.length === 0}
-        onPress={() => buildPlan.mutate({
-          habitIds: data.unscheduledHabits.map((habit) => habit.id),
-          date: day.date,
-          horizonDays: dayPlanning ? 1 : 7,
-        }, { onSuccess: setProposals })}
-        testID={dayPlanning ? 'plan-my-day' : 'build-my-week'}
-      />
-    </View>}
 
-    {proposals.length > 0 ? <View style={styles.section}>
-      <PlanProposalCard key={proposals.map((proposal) => proposal.id).join()} proposals={proposals} onClose={() => setProposals([])} />
-    </View> : null}
+      {dayPlanning ? (
+        <DayStrip days={data.days} selected={day.date} today={today} onSelect={setSelected} />
+      ) : null}
 
-    <SegmentedControl
-      value={calendarMode}
-      onChange={setCalendarMode}
-      options={[{ value: 'DAY', label: copy.dayView }, { value: 'WEEK', label: copy.weekView }]}
-      testID="calendar-view-mode"
-    />
+      <DaySummaryStrip free={summary.free} busy={summary.busy} planned={summary.planned} />
 
-    {calendarMode === 'DAY' ? (
-      <>
-        <View style={styles.dayNavigation}>
-          <Button
-            title={copy.previousDay}
-            size="sm"
-            variant="quiet"
-            disabled={selectedIndex <= 0}
-            onPress={() => setSelected(data.days[selectedIndex - 1].date)}
-          />
-          <ThemedText variant="headline" style={styles.dayNavigationTitle}>{formatLocalDate(day.date, { weekday: 'long' })}</ThemedText>
-          <Button
-            title={copy.nextDay}
-            size="sm"
-            variant="quiet"
-            disabled={selectedIndex >= data.days.length - 1}
-            onPress={() => setSelected(data.days[selectedIndex + 1].date)}
-          />
+      {needsAvailability && data.unscheduledHabits.length > 0 ? (
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.colors.backgroundElevated,
+              borderColor: theme.colors.separator,
+              borderRadius: theme.radius.lg,
+            },
+          ]}
+          testID="planning-needs-availability">
+          <ThemedText variant="headline">{copy.availabilityFirst}</ThemedText>
+          <ThemedText variant="small" color="textSecondary">{copy.availabilityFirstHint}</ThemedText>
+          <View style={styles.inlineActions}>
+            <Button
+              title={copy.setFreeTime}
+              size="sm"
+              variant="secondary"
+              onPress={() => router.push('/schedule')}
+              testID="planning-set-availability"
+            />
+          </View>
         </View>
-        <ThemedText variant="caption" color="textTertiary" style={styles.placeHint}>{copy.tapToPlace}</ThemedText>
+      ) : null}
+
+      {dayPlanning ? (
         <VerticalDayTimeline
           day={day}
           now={data.now}
@@ -431,67 +765,160 @@ export function PlanningView({ onStart }: { onStart: (target: StartSessionTarget
             router.push({ pathname: '/planner/place', params: { date: day.date, time } } as unknown as Href)
           }
         />
-        <ScheduledActionControls day={day} onStart={onStart} timezone={data.timezone} tracks={data.tracks} />
-      </>
-    ) : (
-      <WeekOverview days={data.days} selected={day.date} onSelect={(date) => {
-        setSelected(date);
-        setCalendarMode('DAY');
-      }} />
-    )}
+      ) : (
+        <WeekOverview
+          days={data.days}
+          today={today}
+          timezone={data.timezone}
+          tracks={data.tracks}
+          onSelect={(date) => {
+            setSelected(date);
+            setCalendarMode('DAY');
+          }}
+        />
+      )}
 
-    <View style={styles.section}>
-      <SectionHeader title={copy.needsTime} />
-      {data.unscheduledHabits.map((habit) => (
-        <View key={habit.id} style={styles.unscheduled}>
-          <View style={styles.itemCopy}>
-            <ThemedText variant="body">{habit.title}</ThemedText>
-            {habitTargetMeta(habit, 'usually') ? (
-              <ThemedText variant="caption" color="textTertiary">{habitTargetMeta(habit, 'usually')}</ThemedText>
-            ) : null}
-            <TaskTrackTag goalId={habit.goalId} tracks={data.tracks} />
+      <View style={styles.section}>
+        <SectionHeader
+          title={copy.needsTime}
+          meta={unscheduledItems.length > 0 ? String(unscheduledItems.length) : undefined}
+        />
+        {unscheduledItems.length > 0 ? (
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: theme.colors.backgroundElevated,
+                borderColor: theme.colors.separator,
+                borderRadius: theme.radius.lg,
+              },
+            ]}>
+            {unscheduledItems.map((item, index) => (
+              <Fragment key={item.key}>
+                {index > 0 ? <View style={[styles.divider, { backgroundColor: theme.colors.separator }]} /> : null}
+                <View style={styles.unscheduledRow}>
+                  <View style={styles.itemCopy}>
+                    <ThemedText variant="body">{item.title}</ThemedText>
+                    <TaskTrackTag goalId={item.goalId} tracks={data.tracks} />
+                  </View>
+                  <Button title={copy.schedule} size="sm" variant="quiet" onPress={item.onSchedule} />
+                </View>
+              </Fragment>
+            ))}
           </View>
-          <Button title={copy.schedule} size="sm" variant="secondary" onPress={() => router.push({ pathname: '/planner/schedule', params: { habitId: habit.id, date: day.date } } as unknown as Href)} />
-        </View>
-      ))}
-      {data.unscheduledTasks.map((task) => (
-        <View key={task.id} style={styles.unscheduled}>
-          <View style={styles.itemCopy}><ThemedText variant="body">{task.title}</ThemedText>{task.estimatedMinutes != null ? <ThemedText variant="caption" color="textTertiary">{t("{{0}} min", task.estimatedMinutes)}</ThemedText> : null}<TaskTrackTag goalId={task.goalId} tracks={data.tracks} /></View>
-          <Button title={copy.schedule} size="sm" variant="secondary" onPress={() => router.push({ pathname: '/planner/schedule', params: { taskId: task.id, date: day.date } } as unknown as Href)} />
-        </View>
-      ))}
-      {data.unscheduledHabits.length === 0 && data.unscheduledTasks.length === 0 ? <ThemedText variant="small" color="textSecondary">{copy.allScheduled}</ThemedText> : null}
-    </View>
+        ) : (
+          <ThemedText variant="small" color="textSecondary">{copy.allScheduled}</ThemedText>
+        )}
+      </View>
 
-    <View style={styles.actions}>
-      <Button title={copy.addCommitment} variant="secondary" size="sm" onPress={() => router.push({ pathname: '/planner/commitment', params: { date: day.date } } as unknown as Href)} />
-      <Button title={copy.setAvailability} variant="quiet" size="sm" onPress={() => router.push('/schedule')} />
+      {proposals.length > 0 ? (
+        <View style={styles.section}>
+          <PlanProposalCard
+            key={proposals.map((proposal) => proposal.id).join()}
+            proposals={proposals}
+            onClose={() => setProposals([])}
+          />
+        </View>
+      ) : null}
+
+      <View style={styles.bottomActions}>
+        {needsAvailability ? null : (
+          <Button
+            title={dayPlanning ? copy.planMyDay : copy.buildMyWeek}
+            size="lg"
+            variant="primary"
+            loading={buildPlan.isPending}
+            disabled={data.unscheduledHabits.length === 0}
+            onPress={() => buildPlan.mutate({
+              habitIds: data.unscheduledHabits.map((habit) => habit.id),
+              date: day.date,
+              horizonDays: dayPlanning ? 1 : 7,
+            }, { onSuccess: setProposals })}
+            style={styles.bottomBtn}
+            testID={dayPlanning ? 'plan-my-day' : 'build-my-week'}
+          />
+        )}
+        <Button
+          title={copy.busyTimeAction}
+          variant="secondary"
+          size="lg"
+          onPress={() => router.push({ pathname: '/planner/commitment', params: { date: day.date } } as unknown as Href)}
+          style={styles.bottomBtn}
+          testID="calendar-add-busy"
+        />
+      </View>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={copy.setAvailability}
+        onPress={() => router.push('/schedule')}
+        style={({ pressed }) => [
+          styles.linkCard,
+          {
+            backgroundColor: theme.colors.backgroundElevated,
+            borderColor: theme.colors.separator,
+            borderRadius: theme.radius.lg,
+            opacity: pressed ? 0.78 : 1,
+          },
+        ]}
+        testID="calendar-week-schedule">
+        <ThemedText variant="body">{copy.setAvailability}</ThemedText>
+        <Ionicons name="chevron-forward" size={16} color={theme.colors.textTertiary} />
+      </Pressable>
     </View>
-  </View>;
+  );
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 20 }, section: { gap: 10 },
-  itemCopy: { flex: 1, gap: 2 }, actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  unscheduled: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
-  dayNavigation: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  dayNavigationTitle: { flex: 1, textAlign: 'center' },
+  container: { gap: 20 },
+  section: { gap: 10 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headerCopy: { flex: 1, minWidth: 0, gap: 2 },
+  modeControl: { width: 148, flexShrink: 0 },
+  dayStrip: { flexDirection: 'row', gap: 4 },
+  dayStripItem: { flex: 1, alignItems: 'center', gap: 4 },
+  dayCircle: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  dayNumber: { fontWeight: '600', fontVariant: ['tabular-nums'] },
+  summaryCard: { flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  summaryCell: { flex: 1, paddingVertical: 10, paddingHorizontal: 12, gap: 2 },
+  summaryDivider: { borderLeftWidth: StyleSheet.hairlineWidth },
+  tabular: { fontVariant: ['tabular-nums'] },
+  card: { borderWidth: StyleSheet.hairlineWidth, paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
+  divider: { height: StyleSheet.hairlineWidth },
+  inlineActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   dayAxis: { position: 'relative', overflow: 'hidden' },
-  hourLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth, pointerEvents: 'none' },
-  hourLabel: { width: 52, marginTop: -DAY_AXIS.labelOffset },
-  calendarBlock: { position: 'absolute', left: 62, right: 0, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' },
-  blockTitleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  blockTitle: { flexShrink: 1 },
-  trackBlockTitle: { fontWeight: '600' },
+  hourLine: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 8, pointerEvents: 'none' },
+  hourLabel: { width: 48, marginTop: -DAY_AXIS.labelOffset, fontVariant: ['tabular-nums'] },
+  hourRule: { flex: 1, height: StyleSheet.hairlineWidth },
+  calendarBlock: { position: 'absolute', left: 56, right: 0, paddingHorizontal: 10, justifyContent: 'center', overflow: 'hidden' },
+  freeBlock: { borderWidth: 1, borderStyle: 'dashed' },
+  blockRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  blockMark: { fontWeight: '700' },
+  blockTitle: { flex: 1, fontWeight: '600' },
+  blockEdge: { flexShrink: 0 },
   blockTrack: { flexShrink: 0, maxWidth: '45%', fontWeight: '600' },
-  nowLine: { position: 'absolute', left: 52, right: 0, height: NOW_LINE_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 5, zIndex: 2, pointerEvents: 'none' },
-  nowDot: { width: 9, height: 9, borderRadius: 5 },
-  nowRule: { height: 2, flex: 1 },
-  axisEmpty: { position: 'absolute', left: 62, top: DAY_AXIS.inset + 20, pointerEvents: 'none' },
-  placeLayer: { position: 'absolute', left: 62, right: 0, top: 0, bottom: 0 },
+  semibold: { fontWeight: '600' },
+  nowLine: { position: 'absolute', left: 0, right: 0, height: NOW_LINE_HEIGHT, flexDirection: 'row', alignItems: 'center', zIndex: 5, pointerEvents: 'none' },
+  nowPill: { width: 48, paddingHorizontal: 4, height: 18, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  nowPillText: { fontWeight: '700', fontVariant: ['tabular-nums'] },
+  nowRule: { height: 2, flex: 1, marginLeft: 8 },
+  axisEmpty: { position: 'absolute', left: 56, top: DAY_AXIS.inset + 20, pointerEvents: 'none' },
+  placeLayer: { position: 'absolute', left: 56, right: 0, top: 0, bottom: 0 },
   passThrough: { pointerEvents: 'none' },
-  placeHint: { textAlign: 'center' },
-  weekList: { gap: 10 },
-  weekDay: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 14, gap: 5 },
-  weekDayHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  weekCard: { paddingTop: 4, paddingBottom: 14, gap: 0 },
+  weekRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  weekDateCol: { width: 36, alignItems: 'center' },
+  weekDateNum: { fontWeight: '700', fontVariant: ['tabular-nums'] },
+  weekBarCol: { flex: 1, gap: 6 },
+  weekBar: { flexDirection: 'row', gap: 2, height: 8, borderRadius: 4, overflow: 'hidden' },
+  weekSegment: { height: 8 },
+  weekMetaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  weekLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendSwatch: { width: 8, height: 8, borderRadius: 2 },
+  unscheduledRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
+  itemCopy: { flex: 1, minWidth: 0, gap: 4, alignItems: 'flex-start' },
+  bottomActions: { flexDirection: 'row', gap: 8 },
+  bottomBtn: { flex: 1 },
+  linkCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 16, borderWidth: StyleSheet.hairlineWidth },
 });

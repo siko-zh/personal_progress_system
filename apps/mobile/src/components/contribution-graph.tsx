@@ -161,7 +161,7 @@ export function ContributionGraph({
                           width: CELL_SIZE,
                           height: CELL_SIZE,
                           backgroundColor: cellColor(day.value, theme),
-                          borderRadius: theme.radius.sm,
+                          borderRadius: theme.radius.xs,
                           borderWidth: selected?.date === day.date ? 2 : 0,
                           borderColor: theme.colors.accentPrimary,
                         },
@@ -184,9 +184,9 @@ export function ContributionGraph({
             <View
               key={value}
               style={{
-                width: CELL_SIZE,
-                height: CELL_SIZE,
-                borderRadius: theme.radius.sm,
+                width: 12,
+                height: 12,
+                borderRadius: theme.radius.xs,
                 backgroundColor: cellColor(value, theme),
               }}
             />

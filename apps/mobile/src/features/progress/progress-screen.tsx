@@ -1,20 +1,19 @@
 import { t, useTranslation, errorMessage, countOf, currentLocaleTag, formatMinutes } from '@/lib/i18n';
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { ContributionGraph } from '@/components/contribution-graph';
-import { EmptyState } from '@/components/design';
+import { EmptyState, SectionHeader, TrackTag } from '@/components/design';
 import { Button } from '@/components/ui/button';
-import { Divider } from '@/components/divider';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ErrorView } from '@/components/ui/states';
 import { LoadingSkeleton } from '@/components/ui/skeleton';
-import { ProgressRail } from '@/components/progress-rail';
 import { Screen } from '@/components/ui/screen';
-import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { monthLong } from '@/lib/date';
 import { trackColors } from '@/theme/track-color';
 import { useGoals } from '@/features/goals/use-goals';
 import type { GoalDto } from '@/features/goals/types';
@@ -27,51 +26,92 @@ import {
   type HistoryRangeParam,
 } from './use-history';
 
-const RANGES: { label: string; value: HistoryRangeParam }[] = [
-  { label: '3M', value: 'THREE_MONTHS' },
-  { label: '6M', value: 'SIX_MONTHS' },
-  { label: '1Y', value: 'TWELVE_MONTHS' },
+const RANGES: { label: string; value: HistoryRangeParam; heading: string }[] = [
+  { label: '3 months', value: 'THREE_MONTHS', heading: 'Accumulated in 3 months' },
+  { label: '6 months', value: 'SIX_MONTHS', heading: 'Accumulated in 6 months' },
+  { label: '1 year', value: 'TWELVE_MONTHS', heading: 'Accumulated in 1 year' },
 ];
 
-function SectionHeading({ children }: { children: string }) {
-  "use no memo"; // Formatting helpers read the current language; do not cache their output.
-  useTranslation();
-  return <SectionLabel>{children}</SectionLabel>;
-}
+const CHART_WEEKS = 13;
 
-function EffortRhythm({ days }: { days: HeatmapDayDto[] }) {
+function WeeklyEffortBars({ days }: { days: HeatmapDayDto[] }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const theme = useTheme();
-  const recent = days.slice(-28);
-  const max = Math.max(1, ...recent.map((day) => day.workMinutes));
+  // Group heatmap days into Monday-based weeks and take the latest 13.
+  const weeks: { startDate: string; minutes: number }[] = [];
+  let bucketMinutes = 0;
+  let bucketStart: string | null = null;
+  let bucketCount = 0;
+  for (const day of days) {
+    const weekday = (new Date(`${day.date}T00:00:00`).getDay() + 6) % 7;
+    if (bucketStart === null) {
+      bucketStart = day.date;
+      bucketCount = weekday;
+    }
+    bucketMinutes += day.workMinutes;
+    bucketCount += 1;
+    if (bucketCount >= 7) {
+      weeks.push({ startDate: bucketStart, minutes: bucketMinutes });
+      bucketStart = null;
+      bucketMinutes = 0;
+      bucketCount = 0;
+    }
+  }
+  if (bucketStart !== null) {
+    weeks.push({ startDate: bucketStart, minutes: bucketMinutes });
+  }
+  const recent = weeks.slice(-CHART_WEEKS);
+  const max = Math.max(1, ...recent.map((week) => week.minutes));
 
-  if (recent.every((day) => day.workMinutes === 0)) {
+  if (recent.length === 0 || recent.every((week) => week.minutes === 0)) {
     return (
-      <ThemedText variant="small" color="textTertiary">{t("Daily effort bars appear after your first focused session.")}</ThemedText>
+      <ThemedText variant="small" color="textTertiary">
+        {t("Daily effort bars appear after your first focused session.")}
+      </ThemedText>
     );
   }
 
+  const firstMonth = monthLong(recent[0].startDate);
+  const midMonth = monthLong(recent[Math.floor(recent.length / 2)].startDate);
+  const lastMonth = monthLong(recent[recent.length - 1].startDate);
+  const monthLabels = [firstMonth, midMonth, lastMonth].filter(
+    (label, index, all) => index === 0 || label !== all[index - 1],
+  );
+
   return (
-    <View style={styles.rhythm} testID="effort-rhythm" accessibilityLabel={t("Daily effort over recent weeks")}>
-      {recent.map((day) => {
-        const ratio = day.workMinutes / max;
-        return (
-          <View key={day.date} style={styles.rhythmCol}>
+    <View style={styles.chartWrap}>
+      <View style={styles.rhythm} testID="effort-rhythm" accessibilityLabel={t("Daily effort over recent weeks")}>
+        {recent.map((week, index) => {
+          const latest = index === recent.length - 1;
+          const height = week.minutes > 0 ? Math.max(6, Math.round((week.minutes / max) * 74)) : 4;
+          return (
             <View
+              key={week.startDate}
               style={[
                 styles.rhythmBar,
                 {
-                  height: Math.max(4, Math.round(ratio * 56)),
+                  height,
                   backgroundColor:
-                    day.workMinutes > 0 ? theme.colors.momentumHigh : theme.colors.progressTrack,
-                  borderRadius: theme.radius.sm,
+                    week.minutes === 0
+                      ? theme.colors.progressTrack
+                      : latest
+                        ? theme.colors.accentPrimary
+                        : theme.colors.meterLow,
+                  borderRadius: theme.radius.xs,
                 },
               ]}
             />
-          </View>
-        );
-      })}
+          );
+        })}
+      </View>
+      <View style={styles.chartMonths}>
+        {monthLabels.map((label, index) => (
+          <ThemedText key={`${label}-${index}`} variant="caption" color="textTertiary">
+            {label}
+          </ThemedText>
+        ))}
+      </View>
     </View>
   );
 }
@@ -83,7 +123,7 @@ type GoalProgressItem = {
   tasksCompleted: number;
 };
 
-function GoalTrajectoryCard({
+function GoalProgressRow({
   item,
   totalGoalMinutes,
   onPress,
@@ -95,8 +135,13 @@ function GoalTrajectoryCard({
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const theme = useTheme();
-  const track = trackColors(theme.colors, item.goal.color);
+  const color = trackColors(theme.colors, item.goal.color).base;
   const share = totalGoalMinutes > 0 ? item.workMinutes / totalGoalMinutes : 0;
+  const percent = Math.round(share * 100);
+  const details = [
+    item.sessions > 0 ? countOf(item.sessions, 'session') : null,
+    item.tasksCompleted > 0 ? countOf(item.tasksCompleted, 'task') : null,
+  ].filter(Boolean).join(' · ');
 
   return (
     <Pressable
@@ -104,66 +149,67 @@ function GoalTrajectoryCard({
       accessibilityLabel={`${item.goal.title}. ${t("Open track")}`}
       onPress={onPress}
       testID={`progress-goal-${item.goal.id}`}
-      style={[
-        styles.goalCard,
-        {
-          backgroundColor: theme.colors.backgroundElevated,
-          borderColor: theme.colors.separator,
-          borderRadius: theme.radius.lg,
-        },
-      ]}
-    >
-      <View style={styles.goalCardHeader}>
-        <View style={[styles.goalMark, { backgroundColor: track.tint }]}>
-          <Ionicons name="flag-outline" size={20} color={track.base} />
-        </View>
-        <View style={styles.goalInfo}>
-          <ThemedText variant="title" numberOfLines={2}>{item.goal.title}</ThemedText>
-          {item.goal.description ? (
-            <ThemedText variant="small" color="textTertiary" numberOfLines={2}>
-              {item.goal.description}
-            </ThemedText>
-          ) : null}
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={theme.colors.textTertiary} />
+      style={styles.trackRow}>
+      <View style={styles.trackHead}>
+        <View style={[styles.trackDot, { backgroundColor: color }]} />
+        <ThemedText variant="body" style={styles.trackName} numberOfLines={1}>
+          {item.goal.title}
+        </ThemedText>
       </View>
-
-      {/* The week of each track is in Statistics; here only the chosen period. */}
-      <View style={[styles.goalMetrics, { borderTopColor: theme.colors.separator }]}>
-        <View style={styles.goalMetricPrimary}>
-          <ThemedText variant="metric" color="accentPrimary" testID={`goal-effort-${item.goal.id}`}>{formatMinutes(item.workMinutes)}</ThemedText>
-          <ThemedText variant="caption" color="textTertiary">{t("Work in this period")}</ThemedText>
-        </View>
+      <View style={styles.trackEffortRow}>
+        <ThemedText variant="section" style={styles.tabular} testID={`goal-effort-${item.goal.id}`}>
+          {formatMinutes(item.workMinutes)}
+        </ThemedText>
+        {item.workMinutes > 0 && totalGoalMinutes > 0 ? (
+          <ThemedText variant="small" color="textTertiary">
+            {t("{{0}}% of all work", percent)}
+          </ThemedText>
+        ) : null}
       </View>
-      <ProgressRail
-        ratio={share}
-        color="accentPrimary"
+      <View
         testID={`goal-rail-${item.goal.id}`}
-      />
-      <ThemedText variant="caption" color="textTertiary">
-        {item.workMinutes > 0
-          ? t("{{0}}% of focus in tracks · {{1}} sessions · {{2}} tasks", Math.round(share * 100), item.sessions, item.tasksCompleted)
-          : t("No linked effort yet")}
+        style={[styles.rail, { backgroundColor: theme.colors.progressTrack, borderRadius: theme.radius.full }]}>
+        {share > 0 ? (
+          <View
+            style={[
+              styles.railFill,
+              { width: `${Math.min(100, Math.max(4, percent))}%`, backgroundColor: color, borderRadius: theme.radius.full },
+            ]}
+          />
+        ) : null}
+      </View>
+      <ThemedText variant="caption" color="textSecondary">
+        {details || t("No linked effort yet")}
       </ThemedText>
     </Pressable>
   );
 }
 
-function MilestoneRow({ session }: { session: WorkSessionListItemDto }) {
+function MilestoneRow({
+  session,
+  goal,
+}: {
+  session: WorkSessionListItemDto;
+  goal?: GoalDto;
+}) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
-  const theme = useTheme();
   const date = new Date(session.startedAt).toLocaleDateString(currentLocaleTag(), {
     month: 'short',
     day: 'numeric',
   });
 
   return (
-    <View style={[styles.milestone, { borderLeftColor: theme.colors.accentPrimary }]}>
+    <View style={styles.milestone}>
       <ThemedText variant="body">{session.resultNote}</ThemedText>
-      <ThemedText variant="caption" color="textTertiary">
-        {[session.goalTitle, date, formatMinutes(session.durationMinutes ?? 0)].filter(Boolean).join(' · ')}
-      </ThemedText>
+      <View style={styles.milestoneMeta}>
+        {goal ? (
+          <TrackTag name={goal.title} color={goal.color} />
+        ) : session.goalTitle ? (
+          <ThemedText variant="caption" color="textSecondary">{session.goalTitle}</ThemedText>
+        ) : null}
+        <ThemedText variant="caption" color="textTertiary">{date}</ThemedText>
+      </View>
     </View>
   );
 }
@@ -216,8 +262,6 @@ export function ProgressScreen() {
     );
   }
 
-  const baselineDelta =
-    historyData.baseline.nowAvgMinutes - historyData.baseline.thenAvgMinutes;
   const hasHistory =
     historyData.workMinutes > 0 ||
     historyData.sessions > 0 ||
@@ -225,6 +269,7 @@ export function ProgressScreen() {
     historyData.habitsLogged > 0 ||
     heatmapData.days.some((day) => day.workMinutes > 0 || (day.momentumScore ?? 0) > 0);
   const activeGoals = goalData.filter((goal) => goal.status !== 'ARCHIVED');
+  const goalsById = new Map(goalData.map((goal) => [goal.id, goal]));
   const goalProgress: GoalProgressItem[] = activeGoals.map((goal) => {
     const historyForGoal = historyData.byArea.filter((area) => area.goalId === goal.id);
     return {
@@ -238,69 +283,67 @@ export function ProgressScreen() {
   const milestones = (sessions.data ?? [])
     .filter((session) => session.status === 'COMPLETED' && session.goalId && session.resultNote?.trim())
     .slice(0, 5);
+  const selectedRange = RANGES.find((option) => option.value === range) ?? RANGES[0];
+  const avgActiveDayMinutes = historyData.activeDays > 0
+    ? Math.round(historyData.workMinutes / historyData.activeDays)
+    : 0;
+  const cardSurface = {
+    backgroundColor: theme.colors.backgroundElevated,
+    borderColor: theme.colors.separator,
+    borderRadius: theme.radius.lg,
+  };
 
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.list}>
         <View style={styles.headerRow}>
-          <View style={styles.header}>
-            <ThemedText variant="micro" color="accentPrimary">{t("Progress")}</ThemedText>
-            <ThemedText variant="title">{t("What you have built")}</ThemedText>
-            <ThemedText variant="small" color="textTertiary">{t("Accumulated effort and track trajectories.")}</ThemedText>
-          </View>
+          <ThemedText variant="title" style={styles.headerTitle}>{t("Progress")}</ThemedText>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t("Settings")}
+            accessibilityLabel={t("Profile")}
+            hitSlop={4}
             onPress={() => router.push('/profile')}
             testID="open-profile"
-            style={[styles.settingsButton, { borderColor: theme.colors.separator, borderRadius: theme.radius.full }]}
-          >
-            <Ionicons name="person-outline" size={22} color={theme.colors.textPrimary} />
+            style={({ pressed }) => [
+              styles.profileButton,
+              {
+                backgroundColor: theme.colors.backgroundElevated,
+                borderColor: theme.colors.separator,
+                borderRadius: theme.radius.full,
+                opacity: pressed ? 0.72 : 1,
+              },
+            ]}>
+            <Ionicons name="person-outline" size={20} color={theme.colors.textSecondary} />
           </Pressable>
         </View>
 
-        {hasHistory ? <View style={styles.rangeRow}>
-          {RANGES.map((option) => (
-            <Button
-              key={option.value}
-              title={t(option.label)}
-              size="sm"
-              variant={range === option.value ? 'secondary' : 'ghost'}
-              onPress={() => setRange(option.value)}
-              testID={`range-${option.value}`}
-            />
-          ))}
-        </View> : null}
+        {hasHistory ? (
+          <SegmentedControl
+            value={range}
+            onChange={setRange}
+            options={RANGES.map((option) => ({ value: option.value, label: t(option.label) }))}
+            testID="progress-range"
+          />
+        ) : null}
 
-        {hasHistory ? <View
-          style={[
-            styles.effortHero,
-            {
-              backgroundColor: theme.colors.accentFaint,
-              borderColor: theme.colors.accentBorder,
-              borderRadius: theme.radius.lg,
-            },
-          ]}>
-          <SectionHeading>{t("Accumulated in this period")}</SectionHeading>
-          <ThemedText variant="metric" testID="total-effort">
-            {formatMinutes(historyData.workMinutes)}
-          </ThemedText>
-          <ThemedText variant="small" color="textSecondary">
-            {[
-              countOf(historyData.sessions, 'session'),
-              countOf(historyData.tasksCompleted, 'task'),
-              countOf(historyData.habitsLogged, 'checkIn'),
-              countOf(historyData.resultsRecorded, 'result'),
-            ].join(' · ')}
-          </ThemedText>
-          <EffortRhythm days={heatmapData.days} />
-          {/* Before / after only means something once the first half of the period has work. */}
-          {baselineDelta !== 0 && historyData.baseline.thenAvgMinutes > 0 ? (
-            <ThemedText variant="caption" color="textTertiary">
-              {t("Average working day, first → second half of the period: {{0}} → {{1}}", formatMinutes(historyData.baseline.thenAvgMinutes), formatMinutes(historyData.baseline.nowAvgMinutes))}
-            </ThemedText>
-          ) : null}
-        </View> : (
+        {hasHistory ? (
+          <View style={[styles.card, cardSurface]} testID="progress-hero">
+            <View style={styles.heroHead}>
+              <ThemedText variant="caption" color="textSecondary" style={styles.semibold}>
+                {t(selectedRange.heading)}
+              </ThemedText>
+              <ThemedText variant="metric" testID="total-effort">
+                {formatMinutes(historyData.workMinutes)}
+              </ThemedText>
+              {historyData.activeDays > 0 ? (
+                <ThemedText variant="caption" color="textSecondary" testID="progress-summary">
+                  {t("avg {{0}} per day · {{1}}", formatMinutes(avgActiveDayMinutes), countOf(historyData.activeDays, 'activeDay'))}
+                </ThemedText>
+              ) : null}
+            </View>
+            <WeeklyEffortBars days={heatmapData.days} />
+          </View>
+        ) : (
           <EmptyState
             headline={t("Your history starts with one action.")}
             body={t("Record focused work and this space will become evidence of your path.")}
@@ -316,111 +359,115 @@ export function ProgressScreen() {
         )}
 
         <View style={styles.group}>
-          <View style={styles.sectionRow}>
-            <SectionHeading>{t("Tracks in progress")}</SectionHeading>
-            {goalProgress.length > 0 ? (
-              <Button
-                title={t("All tracks")}
-                variant="quiet"
-                size="sm"
-                onPress={() => router.push('/goals')}
-                testID="open-all-tracks"
-              />
-            ) : null}
-          </View>
-          {goalProgress.length > 0 ? goalProgress.map((item) => (
-              <GoalTrajectoryCard
-                key={item.goal.id}
-                item={item}
-                totalGoalMinutes={totalGoalMinutes}
-                onPress={() => router.push(`/goals?goalId=${item.goal.id}`)}
-              />
-            )) : (
-              <EmptyState
-                headline={t("Name the direction you want to build.")}
-                body={t("Habits, tasks and every focused session will gather beneath it.")}
-                actions={<Button title={t("Create your first track")} onPress={() => router.push('/goals/new')} fullWidth />}
-              />
-            )}
-        </View>
-
-        <View style={styles.group}>
-          <SectionHeading>{t("Recent milestones")}</SectionHeading>
-          <ThemedText variant="small" color="textTertiary">{t("Recorded results from focus sessions in your tracks.")}</ThemedText>
-          {sessions.isPending ? (
-            <ThemedText variant="small" color="textTertiary">{t("Loading history…")}</ThemedText>
-          ) : sessions.isError ? (
-            <ThemedText variant="small" color="textSecondary">{t("Recent results are unavailable.")}</ThemedText>
-          ) : milestones.length > 0 ? (
-            milestones.map((session) => <MilestoneRow key={session.id} session={session} />)
+          <SectionHeader
+            title={t("Tracks")}
+            action={goalProgress.length > 0 ? { label: t("All tracks"), onPress: () => router.push('/goals') } : undefined}
+            testID="progress-tracks"
+          />
+          {goalProgress.length > 0 ? (
+            <View style={[styles.card, cardSurface]}>
+              {goalProgress.map((item, index) => (
+                <Fragment key={item.goal.id}>
+                  {index > 0 ? <View style={[styles.divider, { backgroundColor: theme.colors.separator }]} /> : null}
+                  <GoalProgressRow
+                    item={item}
+                    totalGoalMinutes={totalGoalMinutes}
+                    onPress={() => router.push(`/goals?goalId=${item.goal.id}`)}
+                  />
+                </Fragment>
+              ))}
+            </View>
           ) : (
-            <ThemedText variant="small" color="textSecondary">{t("Complete a focus session in a track and record a result to create your first milestone.")}</ThemedText>
+            <EmptyState
+              headline={t("Name the direction you want to build.")}
+              body={t("Habits, tasks and every focused session will gather beneath it.")}
+              actions={<Button title={t("Create your first track")} onPress={() => router.push('/goals/new')} fullWidth />}
+            />
           )}
         </View>
 
-        {hasHistory ? <Divider /> : null}
+        {hasHistory ? (
+          <View style={styles.group}>
+            <SectionHeader title={t("Contribution history")} />
+            <View style={[styles.card, cardSurface]}>
+              <ContributionGraph
+                days={heatmapData.days}
+                selected={selectedDay}
+                onSelect={setSelectedDay}
+              />
+            </View>
+          </View>
+        ) : null}
 
-        {hasHistory ? <View style={styles.group}>
-          <SectionHeading>{t("Contribution history")}</SectionHeading>
-          <ContributionGraph
-            days={heatmapData.days}
-            selected={selectedDay}
-            onSelect={setSelectedDay}
+        <View style={styles.group}>
+          <SectionHeader
+            title={t("Recent milestones")}
+            action={milestones.length > 0 ? { label: t("All"), onPress: () => router.push('/progress/history') } : undefined}
           />
-        </View> : null}
+          <View style={[styles.card, cardSurface]}>
+            {sessions.isPending ? (
+              <ThemedText variant="small" color="textTertiary">{t("Loading history…")}</ThemedText>
+            ) : sessions.isError ? (
+              <ThemedText variant="small" color="textSecondary">{t("Recent results are unavailable.")}</ThemedText>
+            ) : milestones.length > 0 ? (
+              milestones.map((session, index) => (
+                <Fragment key={session.id}>
+                  {index > 0 ? <View style={[styles.divider, { backgroundColor: theme.colors.separator }]} /> : null}
+                  <MilestoneRow
+                    session={session}
+                    goal={session.goalId ? goalsById.get(session.goalId) : undefined}
+                  />
+                </Fragment>
+              ))
+            ) : (
+              <ThemedText variant="small" color="textSecondary">
+                {t("Complete a focus session in a track and record a result to create your first milestone.")}
+              </ThemedText>
+            )}
+          </View>
+        </View>
 
-        <Button
-          title={t("Session history")}
-          variant="quiet"
-          size="sm"
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("Session history")}
           onPress={() => router.push('/progress/history')}
           testID="open-history"
-        />
+          style={({ pressed }) => [
+            styles.linkCard,
+            cardSurface,
+            { opacity: pressed ? 0.78 : 1 },
+          ]}>
+          <ThemedText variant="body">{t("Session history")}</ThemedText>
+          <Ionicons name="chevron-forward" size={16} color={theme.colors.textTertiary} />
+        </Pressable>
       </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: {
-    gap: 24,
-    paddingBottom: 48,
-  },
-  header: { flex: 1, gap: 3 },
-  headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  settingsButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
-  group: {
-    gap: 10,
-  },
-  effortHero: { gap: 12, padding: 20, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  rangeRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  rhythm: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 3,
-    height: 60,
-    paddingTop: 8,
-  },
-  rhythmCol: {
-    flex: 1,
-    alignItems: 'stretch',
-    justifyContent: 'flex-end',
-  },
-  rhythmBar: {
-    alignSelf: 'stretch',
-  },
-  goalCard: { gap: 14, padding: 18, borderWidth: StyleSheet.hairlineWidth },
-  goalCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  goalMark: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  goalInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  goalMetrics: { flexDirection: 'row', alignItems: 'flex-end', gap: 20, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth },
-  goalMetricPrimary: { flex: 1, gap: 1 },
-  milestone: { gap: 4, paddingLeft: 14, paddingVertical: 5, borderLeftWidth: 2 },
+  list: { gap: 20, paddingBottom: 40 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headerTitle: { flex: 1 },
+  profileButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  group: { gap: 10 },
+  card: { borderWidth: StyleSheet.hairlineWidth, paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
+  divider: { height: StyleSheet.hairlineWidth },
+  heroHead: { gap: 2 },
+  semibold: { fontWeight: '600' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  chartWrap: { gap: 6 },
+  rhythm: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 76 },
+  rhythmBar: { flex: 1 },
+  chartMonths: { flexDirection: 'row', justifyContent: 'space-between' },
+  trackRow: { gap: 6 },
+  trackHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  trackDot: { width: 10, height: 10, borderRadius: 5 },
+  trackName: { flex: 1, fontWeight: '600' },
+  trackEffortRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
+  rail: { height: 4, overflow: 'hidden' },
+  railFill: { height: 4 },
+  milestone: { gap: 4, alignItems: 'flex-start' },
+  milestoneMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  linkCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 16, borderWidth: StyleSheet.hairlineWidth },
 });

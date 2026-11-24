@@ -21,6 +21,7 @@ export type HistoryDto = {
   from: string;
   to: string;
   workMinutes: number;
+  activeDays: number;
   sessions: number;
   tasksCompleted: number;
   habitsLogged: number;

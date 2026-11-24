@@ -1,139 +1,235 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Fragment } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { ActionRow } from '@/components/ui/action-row';
-import { SheetScreen } from '@/components/ui/sheet';
+import { Screen } from '@/components/ui/screen';
+import { ThemedText } from '@/components/themed-text';
 import { useAiAssistantAvailable } from '@/features/ai/availability';
+import { loggedMinutesDefault } from '@/features/profile/session-defaults';
+import { useProfile } from '@/features/profile/use-profile';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticCommit } from '@/lib/haptics';
-import { t, useTranslation } from '@/lib/i18n';
+import { formatMinutes, t, useTranslation } from '@/lib/i18n';
 
-type QuickActionProps = {
+type QuickActionItem = {
   title: string;
   detail: string;
   icon: keyof typeof Ionicons.glyphMap;
-  emphasized?: boolean;
-  disabled?: boolean;
   onPress: () => void;
   testID: string;
 };
 
-function QuickAction({
-  title,
-  detail,
-  icon,
-  emphasized = false,
-  disabled = false,
-  onPress,
-  testID,
-}: QuickActionProps) {
+function QuickGroup({ label, items }: { label: string; items: QuickActionItem[] }) {
   const theme = useTheme();
 
   return (
-    <ActionRow
-      title={title}
-      description={detail}
-      accessibilityHint={detail}
-      disabled={disabled}
-      onPress={onPress}
-      testID={testID}
-      tone={emphasized ? 'accent' : 'default'}
-      leading={
-        <Ionicons
-          name={icon}
-          size={20}
-          color={emphasized ? theme.colors.accentContrast : theme.colors.accentPrimary}
-        />
-      }
-      trailing={<Ionicons name="chevron-forward" size={18} color={theme.colors.textTertiary} />}
-    />
+    <View style={styles.group}>
+      <ThemedText variant="small" color="textSecondary" style={styles.groupLabel}>
+        {label}
+      </ThemedText>
+      <View
+        style={[
+          styles.groupCard,
+          {
+            backgroundColor: theme.colors.backgroundElevated,
+            borderColor: theme.colors.separator,
+            borderRadius: theme.radius.lg,
+          },
+        ]}>
+        {items.map((item, index) => (
+          <Fragment key={item.testID}>
+            {index > 0 ? <View style={[styles.divider, { backgroundColor: theme.colors.separator }]} /> : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={item.title}
+              accessibilityHint={item.detail}
+              onPress={item.onPress}
+              testID={item.testID}
+              style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+              <View
+                style={[
+                  styles.iconBox,
+                  {
+                    backgroundColor: theme.colors.backgroundSecondary,
+                    borderRadius: theme.radius.sm,
+                  },
+                ]}>
+                <Ionicons name={item.icon} size={18} color={theme.colors.accentPrimary} />
+              </View>
+              <View style={styles.rowCopy}>
+                <ThemedText variant="body">{item.title}</ThemedText>
+                <ThemedText variant="caption" color="textSecondary" numberOfLines={2}>
+                  {item.detail}
+                </ThemedText>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={theme.colors.textTertiary} />
+            </Pressable>
+          </Fragment>
+        ))}
+      </View>
+    </View>
   );
 }
 
 export function QuickAddScreen() {
-  "use no memo"; // Copy follows the current locale.
+  "use no memo"; // Copy follows the current language.
   const aiAvailable = useAiAssistantAvailable();
   useTranslation();
+  const theme = useTheme();
   const router = useRouter();
+  const profile = useProfile();
+  const defaultFocusMinutes = loggedMinutesDefault(profile.data);
 
   const act = (action: () => void) => {
     void hapticCommit();
     action();
   };
 
+  const recordItems: QuickActionItem[] = [
+    {
+      title: t('Log work'),
+      detail: t('Done without a timer'),
+      icon: 'create-outline',
+      onPress: () => act(() => router.push('/log' as Href)),
+      testID: 'quick-log-work',
+    },
+    ...(aiAvailable
+      ? [
+          {
+            title: t('Assistant'),
+            detail: t('Ask in your own words: a habit, free time, a plan'),
+            icon: 'sparkles-outline' as const,
+            onPress: () => act(() => router.push('/assistant' as Href)),
+            testID: 'quick-assistant',
+          },
+        ]
+      : []),
+  ];
+
+  const addItems: QuickActionItem[] = [
+    {
+      title: t('A habit'),
+      detail: t('Repeats, has a minimum'),
+      icon: 'checkmark-circle-outline',
+      onPress: () => act(() => router.push('/habits/new' as Href)),
+      testID: 'quick-add-habit',
+    },
+    {
+      title: t('A task'),
+      detail: t('One-off, can take a time slot'),
+      icon: 'checkbox-outline',
+      onPress: () => act(() => router.push('/tasks/new' as Href)),
+      testID: 'quick-add-task',
+    },
+    {
+      title: t('A track'),
+      detail: t('A new focus area with its own color'),
+      icon: 'flag-outline',
+      onPress: () => act(() => router.push('/goals/new' as Href)),
+      testID: 'quick-add-track',
+    },
+  ];
+
+  const planItems: QuickActionItem[] = [
+    {
+      title: t('A focus session'),
+      detail: t('Pick a day and time'),
+      icon: 'calendar-outline',
+      onPress: () => act(() => router.dismissTo('/calendar' as Href)),
+      testID: 'quick-schedule-focus',
+    },
+    {
+      title: t('Busy time'),
+      detail: t('Classes, work, commute'),
+      icon: 'remove-circle-outline',
+      onPress: () => act(() => router.push('/planner/commitment')),
+      testID: 'quick-add-event',
+    },
+    {
+      title: t('Week schedule'),
+      detail: t('Free and busy hours by day'),
+      icon: 'grid-outline',
+      onPress: () => act(() => router.push('/schedule')),
+      testID: 'quick-ask-pps',
+    },
+  ];
+
   return (
-    <SheetScreen
-      eyebrow={t('Quick add')}
-      title={t('Start now or put work on the plan.')}>
-      <View style={styles.actions}>
-        <QuickAction
-          title={t('Start Focus Session')}
-          detail={t('Choose Simple or Pomodoro')}
-          icon="play"
-          emphasized
+    <Screen>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={[styles.grabber, { backgroundColor: theme.colors.separator }]} />
+        <View style={styles.header}>
+          <ThemedText variant="headline">{t('Quick add')}</ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Close')}
+            hitSlop={6}
+            onPress={() => router.back()}
+            style={styles.closeBtn}
+            testID="quick-add-close">
+            <ThemedText variant="small" color="textSecondary" style={styles.semibold}>
+              {t('Close')}
+            </ThemedText>
+          </Pressable>
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('Start focus')}
+          accessibilityHint={t('Timer for {{0}} or Pomodoro', formatMinutes(defaultFocusMinutes))}
           onPress={() => act(() => router.push('/focus/new' as Href))}
           testID="quick-start-focus"
-        />
-        <QuickAction
-          title={t('Log work')}
-          detail={t('Add work you did without the timer')}
-          icon="create-outline"
-          onPress={() => act(() => router.push('/log' as Href))}
-          testID="quick-log-work"
-        />
-        {aiAvailable ? (
-          <QuickAction
-            title={t('Assistant')}
-            detail={t('Ask in your own words: a habit, free time, a plan')}
-            icon="sparkles-outline"
-            onPress={() => act(() => router.push('/assistant' as Href))}
-            testID="quick-assistant"
-          />
-        ) : null}
-        <QuickAction
-          title={t('Add habit')}
-          detail={t('A small regular action in a track')}
-          icon="repeat-outline"
-          onPress={() => act(() => router.push('/habits/new' as Href))}
-          testID="quick-add-habit"
-        />
-        <QuickAction
-          title={t('Add Task')}
-          detail={t('Capture the next concrete action')}
-          icon="checkmark-circle-outline"
-          onPress={() => act(() => router.push('/tasks/new' as Href))}
-          testID="quick-add-task"
-        />
-        <QuickAction
-          title={t('Schedule Focus Session')}
-          detail={t('Choose work and a free window in Calendar')}
-          icon="time-outline"
-          onPress={() => act(() => router.dismissTo('/calendar' as Href))}
-          testID="quick-schedule-focus"
-        />
-        <QuickAction
-          title={t('Add busy time')}
-          detail={t('Work, classes, a meeting')}
-          icon="calendar-outline"
-          onPress={() => act(() => router.push('/planner/commitment'))}
-          testID="quick-add-event"
-        />
-        <QuickAction
-          title={t('Week schedule')}
-          detail={t('Free and busy time by weekday')}
-          icon="hourglass-outline"
-          onPress={() => act(() => router.push('/schedule'))}
-          testID="quick-ask-pps"
-        />
-      </View>
+          style={({ pressed }) => [
+            styles.focusHero,
+            {
+              backgroundColor: theme.colors.accentPrimary,
+              borderRadius: theme.radius.lg,
+            },
+            pressed && styles.pressed,
+          ]}>
+          <View
+            style={[
+              styles.focusIconBox,
+              {
+                backgroundColor: theme.colors.accentContrast,
+                borderRadius: theme.radius.md,
+              },
+            ]}>
+            <Ionicons name="play" size={18} color={theme.colors.accentPrimary} />
+          </View>
+          <View style={styles.rowCopy}>
+            <ThemedText variant="body" color="accentContrast" style={styles.semibold}>
+              {t('Start focus')}
+            </ThemedText>
+            <ThemedText variant="caption" color="accentContrastMuted" numberOfLines={1}>
+              {t('Timer for {{0}} or Pomodoro', formatMinutes(defaultFocusMinutes))}
+            </ThemedText>
+          </View>
+        </Pressable>
 
-    </SheetScreen>
+        <QuickGroup label={t('Record')} items={recordItems} />
+        <QuickGroup label={t('Add')} items={addItems} />
+        <QuickGroup label={t('Plan')} items={planItems} />
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  actions: {
-    gap: 12,
-  },
+  content: { gap: 16, paddingTop: 4, paddingBottom: 24 },
+  grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  closeBtn: { minHeight: 32, paddingHorizontal: 8, justifyContent: 'center' },
+  semibold: { fontWeight: '600' },
+  focusHero: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8, paddingHorizontal: 14 },
+  focusIconBox: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  group: { gap: 6 },
+  groupLabel: { fontWeight: '600' },
+  groupCard: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14 },
+  divider: { height: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 6 },
+  iconBox: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  rowCopy: { flex: 1, gap: 1 },
+  pressed: { opacity: 0.78 },
 });

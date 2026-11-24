@@ -44,7 +44,7 @@ describe('ProgressScreen', () => {
 
     const { findAllByText, findByText, findByTestId, queryByTestId, queryByText } = await renderWithClient(<ProgressScreen />);
 
-    expect(await findByText('What you have built')).toBeOnTheScreen();
+    expect(await findByText('Progress')).toBeOnTheScreen();
     expect(await findByTestId('total-effort')).toHaveTextContent('5h');
     expect(await findByTestId('progress-goal-goal-1')).toBeOnTheScreen();
     expect(await findByTestId('goal-effort-goal-1')).toHaveTextContent('4h 15m');
@@ -67,7 +67,8 @@ describe('ProgressScreen', () => {
 
     fireEvent.press(await findByTestId('progress-goal-goal-1'));
     const settingsButton = await findByTestId('open-profile');
-    expect(settingsButton).toHaveStyle({ width: 48, height: 48 });
+    expect(settingsButton).toHaveStyle({ width: 40, height: 40 });
+    expect(settingsButton).toHaveProp('hitSlop', 4);
     fireEvent.press(settingsButton);
 
     expect(mockPush).toHaveBeenCalledWith('/goals?goalId=goal-1');
@@ -98,7 +99,7 @@ describe('ProgressScreen', () => {
 
     const { findByText, findByTestId } = await renderWithClient(<ProgressScreen />);
 
-    expect(await findByText('1 сессия · 0 задач · 0 отметок · 1 результат')).toBeOnTheScreen();
+    expect(await findByTestId('progress-summary')).toHaveTextContent('в среднем 30 мин в день · 1 активный день');
     fireEvent.press(await findByTestId('heatmap-day-2026-09-21'));
     expect(await findByText('Понедельник, 21 сентября')).toBeOnTheScreen();
   });
@@ -109,7 +110,7 @@ describe('ProgressScreen', () => {
     const { findByText } = await renderWithClient(<ProgressScreen />);
 
     expect(await findByText('Your history starts with one action.')).toBeOnTheScreen();
-    expect(await findByText('Tracks in progress')).toBeOnTheScreen();
+    expect(await findByText('Tracks')).toBeOnTheScreen();
   });
 
   it('switches history range over local evidence', async () => {
@@ -121,7 +122,7 @@ describe('ProgressScreen', () => {
     const { findByText, findByTestId } = await renderWithClient(<ProgressScreen />);
 
     expect(await findByTestId('total-effort')).toHaveTextContent('5h');
-    fireEvent.press(await findByText('6M'));
+    fireEvent.press(await findByText('6 months'));
 
     await waitFor(async () =>
       expect(await findByTestId('total-effort')).toHaveTextContent('6h'),

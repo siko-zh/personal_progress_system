@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
@@ -13,6 +13,7 @@ export type SegmentedControlProps<T extends string> = {
   value: T;
   onChange: (value: T) => void;
   testID?: string;
+  style?: StyleProp<ViewStyle>;
 };
 
 export function SegmentedControl<T extends string>({
@@ -20,6 +21,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   testID,
+  style,
 }: SegmentedControlProps<T>) {
   const theme = useTheme();
 
@@ -31,11 +33,9 @@ export function SegmentedControl<T extends string>({
         styles.track,
         {
           backgroundColor: theme.colors.backgroundSecondary,
-          borderColor: theme.colors.separator,
           borderRadius: theme.radius.md,
-          padding: theme.spacing.xs,
-          gap: theme.spacing.xs,
         },
+        style,
       ]}>
       {options.map((option) => {
         const selected = option.value === value;
@@ -44,12 +44,14 @@ export function SegmentedControl<T extends string>({
             key={option.value}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected, selected }}
+            hitSlop={6}
             onPress={() => onChange(option.value)}
             testID={testID ? `${testID}-${option.value.toLowerCase()}` : undefined}
             style={({ pressed }) => [
               styles.option,
               {
-                backgroundColor: selected ? theme.colors.accentPrimary : 'transparent',
+                minHeight: theme.size.controlSm,
+                backgroundColor: selected ? theme.colors.backgroundElevated : 'transparent',
                 borderRadius: theme.radius.sm,
                 opacity: pressed ? 0.78 : 1,
                 paddingHorizontal: theme.spacing.sm,
@@ -57,7 +59,8 @@ export function SegmentedControl<T extends string>({
             ]}>
             <ThemedText
               variant="small"
-              color={selected ? 'accentContrast' : 'textSecondary'}
+              color={selected ? 'textPrimary' : 'textSecondary'}
+              numberOfLines={1}
               style={styles.label}>
               {option.label}
             </ThemedText>
@@ -70,13 +73,12 @@ export function SegmentedControl<T extends string>({
 
 const styles = StyleSheet.create({
   track: {
-    minHeight: 48,
-    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
+    padding: 2,
+    gap: 2,
   },
   option: {
     flex: 1,
-    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },

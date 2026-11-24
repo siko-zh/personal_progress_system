@@ -1,3 +1,5 @@
+import { act, fireEvent } from '@testing-library/react-native';
+
 import { failLocalData, setupTestLocalData } from '@/local-data/testing/native-mock';
 import type { TestLocalData } from '@/local-data/testing/test-local-data';
 import { useLocaleStore } from '@/store/locale';
@@ -69,18 +71,19 @@ describe('AnalyticsScreen', () => {
   it('renders the local weekly summary, observed patterns and skip reasons', async () => {
     await seedHistory();
 
-    const { findByText } = await renderWithClient(<AnalyticsScreen />);
+    const { findByText, findByTestId } = await renderWithClient(<AnalyticsScreen />);
 
     expect(await findByText('Statistics')).toBeOnTheScreen();
-    expect(await findByText('This week · Sep 21 – Sep 27')).toBeOnTheScreen();
+    expect(await findByText('Sep 21 – Sep 27 · current week')).toBeOnTheScreen();
     expect(await findByText('5h')).toBeOnTheScreen();
-    expect(await findByText('+11% vs last week')).toBeOnTheScreen();
+    expect(await findByTestId('stats-week-delta')).toHaveTextContent('+30m vs last week');
+    expect(await findByTestId('stats-daily-bars')).toBeOnTheScreen();
     // Wednesday: the days that already began, not the whole week.
-    expect(await findByText('3 of 3 active days')).toBeOnTheScreen();
-    expect(await findByText('Missed blocks')).toBeOnTheScreen();
-    // "Missed" counts calendar blocks; skip reasons come from habits and tasks.
+    expect(await findByText('3 of 3')).toBeOnTheScreen();
     expect(await findByText('Calendar blocks')).toBeOnTheScreen();
-    expect(await findByText('Reasons given when skipping habits and tasks, last 90 days')).toBeOnTheScreen();
+    expect(await findByText('1 done')).toBeOnTheScreen();
+    expect(await findByText('2 missed')).toBeOnTheScreen();
+    expect(await findByText('last 90 days')).toBeOnTheScreen();
     expect(await findByText('Shipped calendar conflict checks')).toBeOnTheScreen();
     expect(await findByText('Mondays')).toBeOnTheScreen();
     // 14 Monday sessions of 90 min vs 11 other sessions averaging 47.7 min.
@@ -88,6 +91,19 @@ describe('AnalyticsScreen', () => {
     expect(await findByText('No time')).toBeOnTheScreen();
     expect(await findByText('08:00–11:00')).toBeOnTheScreen();
     expect(await findByText(/Schedule demanding work on Monday: historically your best day/)).toBeOnTheScreen();
+  });
+
+  it('navigates to previous weeks and disables next on the current week', async () => {
+    await seedHistory();
+
+    const { findByTestId, findByText } = await renderWithClient(<AnalyticsScreen />);
+
+    expect(await findByTestId('stats-next-week')).toBeDisabled();
+    await act(async () => fireEvent.press(await findByTestId('stats-prev-week')));
+
+    expect(await findByText('Sep 14 – Sep 20')).toBeOnTheScreen();
+    expect(await findByText('4h 30m')).toBeOnTheScreen();
+    expect(await findByTestId('stats-next-week')).not.toBeDisabled();
   });
 
   it('gives every weekly track its palette colour', async () => {
@@ -176,7 +192,7 @@ describe('AnalyticsScreen', () => {
     // Strongest day of the week and the Monday pattern.
     expect(await findAllByText('Понедельник')).toHaveLength(2);
     expect(await findByText('Нет времени')).toBeOnTheScreen();
-    expect(await findByText('3 из 3 активных дней')).toBeOnTheScreen();
+    expect(await findByText('3 из 3')).toBeOnTheScreen();
     expect(await findByText('Shipped calendar conflict checks')).toBeOnTheScreen();
     expect(await findByText(/наблюдаемая связь, не доказанная причина/)).toBeOnTheScreen();
     expect(await findByText(/Планируйте сложную работу на понедельник: по вашей истории это самый продуктивный день/)).toBeOnTheScreen();
@@ -190,7 +206,8 @@ describe('AnalyticsScreen', () => {
 
     expect(await findByText('Early signal')).toBeOnTheScreen();
     expect(await findByText(/after at least 10 active days/)).toBeOnTheScreen();
-    expect(await findByText(/No reliable pattern yet/)).toBeOnTheScreen();
+    expect(await findByText('Appear after 10 observations')).toBeOnTheScreen();
+    expect(await findByText('3 of 10')).toBeOnTheScreen();
     expect(queryByText('Where your rhythm is strongest')).toBeNull();
     expect(queryByText('Mondays')).toBeNull();
   });

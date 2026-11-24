@@ -20,9 +20,11 @@ import {
   startOfLocalDay,
 } from '@/local-data/time';
 import type { LocalSkipReason } from '@/local-data/tracking';
+import type { TrackColorKey } from '@/local-data/track-colors';
 import type {
   PatternDto,
   SkipReasonDto,
+  WeeklyDayTrackBarDto,
   WeeklyReportDto,
   WeeklyRhythmDto,
   WeeklyTrackDto,
@@ -61,6 +63,7 @@ function totals(evidence: LocalEvidence, from: string, to: string): Totals {
     habitsLogged: sources.entries.filter(
       (entry) => countsAsHabitProgress(entry) && entry.localDate >= from && entry.localDate <= to,
     ).length,
+    results: sessions.filter((session) => Boolean(session.resultNote?.trim())).length,
   };
 }
 
@@ -73,9 +76,14 @@ function scheduledEnd(task: LocalTask): number {
 function weeklyRhythm(evidence: LocalEvidence, from: string, to: string, now: number, today: string): WeeklyRhythmDto {
   let activeDays = 0;
   let periodDays = 0;
-  for (let date = from; date <= to && date <= today; date = addDays(date, 1)) {
-    periodDays += 1;
-    if (isActiveDay(evidence.activity.get(date))) activeDays += 1;
+  const activeDayFlags: boolean[] = [];
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    const active = date <= today && isActiveDay(evidence.activity.get(date));
+    activeDayFlags.push(active);
+    if (date <= today) {
+      periodDays += 1;
+      if (active) activeDays += 1;
+    }
   }
   const scheduled = evidence.sources.tasks.filter(
     (task) =>
@@ -87,12 +95,61 @@ function weeklyRhythm(evidence: LocalEvidence, from: string, to: string, now: nu
   return {
     activeDays,
     periodDays,
+    activeDayFlags,
     scheduledBlocks: scheduled.length,
     completedBlocks: scheduled.filter((task) => task.status === 'COMPLETED').length,
     missedBlocks: scheduled.filter(
       (task) => task.status === 'SKIPPED' || (open(task) && scheduledEnd(task) < now),
     ).length,
   };
+}
+
+/** Mon–Sun daily focus minutes broken down by track color (most-worked track at the bottom). */
+function dailyTrackMinutes(
+  evidence: LocalEvidence,
+  from: string,
+  to: string,
+): WeeklyDayTrackBarDto[] {
+  const { sources, goals, timezone } = evidence;
+  const tasksById = new Map(sources.tasks.map((task) => [task.id, task]));
+  const habitsById = new Map(sources.habits.map((habit) => [habit.id, habit]));
+  const areasById = new Map(sources.areas.map((area) => [area.id, area]));
+  const goalColor = new Map<string, TrackColorKey>(goals.map((goal) => [goal.id, goal.color]));
+  const days = new Map<string, Map<string, { color: TrackColorKey | null; minutes: number }>>();
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    days.set(date, new Map());
+  }
+  for (const session of sources.sessions) {
+    if (!countsAsCompletedSession(session)) continue;
+    const date = localDateOf(session.startedAt, timezone);
+    const bucket = days.get(date);
+    if (!bucket) continue;
+    const minutes = session.durationMinutes ?? 0;
+    if (minutes <= 0) continue;
+    const task = session.taskId ? tasksById.get(session.taskId) : undefined;
+    let areaId = task?.areaId ?? null;
+    let directGoalId: string | null = areaId === null ? (task?.goalId ?? null) : null;
+    if (areaId === null && directGoalId === null && session.habitId) {
+      const habit = habitsById.get(session.habitId);
+      if (habit) {
+        areaId = habit.areaId;
+        directGoalId = areaId === null ? habit.goalId : null;
+      }
+    }
+    const goalId = areaId ? (areasById.get(areaId)?.goalId ?? null) : directGoalId;
+    const color = goalId ? (goalColor.get(goalId) ?? null) : null;
+    const key = goalId ?? '_none';
+    const existing = bucket.get(key);
+    bucket.set(key, { color, minutes: (existing?.minutes ?? 0) + minutes });
+  }
+  return [...days.entries()].map(([date, bucket]) => {
+    const segments = [...bucket.values()].sort((left, right) => left.minutes - right.minutes);
+    return {
+      date,
+      totalMinutes: segments.reduce((sum, segment) => sum + segment.minutes, 0),
+      segments,
+    };
+  });
 }
 
 function realResults(evidence: LocalEvidence, from: string, to: string): string[] {
@@ -220,6 +277,7 @@ export async function loadWeeklyReport(
     totals: current,
     previousTotals: previous,
     workChangePercent,
+    dailyTrackMinutes: dailyTrackMinutes(evidence, weekStart, weekEnd),
     byArea: allocation,
     byTrack: weeklyTracks(evidence, allocation, today),
     untracked: {

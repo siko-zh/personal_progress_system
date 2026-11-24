@@ -7,12 +7,14 @@ import { QuickAddScreen } from './quick-add-screen';
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockDismissTo = jest.fn();
+const mockBack = jest.fn();
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({
     push: mockPush,
     replace: mockReplace,
     dismissTo: mockDismissTo,
+    back: mockBack,
   }),
 }));
 
@@ -34,24 +36,29 @@ describe('QuickAddScreen', () => {
     mockPush.mockClear();
     mockReplace.mockClear();
     mockDismissTo.mockClear();
+    mockBack.mockClear();
   });
 
-  it('routes planning and creation actions to working flows', async () => {
+  it('routes planning and creation actions including Track to working flows', async () => {
     const { getByTestId, unmount, client } = await renderScreen();
 
     await fireEvent.press(getByTestId('quick-schedule-focus'));
     await fireEvent.press(getByTestId('quick-add-habit'));
     await fireEvent.press(getByTestId('quick-add-task'));
+    await fireEvent.press(getByTestId('quick-add-track'));
     await fireEvent.press(getByTestId('quick-add-event'));
     await fireEvent.press(getByTestId('quick-ask-pps'));
     await fireEvent.press(getByTestId('quick-log-work'));
+    await fireEvent.press(getByTestId('quick-add-close'));
 
     expect(mockDismissTo).toHaveBeenCalledWith('/calendar');
     expect(mockPush).toHaveBeenCalledWith('/habits/new');
     expect(mockPush).toHaveBeenCalledWith('/tasks/new');
+    expect(mockPush).toHaveBeenCalledWith('/goals/new');
     expect(mockPush).toHaveBeenCalledWith('/planner/commitment');
     expect(mockPush).toHaveBeenCalledWith('/schedule');
     expect(mockPush).toHaveBeenCalledWith('/log');
+    expect(mockBack).toHaveBeenCalled();
     await unmount();
     client.clear();
   });

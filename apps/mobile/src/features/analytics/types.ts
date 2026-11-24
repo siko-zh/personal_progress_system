@@ -29,9 +29,17 @@ export type WeeklyTrackDto = {
 export type WeeklyRhythmDto = {
   activeDays: number;
   periodDays: number;
+  /** Monday–Sunday flags for whether each day of the week had activity (false for future days). */
+  activeDayFlags: boolean[];
   scheduledBlocks: number;
   completedBlocks: number;
   missedBlocks: number;
+};
+
+export type WeeklyDayTrackBarDto = {
+  date: string;
+  totalMinutes: number;
+  segments: { color: TrackColorKey | null; minutes: number }[];
 };
 
 export type WeeklyReportDto = {
@@ -39,9 +47,11 @@ export type WeeklyReportDto = {
   year: number;
   from: string;
   to: string;
-  totals: { workMinutes: number; sessions: number; tasksCompleted: number; habitsLogged: number };
-  previousTotals: { workMinutes: number; sessions: number; tasksCompleted: number; habitsLogged: number };
+  totals: { workMinutes: number; sessions: number; tasksCompleted: number; habitsLogged: number; results: number };
+  previousTotals: { workMinutes: number; sessions: number; tasksCompleted: number; habitsLogged: number; results: number };
   workChangePercent: number | null;
+  /** Monday–Sunday focus minutes broken down by track color for the weekly chart. */
+  dailyTrackMinutes: WeeklyDayTrackBarDto[];
   byArea: TimeAllocationDto[];
   /** Every active track, most worked first; tracks without work this week stay listed. */
   byTrack: WeeklyTrackDto[];

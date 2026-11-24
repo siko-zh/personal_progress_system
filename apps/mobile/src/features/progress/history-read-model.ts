@@ -1,5 +1,5 @@
 import type { LocalDataContext } from '@/local-data/bootstrap';
-import { countsAsCompletedSession, countsAsHabitProgress } from '@/local-data/progress/activity';
+import { countsAsCompletedSession, countsAsHabitProgress, isActiveDay } from '@/local-data/progress/activity';
 import { allocateTime } from '@/local-data/progress/allocation';
 import { loadEvidence, localToday, requireWorkspace } from '@/local-data/progress/evidence';
 import { addDays, addMonths, daysBetween, localDateOf } from '@/local-data/time';
@@ -70,11 +70,17 @@ export async function loadHistory(
     return date >= from && date <= to;
   });
 
+  let activeDays = 0;
+  for (const [date, daily] of evidence.activity) {
+    if (date >= from && date <= to && isActiveDay(daily)) activeDays += 1;
+  }
+
   return {
     range,
     from,
     to,
     workMinutes: sessions.reduce((total, session) => total + (session.durationMinutes ?? 0), 0),
+    activeDays,
     sessions: sessions.length,
     tasksCompleted: completedTasks.length,
     habitsLogged: sources.entries.filter(countsAsHabitProgress).length,

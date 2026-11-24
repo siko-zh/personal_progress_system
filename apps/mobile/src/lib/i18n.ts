@@ -27,7 +27,10 @@ const pluralNouns = {
   habit: { en: ['habit', 'habits'], ru: ['привычка', 'привычки', 'привычек'] },
   result: { en: ['result', 'results'], ru: ['результат', 'результата', 'результатов'] },
   day: { en: ['day', 'days'], ru: ['день', 'дня', 'дней'] },
+  activeDay: { en: ['active day', 'active days'], ru: ['активный день', 'активных дня', 'активных дней'] },
   checkIn: { en: ['check-in', 'check-ins'], ru: ['отметка', 'отметки', 'отметок'] },
+  block: { en: ['block', 'blocks'], ru: ['блок', 'блока', 'блоков'] },
+  tip: { en: ['tip', 'tips'], ru: ['совет', 'совета', 'советов'] },
 } as const satisfies Record<string, { en: readonly [string, string]; ru: readonly [string, string, string] }>;
 
 export type PluralNoun = keyof typeof pluralNouns;

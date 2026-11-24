@@ -16,7 +16,7 @@ import { getPlanningCopy } from './copy';
 import { DateChips } from './date-chips';
 import { fittingStarts } from './time';
 import type { ScheduleDraftDto } from './types';
-import { useScheduleAction, useScheduleDraft } from './use-planning';
+import { useScheduleAction, useScheduleDraft, useUnscheduleAction } from './use-planning';
 
 type Version = ScheduleDraftDto['version'];
 
@@ -32,6 +32,7 @@ export function ScheduleActionScreen() {
   const [picked, setPicked] = useState<string | null>(null);
   const draft = useScheduleDraft({ taskId: params.taskId, habitId: params.habitId, date });
   const schedule = useScheduleAction();
+  const unschedule = useUnscheduleAction();
 
   if (draft.isPending) {
     return <SheetScreen eyebrow={copy.plan} title={copy.schedule}><LoadingView /></SheetScreen>;
@@ -81,6 +82,16 @@ export function ScheduleActionScreen() {
       footer={
         <>
           <Button title={copy.confirmTime} onPress={submit} loading={schedule.isPending} disabled={Boolean(problem)} fullWidth testID="schedule-confirm" />
+          {params.taskId && data.current ? (
+            <Button
+              title={copy.unscheduleAction}
+              variant="dangerGhost"
+              loading={unschedule.isPending}
+              onPress={() => unschedule.mutate(params.taskId!, { onSuccess: () => router.back() })}
+              fullWidth
+              testID="schedule-unschedule"
+            />
+          ) : null}
           <Button title={copy.cancel} variant="ghost" onPress={() => router.back()} fullWidth />
         </>
       }>

@@ -115,6 +115,26 @@ describe('ScheduleActionScreen', () => {
     );
   });
 
+  it('lets the user remove an already planned task from the schedule', async () => {
+    data.useIds('task-1');
+    await data.repositories.planning.createTask({
+      title: 'Разобрать JWT',
+      scheduledStart: zonedDateTimeToUtc('2026-10-15', '20:00', TZ),
+      scheduledEnd: zonedDateTimeToUtc('2026-10-15', '21:30', TZ),
+      scheduleSource: 'MANUAL',
+    });
+    mockParams = { taskId: 'task-1' };
+    const screen = await renderWithClient(<ScheduleActionScreen />);
+
+    await press(screen, 'schedule-unschedule');
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await data.repositories.planning.getTask('task-1')).toMatchObject({
+      scheduledStart: null,
+      scheduledEnd: null,
+    });
+  });
+
   it('says when no free window fits and still lets a time be typed', async () => {
     data.useIds('task-1');
     await data.repositories.planning.createTask({ title: 'Большая задача', estimatedMinutes: 300 });

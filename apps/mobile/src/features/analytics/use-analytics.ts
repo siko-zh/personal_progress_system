@@ -4,10 +4,10 @@ import { localRepositories, withLocalData } from '@/local-data/access';
 import { loadPatterns, loadSkipReasonStats, loadWeeklyReport } from './analytics-read-model';
 import type { AreaOptionDto, PatternDto, SkipReasonDto, WeeklyReportDto } from './types';
 
-export function useWeeklyReport() {
+export function useWeeklyReport(weekOffset = 0) {
   return useQuery({
-    queryKey: ['analytics', 'weekly'],
-    queryFn: (): Promise<WeeklyReportDto> => withLocalData((context) => loadWeeklyReport(context)),
+    queryKey: ['analytics', 'weekly', weekOffset],
+    queryFn: (): Promise<WeeklyReportDto> => withLocalData((context) => loadWeeklyReport(context, weekOffset)),
   });
 }
 

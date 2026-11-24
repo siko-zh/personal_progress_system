@@ -191,9 +191,52 @@ describe('PlanningView calendar modes', () => {
     expect(block).toHaveProp('accessibilityLabel', expect.stringContaining('Short focus block, Diploma, '));
     expect(within(block).getByText('Diploma')).toBeOnTheScreen();
     expect(within(block).getByText('Short focus block')).toBeOnTheScreen();
-    // The same track tags the manage-day row, the habit and the task that need a time.
-    expect(getAllByText('Diploma')).toHaveLength(4);
+    // The same track colors the timeline block and tags the habit and task that need a time.
+    expect(getAllByText('Diploma')).toHaveLength(3);
     expect(getByText('Outline')).toBeOnTheScreen();
+
+    unmount();
+    client.clear();
+  });
+
+  it('shows the day and week Free / Busy / Planned summary and switches days via the strip', async () => {
+    const today = localDateToday();
+    await data.repositories.planning.createFixedCommitment({
+      title: 'Lecture',
+      date: today,
+      startTime: '12:00',
+      endTime: '14:00',
+    });
+    const { findByTestId, getByTestId, client, unmount } = await renderPlanningView();
+
+    expect(await findByTestId('calendar-summary-busy')).toHaveTextContent(/Busy.*2h/);
+    expect(getByTestId('calendar-summary-planned')).toHaveTextContent(/Planned.*30m/);
+    // 08:00–21:00 = 13h minus 2h busy minus 30m planned = 10h 30m free.
+    expect(getByTestId('calendar-summary-free')).toHaveTextContent(/Free.*10h 30m/);
+
+    const tomorrow = new Date(`${today}T12:00:00`);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowIso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+    await act(async () => fireEvent.press(getByTestId(`calendar-day-${tomorrowIso}`)));
+    expect(getByTestId(`calendar-day-${tomorrowIso}`)).toHaveProp('accessibilityState', { selected: true });
+
+    await act(async () => fireEvent.press(getByTestId('calendar-view-mode-week')));
+    expect(await findByTestId('calendar-week-overview')).toBeOnTheScreen();
+    expect(getByTestId('calendar-summary-busy')).toHaveTextContent(/Busy.*2h/);
+
+    unmount();
+    client.clear();
+  });
+
+  it('highlights the currently running block in accentPrimary with a "now" label', async () => {
+    const today = localDateToday();
+    data.setNow(zonedDateTimeToUtc(today, '10:15', 'Asia/Almaty'));
+    const { findByTestId, client, unmount } = await renderPlanningView();
+
+    const block = await findByTestId('calendar-block-task-1');
+    const style = StyleSheet.flatten(block.props.style);
+    expect(style.backgroundColor).toBe(themeForScheme('light').colors.accentPrimary);
+    expect(within(block).getByText('now')).toBeOnTheScreen();
 
     unmount();
     client.clear();
