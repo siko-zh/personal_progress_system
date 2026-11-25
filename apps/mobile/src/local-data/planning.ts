@@ -365,15 +365,16 @@ export class InvalidLocalPlanningDataError extends Error {
   }
 }
 
-/** The track of a task or habit: an explicit track first, else its legacy area's. */
+/** The track of a task or habit: an explicit track first, else its legacy area's, else its habit's. */
 export function resolveTaskGoalId(
   goal: Pick<LocalGoal, 'id'> | null,
   area: Pick<LocalArea, 'goalId'> | null,
+  habit?: Pick<LocalHabit, 'goalId'> | null,
 ): string | null {
   if (goal && area && area.goalId !== goal.id) {
     throw new InvalidLocalPlanningDataError('Task area must belong to its track.');
   }
-  return goal?.id ?? area?.goalId ?? null;
+  return goal?.id ?? area?.goalId ?? habit?.goalId ?? null;
 }
 
 /**

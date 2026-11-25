@@ -215,4 +215,20 @@ describe('InMemoryLocalPlanningRepository', () => {
     await expect(planning.createGoal({ title: 'Bad', color: 'blue' as never })).rejects.toBeInstanceOf(InvalidLocalPlanningDataError);
     expect((await planning.getGoal(goals[0].id))?.color).toBe('slate');
   });
+
+  it('inherits the track of a directly linked habit when creating a scheduled task (TRK004)', async () => {
+    const planning = repository();
+    const track = await planning.createGoal({ title: 'English' });
+    const habit = await planning.createHabit({
+      goalId: track.id,
+      title: 'Speaking',
+      measurementType: 'TIME',
+      frequencyType: 'DAILY',
+      normalTarget: 30,
+    });
+    const single = await planning.createTask({ title: habit.title, habitId: habit.id });
+    const [batched] = await planning.createTasks([{ title: habit.title, habitId: habit.id }]);
+    expect(single.goalId).toBe(track.id);
+    expect(batched.goalId).toBe(track.id);
+  });
 });

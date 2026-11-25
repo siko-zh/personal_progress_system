@@ -1,4 +1,7 @@
-import { emptyActivity, type DailyActivity } from './activity';
+import { buildDailyActivity, emptyActivity, type DailyActivity } from './activity';
+import { allocateTime } from './allocation';
+import type { LocalGoal, LocalHabit } from '../planning';
+import type { LocalHabitEntry, LocalWorkSession } from '../tracking';
 import {
   calculateDailyMomentum,
   MOMENTUM_ALGORITHM,
@@ -161,5 +164,52 @@ describe('Momentum v1.1 (docs/analytics/momentum-spec.md)', () => {
     // Work on a goal archived later no longer counts as coverage of the active goal.
     expect(momentumForDate(activity, '2026-09-19', new Set(['goal-1'])).goalScore).toBe(0);
     expect(momentumForDate(activity, '2026-09-19', new Set()).goalScore).toBe(0);
+  });
+
+  it('credits a track in daily activity on DONE/MINIMUM habit entries and aligns allocateTime with session.goalId (FIX001)', () => {
+    const habit = {
+      id: 'h-bool',
+      goalId: 'g-health',
+      areaId: null,
+    } as LocalHabit;
+    const entry = {
+      id: 'e-1',
+      habitId: 'h-bool',
+      localDate: '2026-09-19',
+      status: 'MINIMUM',
+    } as LocalHabitEntry;
+    const directSession = {
+      id: 's-1',
+      goalId: 'g-direct',
+      taskId: null,
+      habitId: null,
+      status: 'COMPLETED',
+      startedAt: '2026-09-19T09:00:00.000Z',
+      durationMinutes: 45,
+      resultNote: 'Done',
+    } as LocalWorkSession;
+    const sources = {
+      sessions: [directSession],
+      tasks: [],
+      entries: [entry],
+      habits: [habit],
+      areas: [],
+    };
+    const activity = buildDailyActivity(sources, 'UTC', '2026-09-19', '2026-09-19');
+    expect(activity.get('2026-09-19')?.goals).toEqual(new Set(['g-health', 'g-direct']));
+    expect(
+      momentumForDate(activity, '2026-09-19', new Set(['g-health', 'g-direct'])).goalScore,
+    ).toBe(25);
+
+    const allocation = allocateTime(
+      sources,
+      [{ id: 'g-direct', title: 'Direct Track' } as LocalGoal],
+      'UTC',
+      '2026-09-19',
+      '2026-09-19',
+    );
+    expect(allocation).toEqual([
+      expect.objectContaining({ goalId: 'g-direct', goalTitle: 'Direct Track', workMinutes: 45 }),
+    ]);
   });
 });

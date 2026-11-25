@@ -94,5 +94,14 @@ describe('local progress read models', () => {
       baseline: { thenAvgMinutes: 60, nowAvgMinutes: 120 },
       byArea: [expect.objectContaining({ areaId: null, goalId: null, workMinutes: 180 })],
     });
+
+    // ALL range includes backdated work logged before workspace creation (FIX001).
+    const allHistory = await loadHistory(data, 'ALL');
+    expect(allHistory).toMatchObject({
+      from: '2026-07-01',
+      to: '2026-09-22',
+      workMinutes: 180,
+      sessions: 2,
+    });
   });
 });

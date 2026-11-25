@@ -1,8 +1,13 @@
 import type { LocalGoal } from '../planning';
 import { localDateOf } from '../time';
-import { countsAsCompletedSession, type ActivitySources } from './activity';
+import {
+  countsAsCompletedSession,
+  sessionGoalId,
+  taskGoalId,
+  type ActivitySources,
+} from './activity';
 
-/** Where effort went: one bucket per area, or per goal for direct goal habits. */
+/** Where effort went: one bucket per area, or per goal for direct goal work. */
 export type TimeAllocation = {
   areaId: string | null;
   areaTitle: string | null;
@@ -25,10 +30,9 @@ type Bucket = {
 };
 
 /**
- * Allocates completed sessions and tasks of [from, to] (local dates). A task
- * session counts toward the task's legacy area or, without one, its track; a
- * habit session toward the habit's area or, without one, its direct goal.
- * Unlinked effort stays in a null bucket.
+ * Allocates completed sessions and tasks of [from, to] (local dates) using the
+ * same track attribution precedence as Momentum (`sessionGoalId` / `taskGoalId`).
+ * Legacy area metadata is preserved when it matches the resolved track.
  */
 export function allocateTime(
   sources: ActivitySources,
@@ -40,6 +44,7 @@ export function allocateTime(
   const tasksById = new Map(sources.tasks.map((task) => [task.id, task]));
   const habitsById = new Map(sources.habits.map((habit) => [habit.id, habit]));
   const areasById = new Map(sources.areas.map((area) => [area.id, area]));
+  const areaGoals = new Map(sources.areas.map((area) => [area.id, area.goalId]));
   const goalTitles = new Map(goals.map((goal) => [goal.id, goal.title]));
   const buckets = new Map<string, Bucket>();
   const bucketFor = (areaId: string | null, goalId: string | null) => {
@@ -51,22 +56,22 @@ export function allocateTime(
     }
     return bucket;
   };
+  const matchingAreaId = (candidateAreaId: string | null, goalId: string | null): string | null => {
+    if (!candidateAreaId || !goalId) return null;
+    return areaGoals.get(candidateAreaId) === goalId ? candidateAreaId : null;
+  };
   const inRange = (date: string) => date >= from && date <= to;
 
   for (const session of sources.sessions) {
     if (!countsAsCompletedSession(session)) continue;
     if (!inRange(localDateOf(session.startedAt, timezone))) continue;
+    const goalId = sessionGoalId(session, tasksById, habitsById, areaGoals);
     const task = session.taskId ? tasksById.get(session.taskId) : undefined;
-    let areaId = task?.areaId ?? null;
-    let directGoalId: string | null = areaId === null ? (task?.goalId ?? null) : null;
-    if (areaId === null && directGoalId === null && session.habitId) {
-      const habit = habitsById.get(session.habitId);
-      if (habit) {
-        areaId = habit.areaId;
-        directGoalId = areaId === null ? habit.goalId : null;
-      }
-    }
-    const bucket = bucketFor(areaId, directGoalId);
+    const habit = session.habitId ? habitsById.get(session.habitId) : undefined;
+    const areaId =
+      matchingAreaId(task?.areaId ?? null, goalId) ??
+      matchingAreaId(habit?.areaId ?? null, goalId);
+    const bucket = bucketFor(areaId, areaId === null ? goalId : null);
     bucket.workMinutes += session.durationMinutes ?? 0;
     bucket.sessions += 1;
     if (session.resultNote?.trim()) bucket.results += 1;
@@ -75,7 +80,9 @@ export function allocateTime(
   for (const task of sources.tasks) {
     if (task.status !== 'COMPLETED' || !task.completedAt) continue;
     if (!inRange(localDateOf(task.completedAt, timezone))) continue;
-    bucketFor(task.areaId, task.areaId === null ? task.goalId : null).tasksCompleted += 1;
+    const goalId = taskGoalId(task, areaGoals);
+    const areaId = matchingAreaId(task.areaId, goalId);
+    bucketFor(areaId, areaId === null ? goalId : null).tasksCompleted += 1;
   }
 
   return [...buckets.values()]

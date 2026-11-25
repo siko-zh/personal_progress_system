@@ -31,9 +31,25 @@ describe('local calendar arithmetic', () => {
       '2026-03-29T01:30:00.000Z',
     );
     expect(startOfLocalDay('2026-10-25', 'Europe/Prague')).toBe('2026-10-24T22:00:00.000Z');
+    // Ambiguous fall-back time resolves to the earlier instant (CEST +02:00).
+    expect(zonedDateTimeToUtc('2026-10-25', '02:30', 'Europe/Prague')).toBe(
+      '2026-10-25T00:30:00.000Z',
+    );
     expect(zonedDateTimeToUtc('2026-09-22', '10:15', 'Asia/Tokyo')).toBe(
       '2026-09-22T01:15:00.000Z',
     );
+  });
+
+  it('resolves midnight spring-forward DST transitions to the first instant of the new day (TZ001)', () => {
+    const santiagoStart = startOfLocalDay('2026-09-06', 'America/Santiago');
+    expect(santiagoStart).toBe('2026-09-06T04:00:00.000Z');
+    expect(localDateOf(santiagoStart, 'America/Santiago')).toBe('2026-09-06');
+    expect(localDateOf(Date.parse(santiagoStart) - 1, 'America/Santiago')).toBe('2026-09-05');
+
+    const havanaStart = startOfLocalDay('2026-03-08', 'America/Havana');
+    expect(havanaStart).toBe('2026-03-08T05:00:00.000Z');
+    expect(localDateOf(havanaStart, 'America/Havana')).toBe('2026-03-08');
+    expect(localDateOf(Date.parse(havanaStart) - 1, 'America/Havana')).toBe('2026-03-07');
   });
 
   it('adds days and months without timezone drift', () => {

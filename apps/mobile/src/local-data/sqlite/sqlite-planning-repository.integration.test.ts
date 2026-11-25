@@ -287,6 +287,24 @@ describe('SqliteLocalPlanningRepository integration', () => {
 
       const session = await tracking.createManualSession({ taskId: direct.id, durationMinutes: 40 });
       expect(session).toMatchObject({ goalId: diploma.id, goalTitle: 'Diploma' });
+
+      // Habit linked directly to a track passes its track to tasks created for it (TRK004).
+      const directHabit = await planning.createHabit({
+        goalId: diploma.id,
+        title: 'Write thesis',
+        measurementType: 'TIME',
+        frequencyType: 'DAILY',
+        normalTarget: 45,
+      });
+      const scheduledFromHabit = await planning.createTask({
+        title: directHabit.title,
+        habitId: directHabit.id,
+      });
+      const [batchedFromHabit] = await planning.createTasks([
+        { title: directHabit.title, habitId: directHabit.id },
+      ]);
+      expect(scheduledFromHabit.goalId).toBe(diploma.id);
+      expect(batchedFromHabit.goalId).toBe(diploma.id);
     } finally {
       database.close();
     }

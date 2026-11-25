@@ -53,12 +53,16 @@ describe('nextTodayRefetchMs', () => {
     expect(nextTodayRefetchMs(data, updatedAt, updatedAt + 4 * 60_000)).toBe(6 * 60_000 + 1_000);
   });
 
-  it('ignores a midnight that is not in the future instead of polling every 5 s', () => {
-    // Santiago 2026-09-06 jumps forward at midnight; the buggy start of the next day can be an hour early.
-    const santiago = { ...dashboard('2026-09-06T12:00:00.000Z', []), timezone: 'America/Santiago', date: '2026-09-05' };
-    const now = Date.parse(santiago.now);
-    expect(nextTodayRefetchMs(santiago, now, now)).toBe(30 * 60_000);
-    // a midnight already behind data.now (stale date) must not give the 5 s clamp either
+  it('waits for midnight on spring-forward midnight DST dates and ignores stale dates (TZ001)', () => {
+    // 03:55 UTC is 23:55 CLT on 2026-09-05 in Santiago; clocks jump at 00:00 -> 01:00 CLST (04:00 UTC).
+    const beforeDstMidnight = {
+      ...dashboard('2026-09-06T03:55:00.000Z', []),
+      timezone: 'America/Santiago',
+      date: '2026-09-05',
+    };
+    const beforeNow = Date.parse(beforeDstMidnight.now);
+    expect(nextTodayRefetchMs(beforeDstMidnight, beforeNow, beforeNow)).toBe(5 * 60_000 + 1_000);
+    // a midnight already behind data.now (stale date) must not give the 5 s clamp
     const stale = { ...dashboard('2026-09-22T23:00:00.000Z', []), date: '2026-09-21' };
     const staleNow = Date.parse(stale.now);
     expect(nextTodayRefetchMs(stale, staleNow, staleNow)).toBe(30 * 60_000);

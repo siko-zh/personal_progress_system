@@ -282,6 +282,7 @@ export async function scheduleAction(
   }
   return planning.createTask({
     title: habit.title,
+    goalId: habit.goalId,
     areaId: habit.areaId,
     habitId: habit.id,
     estimatedMinutes: minutes,
@@ -626,6 +627,7 @@ async function applyPendingPlanProposal(
   const tasks = await planning.createTasks(
     planned.map(({ slot, scheduledStart, scheduledEnd }) => ({
         title: habit.title,
+        goalId: habit.goalId,
         areaId: habit.areaId,
         habitId: habit.id,
         estimatedMinutes: slot.durationMinutes,

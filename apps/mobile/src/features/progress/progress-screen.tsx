@@ -279,7 +279,10 @@ export function ProgressScreen() {
       tasksCompleted: historyForGoal.reduce((sum, area) => sum + area.tasksCompleted, 0),
     };
   }).sort((left, right) => right.workMinutes - left.workMinutes);
-  const totalGoalMinutes = goalProgress.reduce((sum, item) => sum + item.workMinutes, 0);
+  const totalGoalMinutes = Math.max(
+    historyData.workMinutes,
+    goalProgress.reduce((sum, item) => sum + item.workMinutes, 0),
+  );
   const milestones = (sessions.data ?? [])
     .filter((session) => session.status === 'COMPLETED' && session.goalId && session.resultNote?.trim())
     .slice(0, 5);

@@ -540,7 +540,12 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
       const area = await this.requireArea(updated.areaId);
       if (area.goalId !== updated.goalId) updated.areaId = null;
     }
-    updated.goalId = await this.validateTaskLinks(links.goalId, updated.areaId, updated.habitId);
+    updated.goalId = await this.validateTaskLinks(
+      links.goalId,
+      updated.areaId,
+      updated.habitId,
+      input.goalId === undefined,
+    );
     this.validateTask(updated);
     await this.updateTaskRow(updated);
     return this.requireTask(id);
@@ -887,11 +892,12 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
     goalId: string | null,
     areaId: string | null,
     habitId: string | null,
+    inheritHabitGoal = true,
   ): Promise<string | null> {
     const goal = goalId ? await this.requireGoal(goalId) : null;
     const area = areaId ? await this.requireArea(areaId) : null;
-    if (habitId) await this.requireHabit(habitId);
-    return resolveTaskGoalId(goal, area);
+    const habit = habitId ? await this.requireHabit(habitId) : null;
+    return resolveTaskGoalId(goal, area, inheritHabitGoal ? habit : null);
   }
 
   /** Validates habit links and returns its track: explicit, else the legacy area's. */

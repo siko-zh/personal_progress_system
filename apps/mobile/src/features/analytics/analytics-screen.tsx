@@ -342,7 +342,7 @@ export function AnalyticsScreen() {
               ) : null}
             </View>
 
-            {report.byTrack.length > 0 ? (
+            {report.byTrack.length > 0 || report.untracked.workMinutes > 0 ? (
               <View style={styles.section} testID="weekly-tracks">
                 <SectionHeader title={t("Tracks this week")} meta={formatMinutes(report.totals.workMinutes)} />
                 <View style={[styles.card, cardSurface]}>
@@ -382,7 +382,9 @@ export function AnalyticsScreen() {
                   })}
                   {report.untracked.workMinutes > 0 ? (
                     <>
-                      <View style={[styles.divider, { backgroundColor: theme.colors.separator }]} />
+                      {report.byTrack.length > 0 ? (
+                        <View style={[styles.divider, { backgroundColor: theme.colors.separator }]} />
+                      ) : null}
                       <View style={styles.trackHeader} testID="weekly-untracked">
                         <View style={[styles.trackDot, { backgroundColor: theme.colors.textTertiary }]} />
                         <ThemedText variant="body" color="textSecondary" style={styles.trackName}>{t('Outside tracks')}</ThemedText>

@@ -59,6 +59,24 @@ export function habitGoalId(
 }
 
 /**
+ * Resolves the track (goal) a session contributes to with one shared precedence
+ * across Momentum, Progress, and Statistics: explicit session track, then task
+ * track, then habit track (direct link before legacy area).
+ */
+export function sessionGoalId(
+  session: Pick<LocalWorkSession, 'goalId' | 'taskId' | 'habitId'>,
+  tasksById: ReadonlyMap<string, Pick<LocalTask, 'goalId' | 'areaId'>>,
+  habitsById: ReadonlyMap<string, Pick<LocalHabit, 'goalId' | 'areaId'>>,
+  areaGoals: ReadonlyMap<string, string>,
+): string | null {
+  return (
+    session.goalId ??
+    taskGoalId(session.taskId ? tasksById.get(session.taskId) : undefined, areaGoals) ??
+    habitGoalId(session.habitId ? habitsById.get(session.habitId) : undefined, areaGoals)
+  );
+}
+
+/**
  * Builds per-day activity in the workspace timezone. Sessions are attributed
  * to the day they started; completed tasks to the day they were completed.
  */
@@ -88,10 +106,7 @@ export function buildDailyActivity(
     if (!inRange(date)) continue;
     const daily = dayOf(date);
     daily.workMinutes += session.durationMinutes ?? 0;
-    const goalId =
-      session.goalId ??
-      taskGoalId(session.taskId ? tasksById.get(session.taskId) : undefined, areaGoals) ??
-      habitGoalId(session.habitId ? habitsById.get(session.habitId) : undefined, areaGoals);
+    const goalId = sessionGoalId(session, tasksById, habitsById, areaGoals);
     if (goalId) daily.goals.add(goalId);
   }
 
@@ -107,7 +122,10 @@ export function buildDailyActivity(
 
   for (const entry of sources.entries) {
     if (!countsAsHabitProgress(entry) || !inRange(entry.localDate)) continue;
-    dayOf(entry.localDate).completedHabits += 1;
+    const daily = dayOf(entry.localDate);
+    daily.completedHabits += 1;
+    const goalId = habitGoalId(habitsById.get(entry.habitId), areaGoals);
+    if (goalId) daily.goals.add(goalId);
   }
 
   return activity;

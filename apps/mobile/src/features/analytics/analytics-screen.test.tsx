@@ -75,7 +75,7 @@ describe('AnalyticsScreen', () => {
 
     expect(await findByText('Statistics')).toBeOnTheScreen();
     expect(await findByText('Sep 21 – Sep 27 · current week')).toBeOnTheScreen();
-    expect(await findByText('5h')).toBeOnTheScreen();
+    expect(await findByTestId('stats-week-hero')).toHaveTextContent(/5h/);
     expect(await findByTestId('stats-week-delta')).toHaveTextContent('+30m vs last week');
     expect(await findByTestId('stats-daily-bars')).toBeOnTheScreen();
     // Wednesday: the days that already began, not the whole week.
@@ -102,7 +102,7 @@ describe('AnalyticsScreen', () => {
     await act(async () => fireEvent.press(await findByTestId('stats-prev-week')));
 
     expect(await findByText('Sep 14 – Sep 20')).toBeOnTheScreen();
-    expect(await findByText('4h 30m')).toBeOnTheScreen();
+    expect(await findByTestId('stats-week-hero')).toHaveTextContent(/4h 30m/);
     expect(await findByTestId('stats-next-week')).not.toBeDisabled();
   });
 
@@ -185,10 +185,10 @@ describe('AnalyticsScreen', () => {
     useLocaleStore.setState({ locale: 'ru' });
     await seedHistory();
 
-    const { findAllByText, findByText, queryByText } = await renderWithClient(<AnalyticsScreen />);
+    const { findAllByText, findByTestId, findByText, queryByText } = await renderWithClient(<AnalyticsScreen />);
 
     expect(await findByText('Статистика')).toBeOnTheScreen();
-    expect(await findByText('5 ч')).toBeOnTheScreen();
+    expect(await findByTestId('stats-week-hero')).toHaveTextContent(/5 ч/);
     // Strongest day of the week and the Monday pattern.
     expect(await findAllByText('Понедельник')).toHaveLength(2);
     expect(await findByText('Нет времени')).toBeOnTheScreen();

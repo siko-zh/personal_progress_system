@@ -1,6 +1,11 @@
 import type { LocalDataContext } from '@/local-data/bootstrap';
 import type { LocalTask } from '@/local-data/planning';
-import { countsAsCompletedSession, countsAsHabitProgress, isActiveDay } from '@/local-data/progress/activity';
+import {
+  countsAsCompletedSession,
+  countsAsHabitProgress,
+  isActiveDay,
+  sessionGoalId,
+} from '@/local-data/progress/activity';
 import { allocateTime, type TimeAllocation } from '@/local-data/progress/allocation';
 import {
   ANALYTICS_RULES,
@@ -113,7 +118,7 @@ function dailyTrackMinutes(
   const { sources, goals, timezone } = evidence;
   const tasksById = new Map(sources.tasks.map((task) => [task.id, task]));
   const habitsById = new Map(sources.habits.map((habit) => [habit.id, habit]));
-  const areasById = new Map(sources.areas.map((area) => [area.id, area]));
+  const areaGoals = new Map(sources.areas.map((area) => [area.id, area.goalId]));
   const goalColor = new Map<string, TrackColorKey>(goals.map((goal) => [goal.id, goal.color]));
   const days = new Map<string, Map<string, { color: TrackColorKey | null; minutes: number }>>();
   for (let date = from; date <= to; date = addDays(date, 1)) {
@@ -126,17 +131,7 @@ function dailyTrackMinutes(
     if (!bucket) continue;
     const minutes = session.durationMinutes ?? 0;
     if (minutes <= 0) continue;
-    const task = session.taskId ? tasksById.get(session.taskId) : undefined;
-    let areaId = task?.areaId ?? null;
-    let directGoalId: string | null = areaId === null ? (task?.goalId ?? null) : null;
-    if (areaId === null && directGoalId === null && session.habitId) {
-      const habit = habitsById.get(session.habitId);
-      if (habit) {
-        areaId = habit.areaId;
-        directGoalId = areaId === null ? habit.goalId : null;
-      }
-    }
-    const goalId = areaId ? (areasById.get(areaId)?.goalId ?? null) : directGoalId;
+    const goalId = sessionGoalId(session, tasksById, habitsById, areaGoals);
     const color = goalId ? (goalColor.get(goalId) ?? null) : null;
     const key = goalId ?? '_none';
     const existing = bucket.get(key);
@@ -181,23 +176,33 @@ function weeklyTracks(
     }
   }
   return evidence.goals
-    .filter((goal) => goal.status === 'ACTIVE')
     .map((goal) => {
       const buckets = allocation.filter((item) => item.goalId === goal.id);
       const sum = (key: 'workMinutes' | 'sessions' | 'tasksCompleted' | 'results') =>
         buckets.reduce((total, item) => total + item[key], 0);
       return {
-        goalId: goal.id,
-        title: goal.title,
-        color: goal.color,
-        workMinutes: sum('workMinutes'),
-        sessions: sum('sessions'),
-        tasksCompleted: sum('tasksCompleted'),
-        results: sum('results'),
-        lastWorkDate: lastWork.get(goal.id) ?? null,
-        createdOn: localDateOf(goal.createdAt, evidence.timezone),
+        goal,
+        dto: {
+          goalId: goal.id,
+          title: goal.title,
+          color: goal.color,
+          workMinutes: sum('workMinutes'),
+          sessions: sum('sessions'),
+          tasksCompleted: sum('tasksCompleted'),
+          results: sum('results'),
+          lastWorkDate: lastWork.get(goal.id) ?? null,
+          createdOn: localDateOf(goal.createdAt, evidence.timezone),
+        },
       };
     })
+    .filter(
+      ({ goal, dto }) =>
+        goal.status === 'ACTIVE' ||
+        dto.workMinutes > 0 ||
+        dto.sessions > 0 ||
+        dto.tasksCompleted > 0,
+    )
+    .map(({ dto }) => dto)
     .sort(
       (left, right) =>
         right.workMinutes - left.workMinutes ||
@@ -213,7 +218,6 @@ function recommendations(
   current: Totals,
   changePercent: number | null,
   strongestDay: WeeklyReportDto['bestDay'],
-  strongestTime: WeeklyReportDto['bestTime'],
 ): string[] {
   if (current.sessions === 0) {
     return ['No sessions logged — start with a 20-minute minimum day.'];
@@ -294,7 +298,7 @@ export async function loadWeeklyReport(
       (pattern) => pattern.observations >= ANALYTICS_RULES.weeklyPatternObservations,
     ),
     baseline: personalBaseline(evidence.activity, today),
-    recommendations: recommendations(current, workChangePercent, strongestDay, strongestTime),
+    recommendations: recommendations(current, workChangePercent, strongestDay),
   };
 }
 

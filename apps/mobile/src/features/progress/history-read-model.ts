@@ -52,6 +52,8 @@ function baseline(
   };
 }
 
+const ALL_HISTORY_FLOOR = '2000-01-01';
+
 /** Local equivalent of the former `GET /progress/history`. */
 export async function loadHistory(
   context: LocalDataContext,
@@ -60,19 +62,28 @@ export async function loadHistory(
   const workspace = await requireWorkspace(context);
   const to = await localToday(context);
   const workspaceStart = localDateOf(workspace.createdAt, workspace.timezone);
-  const from = rangeStart(range, to, workspaceStart < to ? workspaceStart : to);
-  const evidence = await loadEvidence(context, { from, to });
+  const clampedStart = workspaceStart < to ? workspaceStart : to;
+  const loadFrom = range === 'ALL' ? ALL_HISTORY_FLOOR : rangeStart(range, to, clampedStart);
+  const evidence = await loadEvidence(context, { from: loadFrom, to });
   const { sources, timezone } = evidence;
-  const sessions = sources.sessions.filter(countsAsCompletedSession);
+  const from =
+    range === 'ALL'
+      ? evidence.historyStart < clampedStart
+        ? evidence.historyStart
+        : clampedStart
+      : loadFrom;
+  const inRange = (date: string) => date >= from && date <= to;
+  const sessions = sources.sessions.filter(
+    (session) => countsAsCompletedSession(session) && inRange(localDateOf(session.startedAt, timezone)),
+  );
   const completedTasks = sources.tasks.filter((task) => {
     if (task.status !== 'COMPLETED' || !task.completedAt) return false;
-    const date = localDateOf(task.completedAt, timezone);
-    return date >= from && date <= to;
+    return inRange(localDateOf(task.completedAt, timezone));
   });
 
   let activeDays = 0;
   for (const [date, daily] of evidence.activity) {
-    if (date >= from && date <= to && isActiveDay(daily)) activeDays += 1;
+    if (inRange(date) && isActiveDay(daily)) activeDays += 1;
   }
 
   return {
@@ -83,7 +94,7 @@ export async function loadHistory(
     activeDays,
     sessions: sessions.length,
     tasksCompleted: completedTasks.length,
-    habitsLogged: sources.entries.filter(countsAsHabitProgress).length,
+    habitsLogged: sources.entries.filter((entry) => countsAsHabitProgress(entry) && inRange(entry.localDate)).length,
     resultsRecorded: sessions.filter((session) => session.resultNote?.trim()).length,
     byArea: allocateTime(sources, evidence.goals, timezone, from, to),
     baseline: baseline(sessions, timezone, from, to),

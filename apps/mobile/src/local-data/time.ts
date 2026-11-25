@@ -100,7 +100,22 @@ export function zonedDateTimeToUtc(date: string, time: string, timezone: string)
   let candidate = wallClock - firstOffset * 60_000;
   const secondOffset = offsetMinutes(candidate, timezone);
   if (secondOffset !== firstOffset) {
-    candidate = wallClock - secondOffset * 60_000;
+    const adjusted = wallClock - secondOffset * 60_000;
+    if (offsetMinutes(adjusted, timezone) === secondOffset) {
+      candidate = adjusted;
+    } else {
+      // Nonexistent spring-forward time (including midnight DST): move forward using pre-transition offset.
+      candidate = wallClock - Math.min(firstOffset, secondOffset) * 60_000;
+    }
+  }
+  // Ambiguous fall-back time: prefer the earlier instant when it matches the same wall clock.
+  const currentOffset = offsetMinutes(candidate, timezone);
+  const earlierOffset = offsetMinutes(candidate - 3_600_000, timezone);
+  if (earlierOffset > currentOffset) {
+    const earlier = wallClock - earlierOffset * 60_000;
+    if (offsetMinutes(earlier, timezone) === earlierOffset) {
+      candidate = earlier;
+    }
   }
   return new Date(candidate).toISOString();
 }

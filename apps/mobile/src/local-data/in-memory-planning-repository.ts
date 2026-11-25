@@ -241,7 +241,12 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
       const area = this.require(this.areas, 'Area', updated.areaId);
       if (area.goalId !== updated.goalId) updated.areaId = null;
     }
-    updated.goalId = this.validateTaskLinks(links.goalId, updated.areaId, updated.habitId);
+    updated.goalId = this.validateTaskLinks(
+      links.goalId,
+      updated.areaId,
+      updated.habitId,
+      input.goalId === undefined,
+    );
     this.validateTask(updated);
     this.tasks.set(id, updated);
     return copy(updated);
@@ -459,11 +464,12 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
     goalId: string | null,
     areaId: string | null,
     habitId: string | null,
+    inheritHabitGoal = true,
   ): string | null {
     const goal = goalId ? this.require(this.goals, 'Goal', goalId) : null;
     const area = areaId ? this.require(this.areas, 'Area', areaId) : null;
-    if (habitId) this.require(this.habits, 'Habit', habitId);
-    return resolveTaskGoalId(goal, area);
+    const habit = habitId ? this.require(this.habits, 'Habit', habitId) : null;
+    return resolveTaskGoalId(goal, area, inheritHabitGoal ? habit : null);
   }
 
   /** Validates habit links and returns its track: explicit, else the legacy area's. */

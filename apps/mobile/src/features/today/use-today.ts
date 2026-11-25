@@ -25,8 +25,6 @@ export function nextTodayRefetchMs(
   const dataNow = Date.parse(data.now);
   const current = dataNow + Math.max(0, nowMs - dataUpdatedAt);
   const boundaries: number[] = [];
-  // shortcut: a midnight not after data.now is ignored (zonedDateTimeToUtc in local-data/time.ts returns
-  // an hour-early start of day in zones that jump forward at midnight, e.g. America/Santiago); remove when fixed.
   const midnight = Date.parse(startOfLocalDay(addDays(data.date, 1), data.timezone));
   if (midnight > dataNow) boundaries.push(midnight);
   for (const item of data.plan) {
