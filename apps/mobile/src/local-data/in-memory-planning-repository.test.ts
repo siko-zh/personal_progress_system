@@ -231,4 +231,41 @@ describe('InMemoryLocalPlanningRepository', () => {
     expect(single.goalId).toBe(track.id);
     expect(batched.goalId).toBe(track.id);
   });
+
+  it('stores and replaces track streak norm history with Monday and 1..7 validation', async () => {
+    const planning = repository();
+    const track = await planning.createGoal({ title: 'Chess' });
+
+    expect(await planning.listGoalStreakNorms(track.id)).toEqual([]);
+    await planning.setGoalStreakNorm(track.id, '2026-10-12', 3);
+    await planning.setGoalStreakNorm(track.id, '2026-10-12', 4);
+    await planning.setGoalStreakNorm(track.id, '2026-10-05', 2);
+    expect(await planning.listGoalStreakNorms(track.id)).toEqual([
+      { goalId: track.id, effectiveWeek: '2026-10-05', weeklyNorm: 2 },
+      { goalId: track.id, effectiveWeek: '2026-10-12', weeklyNorm: 4 },
+    ]);
+
+    const replaced = await planning.replaceGoalStreakNormsFrom(track.id, '2026-10-12', [
+      { effectiveWeek: '2026-10-12', weeklyNorm: 3 },
+      { effectiveWeek: '2026-10-19', weeklyNorm: 5 },
+    ]);
+    expect(replaced).toEqual([
+      { goalId: track.id, effectiveWeek: '2026-10-05', weeklyNorm: 2 },
+      { goalId: track.id, effectiveWeek: '2026-10-12', weeklyNorm: 3 },
+      { goalId: track.id, effectiveWeek: '2026-10-19', weeklyNorm: 5 },
+    ]);
+
+    await expect(planning.setGoalStreakNorm(track.id, '2026-10-13', 3)).rejects.toBeInstanceOf(
+      InvalidLocalPlanningDataError,
+    );
+    await expect(planning.setGoalStreakNorm(track.id, '2026-10-12', 0)).rejects.toBeInstanceOf(
+      InvalidLocalPlanningDataError,
+    );
+    await expect(planning.setGoalStreakNorm(track.id, '2026-10-12', 8)).rejects.toBeInstanceOf(
+      InvalidLocalPlanningDataError,
+    );
+    await expect(planning.setGoalStreakNorm('missing', '2026-10-12', 3)).rejects.toBeInstanceOf(
+      LocalPlanningEntityNotFoundError,
+    );
+  });
 });

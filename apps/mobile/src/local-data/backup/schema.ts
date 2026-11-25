@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { LOCAL_SCHEMA_VERSION } from '../migrations';
+import { isoDayOfWeek } from '../time';
 import { TRACK_COLOR_KEYS, trackColorByIndex } from '../track-colors';
 
 const id = z.string().min(1).max(255);
@@ -9,6 +10,7 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const parsed = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
 });
+const mondayDate = date.refine((value) => isoDayOfWeek(value) === 1);
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/);
 const positive = z.number().int().positive();
 const nonnegative = z.number().int().nonnegative();
@@ -53,6 +55,7 @@ export const BACKUP_TABLE_SCHEMAS = {
   local_habit_entries: z.strictObject({ ...common, habit_id: id, local_date: date, status: z.enum(['DONE', 'MINIMUM', 'SKIPPED']), value: nonnegative.nullable(), note: z.string().max(2000).nullable(), skip_reason: skipReason.nullable() }),
   local_habit_revisions: z.strictObject({ id, workspace_id: id, habit_id: id, version: positive, changed_fields: json('array'), previous_values: json('object'), new_values: json('object'),
     source: z.enum(['USER_UI', 'USER_NATURAL_LANGUAGE', 'AI_PROPOSAL_CONFIRMED', 'SYSTEM_MIGRATION']), created_at: instant }),
+  local_goal_streak_norms: z.strictObject({ goal_id: id, effective_week: mondayDate, weekly_norm: positive.max(7).nullable() }),
 };
 
 export const WORKSPACE_SCHEMA = z.strictObject({ singleton_key: z.literal(1), id, timezone: z.string().min(1).refine((value) => {
@@ -63,6 +66,22 @@ export const PROFILE_SCHEMA = z.strictObject({ workspace_id: id, display_name: n
 export type BackupTable = keyof typeof BACKUP_TABLE_SCHEMAS;
 export type BackupRow = Record<string, string | number | null>;
 export const BACKUP_TABLES = Object.keys(BACKUP_TABLE_SCHEMAS) as BackupTable[];
+/** Tables carrying `id` and `workspace_id` (also the 9-table set of pre-STR001 backups). */
+export const WORKSPACE_OWNED_BACKUP_TABLES = BACKUP_TABLES.filter(
+  (table) => table !== 'local_goal_streak_norms',
+);
+export const BACKUP_TABLE_ORDER: Record<BackupTable, string> = {
+  local_goals: 'id',
+  local_areas: 'id',
+  local_habits: 'id',
+  local_tasks: 'id',
+  local_availability_rules: 'id',
+  local_fixed_commitments: 'id',
+  local_work_sessions: 'id',
+  local_habit_entries: 'id',
+  local_habit_revisions: 'id',
+  local_goal_streak_norms: 'goal_id, effective_week',
+};
 export const MAX_BACKUP_BYTES = 32 * 1024 * 1024; // In-memory parsing safety, not a product/data quota.
 export type BackupCounts = Record<BackupTable, number>;
 export type BackupSnapshot = {
@@ -72,38 +91,55 @@ export type BackupSnapshot = {
 export type BackupPayload = BackupSnapshot & { format: 'pps-backup'; schema_version: 1; database_schema_version: number; exported_at: string; app_version: string };
 export type BackupDocument = BackupPayload & { integrity: { algorithm: 'SHA-256'; checksum: string; counts: BackupCounts } };
 
-const domainShape = {
+const legacyDomainShape = {
   local_goals: z.array(BACKUP_TABLE_SCHEMAS.local_goals), local_areas: z.array(BACKUP_TABLE_SCHEMAS.local_areas),
   local_habits: z.array(BACKUP_TABLE_SCHEMAS.local_habits), local_tasks: z.array(BACKUP_TABLE_SCHEMAS.local_tasks),
   local_availability_rules: z.array(BACKUP_TABLE_SCHEMAS.local_availability_rules), local_fixed_commitments: z.array(BACKUP_TABLE_SCHEMAS.local_fixed_commitments),
   local_work_sessions: z.array(BACKUP_TABLE_SCHEMAS.local_work_sessions), local_habit_entries: z.array(BACKUP_TABLE_SCHEMAS.local_habit_entries),
   local_habit_revisions: z.array(BACKUP_TABLE_SCHEMAS.local_habit_revisions),
 };
+const domainShape = {
+  ...legacyDomainShape,
+  local_goal_streak_norms: z.array(BACKUP_TABLE_SCHEMAS.local_goal_streak_norms),
+};
 const countsShape = Object.fromEntries(BACKUP_TABLES.map((table) => [table, nonnegative])) as Record<BackupTable, typeof nonnegative>;
-const documentShape = {
+const legacyCountsShape = Object.fromEntries(WORKSPACE_OWNED_BACKUP_TABLES.map((table) => [table, nonnegative])) as Record<Exclude<BackupTable, 'local_goal_streak_norms'>, typeof nonnegative>;
+const commonDocumentShape = {
   format: z.literal('pps-backup'), schema_version: z.literal(1),
   exported_at: instant, app_version: z.string().min(1).max(100),
   workspace: z.strictObject({ record: WORKSPACE_SCHEMA, profile: PROFILE_SCHEMA, theme_mode: z.enum(['system', 'light', 'dark']) }),
+};
+const documentShape = {
+  ...commonDocumentShape,
   integrity: z.strictObject({ algorithm: z.literal('SHA-256'), checksum: z.string().regex(/^[a-f0-9]{64}$/), counts: z.strictObject(countsShape) }),
 };
-/** Files of database schema 5 and 6 lack the track colour (7); schema 5 also keeps the skip reason rule of 6. */
+const legacyDocumentShape = {
+  ...commonDocumentShape,
+  integrity: z.strictObject({ algorithm: z.literal('SHA-256'), checksum: z.string().regex(/^[a-f0-9]{64}$/), counts: z.strictObject(legacyCountsShape) }),
+};
+/** Files of database schema 5 and 6 lack the track colour (7) and streak norm history (STR001). */
 export const PREVIOUS_DATABASE_SCHEMA_VERSIONS = [5, 6] as const;
 export const BACKUP_SCHEMA = z.strictObject({
   ...documentShape, database_schema_version: z.literal(LOCAL_SCHEMA_VERSION),
   domain_data: z.strictObject(domainShape),
 });
+/** Early schema-7 backups created between DS203 and STR001 had goal colours without `local_goal_streak_norms`. */
+export const BACKUP_SCHEMA_V7_WITHOUT_NORMS = z.strictObject({
+  ...legacyDocumentShape, database_schema_version: z.literal(LOCAL_SCHEMA_VERSION),
+  domain_data: z.strictObject(legacyDomainShape),
+});
 
 const goalsWithoutColor = z.array(BACKUP_TABLE_SCHEMAS.local_goals.omit({ color: true }));
 export const BACKUP_SCHEMA_V6 = z.strictObject({
-  ...documentShape, database_schema_version: z.union(PREVIOUS_DATABASE_SCHEMA_VERSIONS.map((version) => z.literal(version)) as [z.ZodLiteral<5>, z.ZodLiteral<6>]),
-  domain_data: z.strictObject({ ...domainShape, local_goals: goalsWithoutColor }),
+  ...legacyDocumentShape, database_schema_version: z.union(PREVIOUS_DATABASE_SCHEMA_VERSIONS.map((version) => z.literal(version)) as [z.ZodLiteral<5>, z.ZodLiteral<6>]),
+  domain_data: z.strictObject({ ...legacyDomainShape, local_goals: goalsWithoutColor }),
 });
 
-/** Database schema 4 differs only by tasks without the direct `goal_id` track link (and no goal colour). */
+/** Database schema 4 differs only by tasks without the direct `goal_id` track link (and no goal colour/streak norms). */
 export const LEGACY_V4_DATABASE_SCHEMA_VERSION = 4;
 export const BACKUP_SCHEMA_V4 = z.strictObject({
-  ...documentShape, database_schema_version: z.literal(LEGACY_V4_DATABASE_SCHEMA_VERSION),
-  domain_data: z.strictObject({ ...domainShape, local_goals: goalsWithoutColor, local_tasks: z.array(BACKUP_TABLE_SCHEMAS.local_tasks.omit({ goal_id: true })) }),
+  ...legacyDocumentShape, database_schema_version: z.literal(LEGACY_V4_DATABASE_SCHEMA_VERSION),
+  domain_data: z.strictObject({ ...legacyDomainShape, local_goals: goalsWithoutColor, local_tasks: z.array(BACKUP_TABLE_SCHEMAS.local_tasks.omit({ goal_id: true })) }),
 });
 
 /** Colours tracks by palette order from the oldest (created_at, then id), exactly like local migration 7. */
@@ -113,11 +149,21 @@ function withGoalColors(goals: z.infer<typeof goalsWithoutColor>) {
   return goals.map((goal) => ({ ...goal, color: colors.get(goal.id)! }));
 }
 
+/** Upgrades a verified early schema-7 document (written before STR001) in memory with empty streak norms. */
+export function upgradeV7WithoutNorms(document: z.infer<typeof BACKUP_SCHEMA_V7_WITHOUT_NORMS>): BackupDocument {
+  return {
+    ...document,
+    domain_data: { ...document.domain_data, local_goal_streak_norms: [] },
+    integrity: { ...document.integrity, counts: { ...document.integrity.counts, local_goal_streak_norms: 0 } },
+  } as BackupDocument;
+}
+
 /** Upgrades a verified schema-5/6 document in memory; integrity stays the one verified against the original file. */
 export function upgradeV6Document(document: z.infer<typeof BACKUP_SCHEMA_V6>): BackupDocument {
   return {
     ...document, database_schema_version: LOCAL_SCHEMA_VERSION,
-    domain_data: { ...document.domain_data, local_goals: withGoalColors(document.domain_data.local_goals) },
+    domain_data: { ...document.domain_data, local_goals: withGoalColors(document.domain_data.local_goals), local_goal_streak_norms: [] },
+    integrity: { ...document.integrity, counts: { ...document.integrity.counts, local_goal_streak_norms: 0 } },
   } as BackupDocument;
 }
 
@@ -136,7 +182,8 @@ export function upgradeV4Document(document: z.infer<typeof BACKUP_SCHEMA_V4>): B
   }));
   return {
     ...document, database_schema_version: LOCAL_SCHEMA_VERSION,
-    domain_data: { ...document.domain_data, local_goals: withGoalColors(document.domain_data.local_goals), local_tasks, local_habits },
+    domain_data: { ...document.domain_data, local_goals: withGoalColors(document.domain_data.local_goals), local_tasks, local_habits, local_goal_streak_norms: [] },
+    integrity: { ...document.integrity, counts: { ...document.integrity.counts, local_goal_streak_norms: 0 } },
   } as BackupDocument;
 }
 
@@ -150,8 +197,11 @@ export function canonicalJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
-export function backupCounts(snapshot: BackupSnapshot): BackupCounts {
-  return Object.fromEntries(BACKUP_TABLES.map((table) => [table, snapshot.domain_data[table].length])) as BackupCounts;
+export function backupCounts(
+  snapshot: { domain_data: Partial<Record<BackupTable, BackupRow[]>> },
+  tables: readonly BackupTable[] = BACKUP_TABLES,
+): Record<string, number> {
+  return Object.fromEntries(tables.map((table) => [table, (snapshot.domain_data[table] ?? []).length]));
 }
 
 export class BackupError extends Error {
@@ -164,14 +214,14 @@ export class BackupError extends Error {
 export function validateBackupRelations(snapshot: BackupSnapshot): void {
   const { domain_data: data, workspace } = snapshot;
   const fail = () => { throw new BackupError('invalid_backup', 'The backup contains invalid records or relationships.'); };
-  const sets = new Map(BACKUP_TABLES.map((table) => [table, new Set(data[table].map((row) => row.id))]));
+  const sets = new Map(WORKSPACE_OWNED_BACKUP_TABLES.map((table) => [table, new Set(data[table].map((row) => row.id))]));
   if (workspace.profile.workspace_id !== workspace.record.id) fail();
   if (workspace.profile.minimum_session_minutes !== null && workspace.profile.default_session_minutes !== null && workspace.profile.minimum_session_minutes > workspace.profile.default_session_minutes) fail();
-  for (const table of BACKUP_TABLES) {
+  for (const table of WORKSPACE_OWNED_BACKUP_TABLES) {
     if (sets.get(table)!.size !== data[table].length) fail();
     for (const row of data[table]) if (row.workspace_id !== workspace.record.id) fail();
   }
-  const ref = (table: BackupTable, value: string | number | null) => { if (value !== null && !sets.get(table)!.has(value)) fail(); };
+  const ref = (table: Exclude<BackupTable, 'local_goal_streak_norms'>, value: string | number | null) => { if (value !== null && !sets.get(table)!.has(value)) fail(); };
   const order = (a: string | number | null, b: string | number | null) => { if (a !== null && b !== null && a > b) fail(); };
   for (const row of data.local_goals) order(row.start_date, row.target_date);
   for (const row of data.local_areas) ref('local_goals', row.goal_id);
@@ -195,6 +245,12 @@ export function validateBackupRelations(snapshot: BackupSnapshot): void {
   };
   unique(data.local_habit_entries, ['habit_id', 'local_date']);
   unique(data.local_habit_revisions, ['habit_id', 'version']);
+  unique(data.local_goal_streak_norms, ['goal_id', 'effective_week']);
+  for (const row of data.local_goal_streak_norms) {
+    ref('local_goals', row.goal_id);
+    if (typeof row.effective_week !== 'string' || !mondayDate.safeParse(row.effective_week).success) fail();
+    if (row.weekly_norm !== null && (typeof row.weekly_norm !== 'number' || !Number.isInteger(row.weekly_norm) || row.weekly_norm < 1 || row.weekly_norm > 7)) fail();
+  }
   for (const row of data.local_habit_entries) {
     ref('local_habits', row.habit_id);
     if (row.status === 'SKIPPED' ? row.value !== null : row.skip_reason !== null) fail();

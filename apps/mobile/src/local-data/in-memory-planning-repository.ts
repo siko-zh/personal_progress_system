@@ -20,6 +20,8 @@ import {
   type LocalFixedCommitment,
   type LocalGoal,
   type LocalGoalStatus,
+  type LocalGoalStreakNorm,
+  type LocalGoalStreakNormEntry,
   type LocalHabit,
   type LocalHabitFilter,
   type LocalPlanningRepository,
@@ -38,6 +40,8 @@ import {
   assertAvailabilityRule,
   assertDateOrder,
   assertFixedCommitment,
+  assertGoalStreakNorm,
+  assertGoalStreakNormBatch,
   assertHabitTargets,
   assertScheduleOrder,
   assertTaskDurations,
@@ -62,6 +66,7 @@ function sorted<T extends { createdAt: string; id: string }>(values: Iterable<T>
 
 export class InMemoryLocalPlanningRepository implements LocalPlanningRepository {
   private readonly goals = new Map<string, LocalGoal>();
+  private readonly goalStreakNorms = new Map<string, LocalGoalStreakNorm>();
   private readonly areas = new Map<string, LocalArea>();
   private readonly tasks = new Map<string, LocalTask>();
   private readonly habits = new Map<string, LocalHabit>();
@@ -120,6 +125,51 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
     assertDateOrder(updated.startDate, updated.targetDate);
     this.goals.set(id, updated);
     return copy(updated);
+  }
+
+  async listGoalStreakNorms(goalId?: string): Promise<LocalGoalStreakNorm[]> {
+    return [...this.goalStreakNorms.values()]
+      .filter((entry) => !goalId || entry.goalId === goalId)
+      .sort((left, right) =>
+        left.goalId === right.goalId
+          ? left.effectiveWeek.localeCompare(right.effectiveWeek)
+          : left.goalId.localeCompare(right.goalId),
+      )
+      .map(copy);
+  }
+
+  async setGoalStreakNorm(
+    goalId: string,
+    effectiveWeek: string,
+    weeklyNorm: number | null,
+  ): Promise<LocalGoalStreakNorm> {
+    this.require(this.goals, 'Goal', goalId);
+    assertGoalStreakNorm({ effectiveWeek, weeklyNorm });
+    const record: LocalGoalStreakNorm = { goalId, effectiveWeek, weeklyNorm };
+    this.goalStreakNorms.set(`${goalId}:${effectiveWeek}`, record);
+    return copy(record);
+  }
+
+  async replaceGoalStreakNormsFrom(
+    goalId: string,
+    fromWeek: string,
+    entries: readonly LocalGoalStreakNormEntry[],
+  ): Promise<LocalGoalStreakNorm[]> {
+    this.require(this.goals, 'Goal', goalId);
+    assertGoalStreakNormBatch(fromWeek, entries);
+    for (const [key, existing] of this.goalStreakNorms.entries()) {
+      if (existing.goalId === goalId && existing.effectiveWeek >= fromWeek) {
+        this.goalStreakNorms.delete(key);
+      }
+    }
+    for (const entry of entries) {
+      this.goalStreakNorms.set(`${goalId}:${entry.effectiveWeek}`, {
+        goalId,
+        effectiveWeek: entry.effectiveWeek,
+        weeklyNorm: entry.weeklyNorm,
+      });
+    }
+    return this.listGoalStreakNorms(goalId);
   }
 
   async listAreas(goalId?: string): Promise<LocalArea[]> {

@@ -1,7 +1,7 @@
 import type { LocalDatabase, LocalSqlExecutor } from '../database';
 import { createLocalId } from '../id';
 import type { LocalBackupRepository } from '../backup/repository';
-import { BACKUP_TABLES, BACKUP_TABLE_SCHEMAS, PROFILE_SCHEMA, WORKSPACE_SCHEMA, BackupError,
+import { BACKUP_TABLES, BACKUP_TABLE_ORDER, BACKUP_TABLE_SCHEMAS, PROFILE_SCHEMA, WORKSPACE_SCHEMA, BackupError,
   type BackupRow, type BackupSnapshot, type BackupTable } from '../backup/schema';
 
 async function assertNoActiveSession(database: LocalSqlExecutor): Promise<void> {
@@ -32,7 +32,9 @@ export class SqliteLocalBackupRepository implements LocalBackupRepository {
       if (!record || !profile) throw new BackupError('invalid_backup', 'The local workspace could not be read.');
       const domain_data = {} as Record<BackupTable, BackupRow[]>;
       for (const table of BACKUP_TABLES) {
-        domain_data[table] = await transaction.all<BackupRow>(`SELECT ${Object.keys(BACKUP_TABLE_SCHEMAS[table].shape).join(', ')} FROM ${table} ORDER BY id`);
+        domain_data[table] = await transaction.all<BackupRow>(
+          `SELECT ${Object.keys(BACKUP_TABLE_SCHEMAS[table].shape).join(', ')} FROM ${table} ORDER BY ${BACKUP_TABLE_ORDER[table]}`,
+        );
       }
       snapshot = { workspace: { record, profile, theme_mode: themeMode }, domain_data };
     });

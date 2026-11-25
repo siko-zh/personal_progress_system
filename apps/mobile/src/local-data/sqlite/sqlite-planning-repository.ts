@@ -25,6 +25,8 @@ import {
   type LocalFrequencyType,
   type LocalGoal,
   type LocalGoalStatus,
+  type LocalGoalStreakNorm,
+  type LocalGoalStreakNormEntry,
   type LocalHabit,
   type LocalHabitFilter,
   type LocalMeasurementType,
@@ -49,6 +51,8 @@ import {
   assertAvailabilityRule,
   assertDateOrder,
   assertFixedCommitment,
+  assertGoalStreakNorm,
+  assertGoalStreakNormBatch,
   assertHabitTargets,
   assertScheduleOrder,
   assertTaskDurations,
@@ -71,6 +75,12 @@ type GoalRow = {
   target_date: string | null;
   created_at: string;
   updated_at: string;
+};
+
+type GoalStreakNormRow = {
+  goal_id: string;
+  effective_week: string;
+  weekly_norm: number | null;
 };
 
 type AreaRow = {
@@ -166,6 +176,12 @@ const mapGoal = (row: GoalRow): LocalGoal => ({
   targetDate: row.target_date,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+});
+
+const mapGoalStreakNorm = (row: GoalStreakNormRow): LocalGoalStreakNorm => ({
+  goalId: row.goal_id,
+  effectiveWeek: row.effective_week,
+  weeklyNorm: row.weekly_norm,
 });
 
 const mapArea = (row: AreaRow): LocalArea => ({
@@ -367,6 +383,66 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
       ],
     );
     return this.requireGoal(id);
+  }
+
+  async listGoalStreakNorms(goalId?: string): Promise<LocalGoalStreakNorm[]> {
+    const workspaceId = await this.workspaceId();
+    const rows = goalId
+      ? await this.database.all<GoalStreakNormRow>(
+          `SELECT norm.goal_id, norm.effective_week, norm.weekly_norm
+           FROM local_goal_streak_norms norm
+           JOIN local_goals goal ON goal.id = norm.goal_id
+           WHERE goal.workspace_id = ? AND norm.goal_id = ?
+           ORDER BY norm.goal_id, norm.effective_week`,
+          [workspaceId, goalId],
+        )
+      : await this.database.all<GoalStreakNormRow>(
+          `SELECT norm.goal_id, norm.effective_week, norm.weekly_norm
+           FROM local_goal_streak_norms norm
+           JOIN local_goals goal ON goal.id = norm.goal_id
+           WHERE goal.workspace_id = ?
+           ORDER BY norm.goal_id, norm.effective_week`,
+          [workspaceId],
+        );
+    return rows.map(mapGoalStreakNorm);
+  }
+
+  async setGoalStreakNorm(
+    goalId: string,
+    effectiveWeek: string,
+    weeklyNorm: number | null,
+  ): Promise<LocalGoalStreakNorm> {
+    await this.requireGoal(goalId);
+    assertGoalStreakNorm({ effectiveWeek, weeklyNorm });
+    await this.database.run(
+      `INSERT INTO local_goal_streak_norms (goal_id, effective_week, weekly_norm)
+       VALUES (?, ?, ?)
+       ON CONFLICT(goal_id, effective_week) DO UPDATE SET weekly_norm = excluded.weekly_norm`,
+      [goalId, effectiveWeek, weeklyNorm],
+    );
+    return { goalId, effectiveWeek, weeklyNorm };
+  }
+
+  async replaceGoalStreakNormsFrom(
+    goalId: string,
+    fromWeek: string,
+    entries: readonly LocalGoalStreakNormEntry[],
+  ): Promise<LocalGoalStreakNorm[]> {
+    await this.requireGoal(goalId);
+    assertGoalStreakNormBatch(fromWeek, entries);
+    await this.database.transaction(async (transaction) => {
+      await transaction.run(
+        'DELETE FROM local_goal_streak_norms WHERE goal_id = ? AND effective_week >= ?',
+        [goalId, fromWeek],
+      );
+      for (const entry of entries) {
+        await transaction.run(
+          'INSERT INTO local_goal_streak_norms (goal_id, effective_week, weekly_norm) VALUES (?, ?, ?)',
+          [goalId, entry.effectiveWeek, entry.weeklyNorm],
+        );
+      }
+    });
+    return this.listGoalStreakNorms(goalId);
   }
 
   async listAreas(goalId?: string): Promise<LocalArea[]> {

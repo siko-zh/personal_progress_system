@@ -340,4 +340,58 @@ describe('SqliteLocalPlanningRepository integration', () => {
       database.close();
     }
   });
+
+  it('persists and atomically replaces track streak norm history in SQLite with Monday validation', async () => {
+    const database = new NodeSqliteLocalDatabase();
+    try {
+      const context = await bootstrapLocalData(async () => database, {
+        migrationClock: () => '2026-10-11T09:00:00.000Z',
+        repositoryClock: () => '2026-10-11T10:00:00.000Z',
+      });
+      await context.repositories.workspace.create({ locale: 'ru', timezone: 'Asia/Almaty' });
+      const planning = context.repositories.planning;
+      const track = await planning.createGoal({ title: 'Chess' });
+      const other = await planning.createGoal({ title: 'Languages' });
+
+      await planning.setGoalStreakNorm(track.id, '2026-10-12', 3);
+      await planning.setGoalStreakNorm(track.id, '2026-10-12', 4);
+      await planning.setGoalStreakNorm(track.id, '2026-10-05', 2);
+      await planning.setGoalStreakNorm(other.id, '2026-10-12', null);
+
+      expect(await planning.listGoalStreakNorms(track.id)).toEqual([
+        { goalId: track.id, effectiveWeek: '2026-10-05', weeklyNorm: 2 },
+        { goalId: track.id, effectiveWeek: '2026-10-12', weeklyNorm: 4 },
+      ]);
+      expect(await planning.listGoalStreakNorms()).toHaveLength(3);
+
+      const replaced = await planning.replaceGoalStreakNormsFrom(track.id, '2026-10-12', [
+        { effectiveWeek: '2026-10-12', weeklyNorm: 3 },
+        { effectiveWeek: '2026-10-19', weeklyNorm: 6 },
+      ]);
+      expect(replaced).toEqual([
+        { goalId: track.id, effectiveWeek: '2026-10-05', weeklyNorm: 2 },
+        { goalId: track.id, effectiveWeek: '2026-10-12', weeklyNorm: 3 },
+        { goalId: track.id, effectiveWeek: '2026-10-19', weeklyNorm: 6 },
+      ]);
+
+      // Rejects non-Monday, invalid norm, duplicate week, or entry before fromWeek without altering stored rows.
+      await expect(planning.setGoalStreakNorm(track.id, '2026-10-14', 3)).rejects.toBeInstanceOf(
+        InvalidLocalPlanningDataError,
+      );
+      await expect(planning.setGoalStreakNorm(track.id, '2026-10-12', 8)).rejects.toBeInstanceOf(
+        InvalidLocalPlanningDataError,
+      );
+      await expect(
+        planning.replaceGoalStreakNormsFrom(track.id, '2026-10-12', [
+          { effectiveWeek: '2026-10-05', weeklyNorm: 5 },
+        ]),
+      ).rejects.toBeInstanceOf(InvalidLocalPlanningDataError);
+      await expect(planning.setGoalStreakNorm('missing', '2026-10-12', 3)).rejects.toBeInstanceOf(
+        LocalPlanningEntityNotFoundError,
+      );
+      expect(await planning.listGoalStreakNorms(track.id)).toEqual(replaced);
+    } finally {
+      database.close();
+    }
+  });
 });

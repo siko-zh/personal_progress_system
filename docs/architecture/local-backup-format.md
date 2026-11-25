@@ -15,10 +15,14 @@ cloud sync, merge, or an account identity transfer.
   local migration 7. Other older or newer versions are rejected, never guessed or
   silently truncated. Future changes require a tested backup-format migration
   before acceptance.
-- Schema 7 (spec v3.3 §0.7): `local_goals.color` is a palette key (`teal`, `green`,
-  `amber`, `orange`, `rose`, `violet`, `brown`, `slate`), never a hex value. The
-  streak norm history `local_goal_streak_norms` (migration 7) is empty until the
-  streak work and is not part of the file yet; it joins the format with that task.
+- Schema 7 (spec v3.3 §0.7, §5.4.1): `local_goals.color` is a palette key
+  (`teal`, `green`, `amber`, `orange`, `rose`, `violet`, `brown`, `slate`),
+  never a hex value. `local_goal_streak_norms` stores the weekly streak norm
+  history with composite key `(goal_id, effective_week)` (no `id` or
+  `workspace_id`): `effective_week` must be a valid ISO Monday (`YYYY-MM-DD`),
+  and `weekly_norm` is `null` («Без стрика») or an integer `1..7`. Early
+  schema-7 files written before STR001 (without `local_goal_streak_norms`) are
+  verified as written and upgraded in memory with an empty list.
 - Schema 5 (spec v3.2 §0.6): `local_tasks.goal_id` links a task to its track.
   A task may keep a legacy `area_id` only when that area belongs to the same
   track; the backup is rejected otherwise.
@@ -27,9 +31,9 @@ cloud sync, merge, or an account identity transfer.
   timestamps. `workspace.profile`: optional personalization and session defaults.
 - `workspace.theme_mode`: only the selected durable appearance preference,
   explicitly allowlisted; never a dump of SecureStore or browser storage.
-- `domain_data`: scalar, snake-case records for all nine product tables:
+- `domain_data`: scalar, snake-case records for all ten product tables:
   goals, areas, habits, tasks, availability rules, fixed commitments, work sessions,
-  habit entries and habit revisions. IDs, historical title snapshots, archived
+  habit entries, habit revisions and track streak norms. IDs, historical title snapshots, archived
   records, timestamps and revisions are retained, without recomputing metrics.
 - `integrity.algorithm: "SHA-256"`; checksum of the payload **excluding** integrity,
   encoded as UTF-8 JSON with object keys recursively sorted and array order retained.

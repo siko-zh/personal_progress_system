@@ -40,6 +40,18 @@ export type LocalGoal = LocalRecord & {
   targetDate: string | null;
 };
 
+/** Weekly streak norm starting from Monday `effectiveWeek` (YYYY-MM-DD); `null` disables the streak. */
+export type LocalGoalStreakNorm = {
+  goalId: string;
+  effectiveWeek: string;
+  weeklyNorm: number | null;
+};
+
+export type LocalGoalStreakNormEntry = {
+  effectiveWeek: string;
+  weeklyNorm: number | null;
+};
+
 export type LocalArea = LocalRecord & {
   goalId: string;
   title: string;
@@ -298,6 +310,18 @@ export interface LocalPlanningRepository {
   getGoal(id: string): Promise<LocalGoal | null>;
   createGoal(input: CreateLocalGoal): Promise<LocalGoal>;
   updateGoal(id: string, input: UpdateLocalGoal): Promise<LocalGoal>;
+  listGoalStreakNorms(goalId?: string): Promise<LocalGoalStreakNorm[]>;
+  setGoalStreakNorm(
+    goalId: string,
+    effectiveWeek: string,
+    weeklyNorm: number | null,
+  ): Promise<LocalGoalStreakNorm>;
+  /** Atomically replaces norm entries for `goalId` at or after Monday `fromWeek`. */
+  replaceGoalStreakNormsFrom(
+    goalId: string,
+    fromWeek: string,
+    entries: readonly LocalGoalStreakNormEntry[],
+  ): Promise<LocalGoalStreakNorm[]>;
 
   listAreas(goalId?: string): Promise<LocalArea[]>;
   getArea(id: string): Promise<LocalArea | null>;

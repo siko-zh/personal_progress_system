@@ -6,9 +6,11 @@ import {
   type CreateLocalTask,
   type LocalAvailabilityRule,
   type LocalFixedCommitment,
+  type LocalGoalStreakNormEntry,
   type LocalHabit,
   type LocalTask,
 } from './planning';
+import { isoDayOfWeek } from './time';
 import { isTrackColorKey, pickDefaultTrackColor, type TrackColorKey } from './track-colors';
 
 export function mergeDefined<T extends object>(current: T, patch: Partial<T>): T {
@@ -180,4 +182,53 @@ export function resolveGoalColor(
     throw new InvalidLocalPlanningDataError('Track color is not supported.');
   }
   return color;
+}
+
+export function isValidLocalDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+export function assertEffectiveWeek(effectiveWeek: string): void {
+  if (!isValidLocalDate(effectiveWeek) || isoDayOfWeek(effectiveWeek) !== 1) {
+    throw new InvalidLocalPlanningDataError(
+      'Effective week must be a valid Monday date (YYYY-MM-DD).',
+    );
+  }
+}
+
+export function assertWeeklyNorm(weeklyNorm: number | null): void {
+  if (weeklyNorm !== null && (!Number.isInteger(weeklyNorm) || weeklyNorm < 1 || weeklyNorm > 7)) {
+    throw new InvalidLocalPlanningDataError(
+      'Weekly streak norm must be null or an integer between 1 and 7.',
+    );
+  }
+}
+
+export function assertGoalStreakNorm(entry: LocalGoalStreakNormEntry): void {
+  assertEffectiveWeek(entry.effectiveWeek);
+  assertWeeklyNorm(entry.weeklyNorm);
+}
+
+export function assertGoalStreakNormBatch(
+  fromWeek: string,
+  entries: readonly LocalGoalStreakNormEntry[],
+): void {
+  assertEffectiveWeek(fromWeek);
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    assertGoalStreakNorm(entry);
+    if (entry.effectiveWeek < fromWeek) {
+      throw new InvalidLocalPlanningDataError(
+        'Streak norm entries must not precede the replacement week.',
+      );
+    }
+    if (seen.has(entry.effectiveWeek)) {
+      throw new InvalidLocalPlanningDataError(
+        'Streak norm entries must use distinct effective weeks.',
+      );
+    }
+    seen.add(entry.effectiveWeek);
+  }
 }

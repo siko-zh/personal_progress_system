@@ -1,6 +1,6 @@
 import { createTestLocalData } from '../testing/test-local-data';
 import { LocalBackupService } from './service';
-import { BACKUP_TABLES, backupCounts, canonicalJson, type BackupDocument } from './schema';
+import { BACKUP_TABLES, WORKSPACE_OWNED_BACKUP_TABLES, backupCounts, canonicalJson, type BackupCounts, type BackupDocument } from './schema';
 
 declare const require: (moduleName: string) => unknown;
 const { createHash } = require('node:crypto') as { createHash: (algorithm: string) => { update: (text: string, encoding: string) => { digest: (encoding: string) => string } } };
@@ -22,15 +22,19 @@ async function populatedData() {
   await tracking.createManualSession({ taskId: task.id, durationMinutes: 30, resultNote: 'Finished' });
   await tracking.upsertHabitEntry({ habitId: habit.id, localDate: '2026-10-12', status: 'DONE', value: 30 });
   await planning.updateHabit(habit.id, { normalTarget: 45 });
+  await planning.setGoalStreakNorm(goal.id, '2026-10-12', 3);
   return data;
 }
 
-async function changedBackup(text: string, change: (document: BackupDocument) => void) {
+async function changedBackup(text: string, change: (document: BackupDocument) => void, legacyNoNorms = false) {
   const document = JSON.parse(text) as BackupDocument;
   change(document);
   const { integrity, ...payload } = document;
   integrity.checksum = await digest(canonicalJson(payload));
-  integrity.counts = backupCounts(document);
+  integrity.counts = backupCounts(
+    document,
+    legacyNoNorms ? WORKSPACE_OWNED_BACKUP_TABLES : BACKUP_TABLES,
+  ) as BackupCounts;
   return JSON.stringify(document);
 }
 
@@ -42,7 +46,7 @@ describe('LocalBackupService / real SQLite', () => {
     const file = await service(original).export('1.0.0', 'dark');
     const before = await target.repositories.backup.snapshot('system');
     const preview = await service(target).preview(`\uFEFF${file}`);
-    expect(preview.totalRecords).toBe(10);
+    expect(preview.totalRecords).toBe(11);
     expect(BACKUP_TABLES.every((table) => preview.counts[table] > 0)).toBe(true);
     expect(await target.repositories.backup.snapshot('system')).toEqual(before);
     const restored = await service(target).restore(file, true);
@@ -50,6 +54,7 @@ describe('LocalBackupService / real SQLite', () => {
     expect(await target.repositories.backup.snapshot('dark')).toEqual(await original.repositories.backup.snapshot('dark'));
     expect(await target.repositories.workspace.get()).toEqual(await original.repositories.workspace.get());
     expect(await target.repositories.tracking.listSessions()).toEqual(await original.repositories.tracking.listSessions());
+    expect(await target.repositories.planning.listGoalStreakNorms()).toEqual(await original.repositories.planning.listGoalStreakNorms());
     expect(await target.database.all('PRAGMA foreign_key_check')).toEqual([]);
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
@@ -95,6 +100,11 @@ describe('LocalBackupService / real SQLite', () => {
     ['invalid profile', (doc: BackupDocument) => { doc.workspace.profile.minimum_session_minutes = 1000; }],
     ['invalid JSON history', (doc: BackupDocument) => { doc.domain_data.local_habit_revisions[0].changed_fields = '{}'; }],
     ['running session', (doc: BackupDocument) => { doc.domain_data.local_work_sessions[0].completion_status = 'RUNNING'; }],
+    ['non-Monday streak norm week', (doc: BackupDocument) => { doc.domain_data.local_goal_streak_norms[0].effective_week = '2026-10-13'; }],
+    ['out-of-range streak norm', (doc: BackupDocument) => { doc.domain_data.local_goal_streak_norms[0].weekly_norm = 8; }],
+    ['duplicate streak norm key', (doc: BackupDocument) => { doc.domain_data.local_goal_streak_norms.push({ ...doc.domain_data.local_goal_streak_norms[0] }); }],
+    ['dangling streak norm goal', (doc: BackupDocument) => { doc.domain_data.local_goal_streak_norms[0].goal_id = 'missing'; }],
+    ['extra workspace_id on streak norm', (doc: BackupDocument) => { Object.assign(doc.domain_data.local_goal_streak_norms[0], { workspace_id: doc.workspace.record.id }); }],
   ])('rejects %s before any write', async (_name, change) => {
     const data = await populatedData();
     const good = await service(data).export('1.0.0', 'system');
@@ -108,22 +118,26 @@ describe('LocalBackupService / real SQLite', () => {
     const original = await populatedData();
     const target = await createTestLocalData();
     const current = await service(original).export('1.0.0', 'system');
-    // A file written before migration 5: no task track link, schema 4.
+    // A file written before migration 5: no task track link, no goal colours, no streak norms, schema 4.
     const legacy = await changedBackup(current, (doc) => {
       doc.database_schema_version = 4;
       for (const goal of doc.domain_data.local_goals) delete (goal as Record<string, unknown>).color;
       for (const task of doc.domain_data.local_tasks) delete (task as Record<string, unknown>).goal_id;
-    });
+      delete (doc.domain_data as Record<string, unknown>).local_goal_streak_norms;
+    }, true);
 
     const preview = await service(target).preview(legacy);
     expect(preview.document.database_schema_version).toBe(7);
     expect(preview.document.domain_data.local_goals[0].color).toBe('teal');
+    expect(preview.document.domain_data.local_goal_streak_norms).toEqual([]);
+    expect(preview.counts.local_goal_streak_norms).toBe(0);
     const [area] = preview.document.domain_data.local_areas;
     expect(preview.document.domain_data.local_tasks[0].goal_id).toBe(area.goal_id);
 
     await service(target).restore(legacy, true);
     const [task] = await target.repositories.planning.listTasks();
     expect(task.goalId).toBe(area.goal_id);
+    expect(await target.repositories.planning.listGoalStreakNorms()).toEqual([]);
     expect(await target.database.all('PRAGMA foreign_key_check')).toEqual([]);
   });
 
@@ -133,7 +147,8 @@ describe('LocalBackupService / real SQLite', () => {
     const previous = await changedBackup(await service(original).export('1.0.0', 'system'), (doc) => {
       doc.database_schema_version = 5;
       for (const goal of doc.domain_data.local_goals) delete (goal as Record<string, unknown>).color;
-    });
+      delete (doc.domain_data as Record<string, unknown>).local_goal_streak_norms;
+    }, true);
 
     await service(target).restore(previous, true);
 
@@ -150,7 +165,8 @@ describe('LocalBackupService / real SQLite', () => {
     const v6 = await changedBackup(await service(original).export('1.0.0', 'system'), (doc) => {
       doc.database_schema_version = 6;
       for (const goal of doc.domain_data.local_goals) delete (goal as Record<string, unknown>).color;
-    });
+      delete (doc.domain_data as Record<string, unknown>).local_goal_streak_norms;
+    }, true);
 
     const preview = await service(target).preview(v6);
     expect(preview.document.database_schema_version).toBe(7);
@@ -163,6 +179,21 @@ describe('LocalBackupService / real SQLite', () => {
     // A schema-7 file must carry the colour.
     const noColor = await changedBackup(await service(original).export('1.0.0', 'system'), (doc) => { delete (doc.domain_data.local_goals[0] as Record<string, unknown>).color; });
     await expect(service(target).preview(noColor)).rejects.toMatchObject({ code: 'invalid_backup' });
+  });
+
+  it('restores a pre-STR001 schema-7 backup without local_goal_streak_norms', async () => {
+    const original = await populatedData();
+    const target = await createTestLocalData();
+    const earlyV7 = await changedBackup(await service(original).export('1.0.0', 'system'), (doc) => {
+      delete (doc.domain_data as Record<string, unknown>).local_goal_streak_norms;
+    }, true);
+
+    const preview = await service(target).preview(earlyV7);
+    expect(preview.document.domain_data.local_goal_streak_norms).toEqual([]);
+    expect(preview.counts.local_goal_streak_norms).toBe(0);
+    await service(target).restore(earlyV7, true);
+    expect(await target.repositories.planning.listGoalStreakNorms()).toEqual([]);
+    expect(await target.database.all('PRAGMA foreign_key_check')).toEqual([]);
   });
 
   it.each([['a name outside the palette', 'blue'], ['a hex value', '#FF0000']])('rejects a schema-7 file whose track colour is %s', async (_name, color) => {
