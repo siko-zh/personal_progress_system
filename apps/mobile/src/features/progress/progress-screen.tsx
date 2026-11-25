@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { ContributionGraph } from '@/components/contribution-graph';
-import { EmptyState, SectionHeader, TrackTag } from '@/components/design';
+import { EmptyState, SectionHeader, StreakBadge, TrackTag } from '@/components/design';
 import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ErrorView } from '@/components/ui/states';
@@ -14,8 +14,9 @@ import { Screen } from '@/components/ui/screen';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { monthLong } from '@/lib/date';
+import type { TrackStreak } from '@/local-data/progress/track-streak';
 import { trackColors } from '@/theme/track-color';
-import { useGoals } from '@/features/goals/use-goals';
+import { useGoals, useTrackStreaks } from '@/features/goals/use-goals';
 import type { GoalDto } from '@/features/goals/types';
 import { useSessions } from '@/features/history/use-history';
 import type { WorkSessionListItemDto } from '@/features/history/types';
@@ -126,10 +127,12 @@ type GoalProgressItem = {
 function GoalProgressRow({
   item,
   totalGoalMinutes,
+  streak,
   onPress,
 }: {
   item: GoalProgressItem;
   totalGoalMinutes: number;
+  streak?: TrackStreak;
   onPress: () => void;
 }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
@@ -141,6 +144,10 @@ function GoalProgressRow({
   const details = [
     item.sessions > 0 ? countOf(item.sessions, 'session') : null,
     item.tasksCompleted > 0 ? countOf(item.tasksCompleted, 'task') : null,
+    streak?.enabled && streak.currentWeek
+      ? t('weekly norm {{0}} of {{1}}', streak.currentWeek.doneDays, streak.currentWeek.targetDays)
+      : null,
+    streak?.enabled && streak.isFirstWeek ? t('first week') : null,
   ].filter(Boolean).join(' · ');
 
   return (
@@ -155,6 +162,11 @@ function GoalProgressRow({
         <ThemedText variant="body" style={styles.trackName} numberOfLines={1}>
           {item.goal.title}
         </ThemedText>
+        <StreakBadge
+          streak={streak}
+          showQuietOff
+          testID={`progress-goal-streak-${item.goal.id}`}
+        />
       </View>
       <View style={styles.trackEffortRow}>
         <ThemedText variant="section" style={styles.tabular} testID={`goal-effort-${item.goal.id}`}>
@@ -224,6 +236,7 @@ export function ProgressScreen() {
   const history = useHistory(range);
   const heatmap = useHeatmap();
   const goals = useGoals();
+  const streaks = useTrackStreaks();
   const sessions = useSessions(50);
 
   if (history.isPending || heatmap.isPending || goals.isPending) {
@@ -375,6 +388,7 @@ export function ProgressScreen() {
                   <GoalProgressRow
                     item={item}
                     totalGoalMinutes={totalGoalMinutes}
+                    streak={streaks.data?.[item.goal.id]}
                     onPress={() => router.push(`/goals?goalId=${item.goal.id}`)}
                   />
                 </Fragment>

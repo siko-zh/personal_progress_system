@@ -213,4 +213,25 @@ describe('GoalsScreen', () => {
 
     expect(await findByText('Something went wrong')).toBeOnTheScreen();
   });
+
+  it('turns on a weekly streak norm from StreakPanel and shows the live streak details', async () => {
+    const data = await seedGoal({ withArea: false });
+    const task = await data.repositories.planning.createTask({ goalId: 'goal-1', title: 'Practice' });
+    await data.repositories.tracking.createManualSession({
+      taskId: task.id,
+      startedAt: NOW,
+      durationMinutes: 25,
+    });
+
+    const { findByText, findByTestId } = await renderWithClient(<GoalsScreen />);
+
+    fireEvent.press(await findByText('Java Backend'));
+    expect(await findByText('Streak is off')).toBeOnTheScreen();
+    fireEvent.press(await findByTestId('goal-streak-goal-1-enable'));
+    fireEvent.press(await findByTestId('weekly-norm-3'));
+    fireEvent.press(await findByTestId('save-goal-goal-1'));
+
+    expect(await findByTestId('goal-streak-goal-1-days')).toHaveTextContent('1');
+    expect(await findByTestId('goal-streak-goal-1-norm-value')).toHaveTextContent(/1 of 3/);
+  });
 });

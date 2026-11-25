@@ -7,6 +7,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { TrackColorPicker } from '@/components/design/track-color-picker';
+import { WeeklyNormPicker } from '@/components/design/weekly-norm-picker';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { FormScrollView } from '@/components/ui/sheet';
@@ -27,6 +28,7 @@ export function GoalCreateScreen() {
   const goals = useGoals();
   const [serverError, setServerError] = useState<string | null>(null);
   const [chosenColor, setChosenColor] = useState<TrackColorKey | null>(null);
+  const [weeklyNorm, setWeeklyNorm] = useState<number | null>(null);
   // Until the person picks, the colour the repository would give: first one no active track uses.
   const color =
     chosenColor ?? pickDefaultTrackColor((goals.data ?? []).filter((goal) => goal.status === 'ACTIVE').map((goal) => goal.color));
@@ -41,7 +43,12 @@ export function GoalCreateScreen() {
   const submit = (values: GoalForm, addHabitAfter: boolean) => {
     setServerError(null);
     createGoal.mutate(
-      { title: values.title, description: values.description || undefined, color: chosenColor ?? undefined },
+      {
+        title: values.title,
+        description: values.description || undefined,
+        color: chosenColor ?? undefined,
+        weeklyNorm,
+      },
       {
         onSuccess: (created) => {
           void hapticSuccess();
@@ -108,6 +115,18 @@ export function GoalCreateScreen() {
             },
           ]}>
           <TrackColorPicker value={color} onChange={setChosenColor} trackName={title} />
+        </View>
+
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.colors.backgroundElevated,
+              borderColor: theme.colors.separator,
+              borderRadius: theme.radius.lg,
+            },
+          ]}>
+          <WeeklyNormPicker value={weeklyNorm} onChange={setWeeklyNorm} disabled={createGoal.isPending} />
         </View>
 
         <Pressable

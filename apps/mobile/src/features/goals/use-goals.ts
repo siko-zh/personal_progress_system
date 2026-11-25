@@ -1,8 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { invalidateLocalQueries, localRepositories } from '@/local-data/access';
+import { invalidateLocalQueries, localRepositories, withLocalData } from '@/local-data/access';
 import { LocalPlanningEntityNotFoundError } from '@/local-data/planning';
 import { newestFirst } from '@/local-data/ordering';
+import {
+  loadTrackStreaks,
+  updateTrackStreakNorm,
+  type TrackStreak,
+} from '@/local-data/progress/track-streak';
 import type { LocalSkipReason } from '@/local-data/tracking';
 import { validSkipReasons } from '@/local-data/tracking-state';
 import type { TrackColorKey } from '@/local-data/track-colors';
@@ -11,13 +16,40 @@ import { hapticCommit } from '@/lib/haptics';
 import type { GoalDto, GoalTaskDto, SkipReasonOption } from './types';
 import { goalSchema, type GoalForm } from './validation';
 
+export function useTrackStreaks() {
+  return useQuery({
+    queryKey: ['track-streaks'],
+    queryFn: async (): Promise<Record<string, TrackStreak>> =>
+      withLocalData(async (context) => Object.fromEntries(await loadTrackStreaks(context))),
+  });
+}
+
 export function useUpdateGoal() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, values, color }: { id: string; values: GoalForm; color?: TrackColorKey }) => {
+    mutationFn: async ({
+      id,
+      values,
+      color,
+      weeklyNorm,
+    }: {
+      id: string;
+      values: GoalForm;
+      color?: TrackColorKey;
+      weeklyNorm?: number | null;
+    }) => {
       const validated = goalSchema.parse(values);
-      const { planning } = await localRepositories();
-      return planning.updateGoal(id, { title: validated.title, description: validated.description || null, color });
+      return withLocalData(async (context) => {
+        const updated = await context.repositories.planning.updateGoal(id, {
+          title: validated.title,
+          description: validated.description || null,
+          color,
+        });
+        if (weeklyNorm !== undefined) {
+          await updateTrackStreakNorm(context, id, weeklyNorm);
+        }
+        return updated;
+      });
     },
     onSuccess: () => invalidateLocalQueries(client),
   });
@@ -88,6 +120,7 @@ export type CreateGoalPayload = {
   title: string;
   description?: string;
   color?: TrackColorKey;
+  weeklyNorm?: number | null;
 };
 
 export function useGoals() {
@@ -103,14 +136,18 @@ export function useGoals() {
 export function useCreateGoal() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: CreateGoalPayload): Promise<GoalDto> => {
-      const { planning } = await localRepositories();
-      return planning.createGoal({
-        title: payload.title,
-        description: payload.description?.trim() || null,
-        color: payload.color,
-      });
-    },
+    mutationFn: async (payload: CreateGoalPayload): Promise<GoalDto> =>
+      withLocalData(async (context) => {
+        const created = await context.repositories.planning.createGoal({
+          title: payload.title,
+          description: payload.description?.trim() || null,
+          color: payload.color,
+        });
+        if (payload.weeklyNorm != null) {
+          await updateTrackStreakNorm(context, created.id, payload.weeklyNorm);
+        }
+        return created;
+      }),
     onSuccess: () => invalidateLocalQueries(queryClient),
   });
 }

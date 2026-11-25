@@ -136,4 +136,15 @@ describe('ProgressScreen', () => {
 
     expect(await findByText('Something went wrong')).toBeOnTheScreen();
   });
+
+  it('shows StreakBadge and weekly norm on track cards in Progress', async () => {
+    const data = await seedProgress();
+    const [goal] = await data.repositories.planning.listGoals();
+    await data.repositories.planning.setGoalStreakNorm(goal.id, '2026-09-21', 3);
+
+    const { findByTestId } = await renderWithClient(<ProgressScreen />);
+
+    expect(await findByTestId(`progress-goal-streak-${goal.id}`)).toHaveTextContent(/2 days/);
+    expect(await findByTestId(`progress-goal-${goal.id}`)).toHaveTextContent(/weekly norm 1 of 3/);
+  });
 });

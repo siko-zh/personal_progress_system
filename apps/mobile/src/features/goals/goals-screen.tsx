@@ -6,7 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/design';
+import { EmptyState, StreakBadge, StreakPanel } from '@/components/design';
 import { ErrorView } from '@/components/ui/states';
 import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Screen } from '@/components/ui/screen';
@@ -14,12 +14,14 @@ import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { trackColors } from '@/theme/track-color';
+import type { TrackStreak } from '@/local-data/progress/track-streak';
 import {
   useArchiveGoal,
   useGoals,
   useGoalTasks,
   useRestoreGoal,
   useToggleTask,
+  useTrackStreaks,
 } from './use-goals';
 import { useGoalHabits } from '@/features/habits/use-habits';
 import { habitTargetMeta } from '@/features/habits/target-label';
@@ -188,6 +190,7 @@ function GoalCard({
   expanded,
   onToggle,
   evidence,
+  streak,
   recentSessions,
   sessionsPending,
   sessionsError,
@@ -196,6 +199,7 @@ function GoalCard({
   expanded: boolean;
   onToggle: () => void;
   evidence: AreaHistoryDto[];
+  streak?: TrackStreak;
   recentSessions: WorkSessionListItemDto[];
   sessionsPending: boolean;
   sessionsError: boolean;
@@ -248,6 +252,7 @@ function GoalCard({
               </ThemedText>
             ) : null}
           </View>
+          {!expanded ? <StreakBadge streak={streak} testID={`goal-streak-badge-${goal.id}`} /> : null}
           <Ionicons
             name={expanded ? 'chevron-up' : 'chevron-down'}
             size={20}
@@ -278,7 +283,23 @@ function GoalCard({
       )}
       {expanded ? (
         <View style={styles.areas}>
-          {editing ? <GoalEditFields goal={goal} onClose={() => setEditing(false)} /> : <Button title={t('Edit track')} variant="quiet" onPress={() => setEditing(true)} testID={`edit-goal-${goal.id}`} />}
+          {streak ? (
+            <StreakPanel
+              streak={streak}
+              color={goal.color}
+              onEnable={() => setEditing(true)}
+              testID={`goal-streak-${goal.id}`}
+            />
+          ) : null}
+          {editing ? (
+            <GoalEditFields
+              goal={goal}
+              initialWeeklyNorm={streak?.configuredNorm ?? null}
+              onClose={() => setEditing(false)}
+            />
+          ) : (
+            <Button title={t('Edit track')} variant="quiet" onPress={() => setEditing(true)} testID={`edit-goal-${goal.id}`} />
+          )}
           {goal.description ? (
             <View style={styles.area}>
               <SectionLabel>{t("Why this matters")}</SectionLabel>
@@ -406,6 +427,7 @@ export function GoalsScreen() {
   }
   const router = useRouter();
   const goals = useGoals();
+  const streaks = useTrackStreaks();
   const history = useHistory('THREE_MONTHS');
   const sessions = useSessions(100);
 
@@ -469,6 +491,7 @@ export function GoalsScreen() {
               expanded={expandedGoalId === goal.id}
               onToggle={() => setExpandedGoalId(expandedGoalId === goal.id ? null : goal.id)}
               evidence={(history.data?.byArea ?? []).filter((area) => area.goalId === goal.id)}
+              streak={streaks.data?.[goal.id]}
               recentSessions={(sessions.data ?? [])
                 .filter((session) => session.goalId === goal.id && session.status === 'COMPLETED')
                 .slice(0, 5)}

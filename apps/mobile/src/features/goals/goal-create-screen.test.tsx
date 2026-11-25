@@ -97,5 +97,27 @@ describe('GoalCreateScreen', () => {
     expect(await data.repositories.planning.listGoals()).toEqual([
       expect.objectContaining({ id: 'goal-chess', title: 'Chess' }),
     ]);
+    // New tracks default to «No streak», leaving norm history empty.
+    expect(await data.repositories.planning.listGoalStreakNorms('goal-chess')).toEqual([]);
+  });
+
+  it('defaults weekly norm to No streak and persists an explicit weekly norm on create', async () => {
+    const data = await setupTestLocalData({ now: '2026-10-12T09:00:00.000Z', timezone: 'UTC' });
+    data.useIds('goal-chess');
+
+    const { findByTestId, findByText } = await renderWithClient(<GoalCreateScreen />);
+
+    expect(await findByTestId('weekly-norm-off')).toHaveProp('accessibilityState', {
+      checked: true,
+      disabled: false,
+    });
+    fireEvent.changeText(await findByTestId('goal-title'), 'Chess');
+    fireEvent.press(await findByTestId('weekly-norm-3'));
+    fireEvent.press(await findByText('Create track'));
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(await data.repositories.planning.listGoalStreakNorms('goal-chess')).toEqual([
+      { goalId: 'goal-chess', effectiveWeek: '2026-10-12', weeklyNorm: 3 },
+    ]);
   });
 });

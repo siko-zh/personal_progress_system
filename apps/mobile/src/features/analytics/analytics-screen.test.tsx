@@ -219,4 +219,19 @@ describe('AnalyticsScreen', () => {
 
     expect(await findByText('Something went wrong')).toBeOnTheScreen();
   });
+
+  it('displays StreakBadge in Tracks this week only for tracks with an active streak', async () => {
+    const data = await setupTestLocalData({ now: NOW, timezone: 'UTC' });
+    const { planning, tracking } = data.repositories;
+    const chess = await planning.createGoal({ title: 'Chess', color: 'violet' });
+    const java = await planning.createGoal({ title: 'Java', color: 'teal' });
+    await planning.setGoalStreakNorm(chess.id, '2026-09-21', 3);
+    const task = await planning.createTask({ goalId: chess.id, title: 'Tactics' });
+    await tracking.createManualSession({ taskId: task.id, startedAt: '2026-09-21T10:00:00.000Z', durationMinutes: 30 });
+
+    const { findByTestId, queryByTestId } = await renderWithClient(<AnalyticsScreen />);
+
+    expect(await findByTestId(`track-streak-badge-${chess.id}`)).toHaveTextContent(/3 days/);
+    expect(queryByTestId(`track-streak-badge-${java.id}`)).toBeNull();
+  });
 });

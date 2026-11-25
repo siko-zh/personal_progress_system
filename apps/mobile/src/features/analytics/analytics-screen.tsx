@@ -8,13 +8,13 @@ import { Button } from '@/components/ui/button';
 import { ErrorView } from '@/components/ui/states';
 import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Screen } from '@/components/ui/screen';
-import { SectionHeader } from '@/components/design';
+import { SectionHeader, StreakBadge } from '@/components/design';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { trackColors } from '@/theme/track-color';
 import { formatDateRange, isoWeekdayShort, weekdayName } from '@/lib/date';
 import { daysBetween, isoDayOfWeek } from '@/local-data/time';
-import { useGoals } from '@/features/goals/use-goals';
+import { useGoals, useTrackStreaks } from '@/features/goals/use-goals';
 import type { WeeklyTrackDto } from './types';
 import { usePatterns, useSkipReasons, useWeeklyReport, useAllAreas } from './use-analytics';
 
@@ -70,6 +70,7 @@ export function AnalyticsScreen() {
   const skipReasons = useSkipReasons();
   const areas = useAllAreas();
   const goals = useGoals();
+  const streaks = useTrackStreaks();
 
   if (weekly.isPending || patterns.isPending || skipReasons.isPending) {
     return <Screen><LoadingSkeleton /></Screen>;
@@ -386,7 +387,17 @@ export function AnalyticsScreen() {
                               <View style={[styles.railFill, { width: `${ratio}%`, backgroundColor: color, borderRadius: theme.radius.full }]} />
                             </View>
                           ) : null}
-                          <ThemedText variant="caption" color="textSecondary">{meta}</ThemedText>
+                          <View style={styles.trackMetaRow}>
+                            <ThemedText variant="caption" color="textSecondary" style={styles.trackMetaText}>
+                              {meta}
+                            </ThemedText>
+                            {weekOffset === 0 ? (
+                              <StreakBadge
+                                streak={streaks.data?.[track.goalId]}
+                                testID={`track-streak-badge-${track.goalId}`}
+                              />
+                            ) : null}
+                          </View>
                         </View>
                       </Fragment>
                     );
@@ -593,6 +604,8 @@ const styles = StyleSheet.create({
   outputNum: { fontSize: 20, lineHeight: 24, fontVariant: ['tabular-nums'] },
   trackRow: { gap: 6 },
   trackHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  trackMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  trackMetaText: { flex: 1 },
   trackDot: { width: 10, height: 10, borderRadius: 5 },
   trackName: { flex: 1, fontWeight: '600' },
   rail: { height: 4, overflow: 'hidden' },
