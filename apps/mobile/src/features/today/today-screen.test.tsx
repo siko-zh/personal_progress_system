@@ -1068,4 +1068,128 @@ describe('TodayScreen', () => {
 
     expect(await findByTestId('loading-skeleton')).toBeOnTheScreen();
   });
+
+  describe('StreakHint on Today (STR003)', () => {
+    it('shows one quiet risk line under the plan header and opens the slot picker from Find time', async () => {
+      // Friday 2026-10-16 (3 days left: Fri, Sat, Sun), norm 3, 1 day done Mon → 2 needed, 3-2=1 <= 1.
+      const data = await setupTestLocalData({ now: '2026-10-16T10:00:00.000Z', timezone: 'UTC' });
+      const { planning, tracking } = data.repositories;
+      const chess = await planning.createGoal({ title: 'Шахматы', color: 'violet' });
+      const habit = await planning.createHabit({
+        goalId: chess.id,
+        title: 'Тактика',
+        measurementType: 'TIME',
+        frequencyType: 'DAILY',
+        normalTarget: 20,
+      });
+      await planning.setGoalStreakNorm(chess.id, '2026-10-12', 3);
+      await tracking.createManualSession({
+        habitId: habit.id,
+        startedAt: '2026-10-12T10:00:00.000Z',
+        durationMinutes: 20,
+      });
+      await planning.createTask({
+        title: 'Deep work',
+        scheduledStart: '2026-10-16T14:00:00.000Z',
+        scheduledEnd: '2026-10-16T15:00:00.000Z',
+      });
+      useLocaleStore.setState({ locale: 'ru' });
+
+      const { findByTestId } = await renderWithClient(<TodayScreen />);
+
+      const hint = await findByTestId('today-streak-hint');
+      expect(hint).toHaveTextContent(/Шахматы: осталось 3 дня, нужно ещё 2 раза/);
+      fireEvent.press(await findByTestId('today-streak-hint-action'));
+      expect(mockPush).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pathname: '/planner/schedule',
+          params: { habitId: habit.id, date: '2026-10-16' },
+        }),
+      );
+    });
+
+    it('hides StreakHint once today work for the at-risk track is logged', async () => {
+      const data = await setupTestLocalData({ now: '2026-10-16T10:00:00.000Z', timezone: 'UTC' });
+      const { planning, tracking } = data.repositories;
+      const chess = await planning.createGoal({ title: 'Шахматы', color: 'violet' });
+      const habit = await planning.createHabit({
+        goalId: chess.id,
+        title: 'Тактика',
+        measurementType: 'TIME',
+        frequencyType: 'DAILY',
+        normalTarget: 20,
+      });
+      await planning.setGoalStreakNorm(chess.id, '2026-10-12', 3);
+      await tracking.createManualSession({
+        habitId: habit.id,
+        startedAt: '2026-10-12T10:00:00.000Z',
+        durationMinutes: 20,
+      });
+      await tracking.createManualSession({
+        habitId: habit.id,
+        startedAt: '2026-10-16T09:00:00.000Z',
+        durationMinutes: 20,
+      });
+
+      const { findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+      expect(await findByTestId('today-momentum')).toBeOnTheScreen();
+      expect(queryByTestId('today-streak-hint')).toBeNull();
+    });
+
+    it('shows freeze protection without Find time on the last day when a freeze is held', async () => {
+      // 4 met weeks earn 1 freeze; Sunday of week 5 has 2 of 3 done → last chance, freeze covers it.
+      const data = await setupTestLocalData({ now: '2026-10-18T10:00:00.000Z', timezone: 'UTC' });
+      const { planning, tracking } = data.repositories;
+      const lang = await planning.createGoal({ title: 'Языки', color: 'rose' });
+      const habit = await planning.createHabit({
+        goalId: lang.id,
+        title: 'Чтение',
+        measurementType: 'BOOLEAN',
+        frequencyType: 'DAILY',
+      });
+      await planning.setGoalStreakNorm(lang.id, '2026-09-14', 3);
+      for (const week of ['2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05']) {
+        const [y, m, d] = week.split('-').map(Number);
+        for (let offset = 0; offset < 3; offset += 1) {
+          const day = new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
+          await tracking.upsertHabitEntry({ habitId: habit.id, localDate: day, status: 'DONE' });
+        }
+      }
+      await tracking.upsertHabitEntry({ habitId: habit.id, localDate: '2026-10-12', status: 'DONE' });
+      await tracking.upsertHabitEntry({ habitId: habit.id, localDate: '2026-10-14', status: 'DONE' });
+      useLocaleStore.setState({ locale: 'ru' });
+
+      const { findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+
+      expect(await findByTestId('today-streak-hint')).toHaveTextContent(
+        /Языки: сегодня последний шанс на эту неделю · заморозка сохранит стрик/,
+      );
+      expect(queryByTestId('today-streak-hint-action')).toBeNull();
+    });
+
+    it('collapses two or more at-risk tracks into one summary line linking to tracks', async () => {
+      const data = await setupTestLocalData({ now: '2026-10-16T10:00:00.000Z', timezone: 'UTC' });
+      const { planning, tracking } = data.repositories;
+      for (const title of ['Шахматы', 'Языки']) {
+        const goal = await planning.createGoal({ title });
+        const habit = await planning.createHabit({
+          goalId: goal.id,
+          title: `${title} daily`,
+          measurementType: 'BOOLEAN',
+          frequencyType: 'DAILY',
+        });
+        await planning.setGoalStreakNorm(goal.id, '2026-10-12', 3);
+        await tracking.upsertHabitEntry({ habitId: habit.id, localDate: '2026-10-12', status: 'DONE' });
+      }
+      useLocaleStore.setState({ locale: 'ru' });
+
+      const { findByTestId } = await renderWithClient(<TodayScreen />);
+
+      expect(await findByTestId('today-streak-hint')).toHaveTextContent(
+        /Шахматы и ещё 1 трек: норма недели под угрозой/,
+      );
+      fireEvent.press(await findByTestId('today-streak-hint-action'));
+      expect(mockPush).toHaveBeenCalledWith('/goals');
+    });
+  });
 });

@@ -16,9 +16,11 @@ import {
   NowCard,
   PlanRow,
   SectionHeader,
+  StreakHint,
   TrackTag,
 } from '@/components/design';
 import { useAiAssistantAvailable } from '@/features/ai/availability';
+import { useTrackStreaks } from '@/features/goals/use-goals';
 import { useRecoveryPlan, useRecoveryStatus } from '@/features/recovery/use-recovery';
 import { MomentumBreakdownView } from '@/features/progress/momentum-breakdown';
 import { trackMinutesOfPlan } from '@/features/today/track-minutes';
@@ -27,6 +29,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatElapsed, formatElapsedAsDuration, useElapsedSeconds } from '@/lib/elapsed';
 import { hapticCommit, hapticSuccess } from '@/lib/haptics';
 import { useNowMs } from '@/lib/now';
+import { selectAtRiskTrackStreaks } from '@/local-data/progress/track-streak';
 import { useLogHabitEntry, useUndoHabitEntry } from '@/features/habits/use-habits';
 import { useProfile } from '@/features/profile/use-profile';
 import { chooseNow } from './day-plan';
@@ -290,6 +293,7 @@ export function TodayScreen() {
   // Tabs stay mounted: only the visible Today rereads when a block's time passes.
   const dashboard = useTodayDashboard({ live: useIsFocused() });
   const profile = useProfile();
+  const trackStreaks = useTrackStreaks();
   const startSession = useStartSession();
   const logEntry = useLogHabitEntry();
   const undoEntry = useUndoHabitEntry();
@@ -396,6 +400,44 @@ export function TodayScreen() {
   );
   const menuHabit = tileHabits.find((habit) => habit.id === menuHabitId) ?? null;
   const needsTimeTasks = anytimeTasks.filter((task) => task.id !== focusTask?.id && task.id !== session?.taskId);
+  const atRiskTracks = selectAtRiskTrackStreaks(data.activeGoals, trackStreaks.data);
+  const primaryAtRisk = atRiskTracks[0] ?? null;
+  const openTrackSlotPicker = (goalId: string) => {
+    const schedulableHabit = freeOpenHabits.find(
+      (habit) =>
+        habit.goalId === goalId &&
+        habit.measurementType !== 'BOOLEAN' &&
+        habit.measurementType !== 'OPTIONAL_RESULT',
+    );
+    if (schedulableHabit) {
+      router.push({
+        pathname: '/planner/schedule',
+        params: { habitId: schedulableHabit.id, date: data.date },
+      } as unknown as Href);
+      return;
+    }
+    const schedulableTask = anytimeTasks.find((task) => task.goalId === goalId);
+    if (schedulableTask) {
+      router.push({
+        pathname: '/planner/schedule',
+        params: { taskId: schedulableTask.id, date: data.date },
+      } as unknown as Href);
+      return;
+    }
+    router.push(`/goals?goalId=${goalId}` as Href);
+  };
+  const streakHintElement = primaryAtRisk ? (
+    <StreakHint
+      trackName={primaryAtRisk.title}
+      daysLeft={primaryAtRisk.currentWeek.daysLeft}
+      needed={primaryAtRisk.currentWeek.remainingNeeded}
+      hasFreeze={primaryAtRisk.streak.freezesHeld > 0}
+      canSaveWithWork={primaryAtRisk.currentWeek.canSaveWithWork}
+      moreCount={Math.max(0, atRiskTracks.length - 1)}
+      onFindTime={() => openTrackSlotPicker(primaryAtRisk.goalId)}
+      onViewAll={() => router.push('/goals')}
+    />
+  ) : null;
   const isEmptySystem =
     habits.length === 0 && data.todayTasks.length === 0 && missedTasks.length === 0 && !session;
   // A goal without actions (e.g. the onboarding direction) needs its first habit, not another goal.
@@ -635,7 +677,7 @@ export function TodayScreen() {
           />
         ) : null}
 
-        {plan.length > 0 || missedTasks.length > 0 ? (
+        {plan.length > 0 || missedTasks.length > 0 || streakHintElement !== null ? (
           <View style={styles.group}>
             {plan.length > 0 ? (
               <View testID="today-plan">
@@ -652,6 +694,8 @@ export function TodayScreen() {
               onStart={onStart}
               starting={startSession.isPending}
             />
+
+            {streakHintElement}
 
             {plan.length > 0 ? (
               <View testID="today-plan-grid">

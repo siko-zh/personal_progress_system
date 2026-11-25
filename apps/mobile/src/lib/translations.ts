@@ -420,4 +420,12 @@ export const ru: Record<string, string> = {
   'Maximum freezes held — 2.': 'Заморозок максимум — 2.',
   'Next freeze after {{0}} with norm in a row.': 'Следующая заморозка — после ещё {{0}} с нормой подряд.',
   'Saved by freeze: {{0}}.': 'Сохранено заморозкой: {{0}}.',
+  // Today StreakHint (STR003)
+  'and {{0}} more: weekly norm at risk': 'и ещё {{0}}: норма недели под угрозой',
+  'View': 'Посмотреть',
+  'a freeze will keep the streak this week': 'заморозка сохранит стрик на эту неделю',
+  'today is the last chance this week · a freeze will keep the streak': 'сегодня последний шанс на эту неделю · заморозка сохранит стрик',
+  'today is the last chance this week': 'сегодня последний шанс на эту неделю',
+  '{{0}} left, {{1}} more needed · a freeze will keep the streak': 'осталось {{0}}, нужно ещё {{1}} · заморозка сохранит стрик',
+  '{{0}} left, {{1}} more needed': 'осталось {{0}}, нужно ещё {{1}}',
 };

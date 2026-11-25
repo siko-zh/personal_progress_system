@@ -516,6 +516,43 @@ export async function loadTrackStreaks(
   return streaks;
 }
 
+export type AtRiskTrackStreak = {
+  goalId: string;
+  title: string;
+  streak: TrackStreak;
+  currentWeek: TrackStreakCurrentWeek;
+};
+
+/**
+ * Picks active tracks whose weekly norm is currently at risk (spec §5.4.1 п. 8),
+ * ordered most urgent first (least slack, fewest freezes, longest streak).
+ */
+export function selectAtRiskTrackStreaks(
+  tracks: readonly { id: string; title: string; status?: string }[],
+  streaks: Record<string, TrackStreak> | ReadonlyMap<string, TrackStreak> | undefined,
+): AtRiskTrackStreak[] {
+  if (!streaks) return [];
+  const lookup = (id: string) =>
+    streaks instanceof Map ? streaks.get(id) : (streaks as Record<string, TrackStreak>)[id];
+  const atRisk: AtRiskTrackStreak[] = [];
+  for (const track of tracks) {
+    if (track.status && track.status !== 'ACTIVE') continue;
+    const streak = lookup(track.id);
+    if (!streak?.enabled || !streak.currentWeek?.atRisk) continue;
+    atRisk.push({ goalId: track.id, title: track.title, streak, currentWeek: streak.currentWeek });
+  }
+  return atRisk.sort((left, right) => {
+    const leftSlack = left.currentWeek.daysLeft - left.currentWeek.remainingNeeded;
+    const rightSlack = right.currentWeek.daysLeft - right.currentWeek.remainingNeeded;
+    return (
+      leftSlack - rightSlack ||
+      left.streak.freezesHeld - right.streak.freezesHeld ||
+      right.streak.streakDays - left.streak.streakDays ||
+      left.title.localeCompare(right.title)
+    );
+  });
+}
+
 /**
  * Updates a track's weekly norm for the current local week in the workspace
  * timezone, applying the spec §5.4.1 п. 4/7 mid-week cap atomically.

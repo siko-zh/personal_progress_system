@@ -4,6 +4,7 @@ import { calculateTrackStreak } from '@/local-data/progress/track-streak';
 import { addDays } from '@/local-data/time';
 import { useLocaleStore } from '@/store/locale';
 import { StreakBadge } from './streak-badge';
+import { StreakHint } from './streak-hint';
 import { StreakPanel } from './streak-panel';
 import { WeeklyNormPicker } from './weekly-norm-picker';
 
@@ -138,5 +139,52 @@ describe('Streak components (STR002)', () => {
       'Новый стрик начнётся с первого дня работы',
     );
     expect(getByTestId('streak-panel-record')).toHaveTextContent(/Рекорд 7 дней/);
+  });
+
+  it('StreakHint renders single-track risk line with Find time action in Russian', async () => {
+    useLocaleStore.setState({ locale: 'ru' });
+    const onFindTime = jest.fn();
+    const { getByTestId } = await render(
+      <StreakHint trackName="Шахматы" daysLeft={3} needed={2} hasFreeze={false} onFindTime={onFindTime} />,
+    );
+
+    expect(getByTestId('today-streak-hint')).toHaveTextContent(
+      /Шахматы: осталось 3 дня, нужно ещё 2 раза/,
+    );
+    fireEvent.press(getByTestId('today-streak-hint-action'));
+    expect(onFindTime).toHaveBeenCalledTimes(1);
+  });
+
+  it('StreakHint notes freeze protection on the last day without urging via Find time', async () => {
+    useLocaleStore.setState({ locale: 'ru' });
+    const { getByTestId, queryByTestId } = await render(
+      <StreakHint trackName="Языки" daysLeft={1} needed={1} hasFreeze onFindTime={jest.fn()} />,
+    );
+
+    expect(getByTestId('today-streak-hint')).toHaveTextContent(
+      /Языки: сегодня последний шанс на эту неделю · заморозка сохранит стрик/,
+    );
+    expect(queryByTestId('today-streak-hint-action')).toBeNull();
+  });
+
+  it('StreakHint summarizes two or more tracks at risk in one line with View link', async () => {
+    useLocaleStore.setState({ locale: 'ru' });
+    const onViewAll = jest.fn();
+    const { getByTestId } = await render(
+      <StreakHint
+        trackName="Шахматы"
+        daysLeft={3}
+        needed={2}
+        hasFreeze={false}
+        moreCount={1}
+        onViewAll={onViewAll}
+      />,
+    );
+
+    expect(getByTestId('today-streak-hint')).toHaveTextContent(
+      /Шахматы и ещё 1 трек: норма недели под угрозой/,
+    );
+    fireEvent.press(getByTestId('today-streak-hint-action'));
+    expect(onViewAll).toHaveBeenCalledTimes(1);
   });
 });

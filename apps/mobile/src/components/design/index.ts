@@ -10,6 +10,7 @@ export { FlameIcon, SnowflakeIcon } from './streak-icons';
 export { WeeklyNormPicker, type WeeklyNormPickerProps } from './weekly-norm-picker';
 export { StreakBadge, type StreakBadgeProps } from './streak-badge';
 export { StreakPanel, type StreakPanelProps } from './streak-panel';
+export { StreakHint, type StreakHintProps } from './streak-hint';
 export { SectionHeader, type SectionHeaderProps } from './section-header';
 export { EmptyState, type EmptyStateProps } from './empty-state';
 export { ProgressRail, type ProgressRailProps } from './progress-rail';
