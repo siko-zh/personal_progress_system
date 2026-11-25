@@ -1,15 +1,53 @@
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 
+import { loadHeatmap } from '@/features/progress/progress-read-model';
 import { loadTodayDashboard } from '@/features/today/today-read-model';
 import { t } from '@/lib/i18n';
 import { withLocalData } from '@/local-data/access';
+import { localToday } from '@/local-data/progress/evidence';
+import { loadTrackStreaks } from '@/local-data/progress/track-streak';
 import { useLocaleStore } from '@/store/locale';
+import { renderHabitsWidget } from './habits-widget';
+import { habitsOnboardingModel, habitsWidgetModel } from './habits-widget-model';
+import { renderHeatmapWidget } from './heatmap-widget';
+import {
+  heatmapOnboardingModel,
+  heatmapWidgetModel,
+  heatmapWidgetStartDate,
+} from './heatmap-widget-model';
+import { refreshWidgets } from './index';
+import { renderMomentumWidget } from './momentum-widget';
+import { momentumOnboardingModel, momentumWidgetModel } from './momentum-widget-model';
+import { renderNowWidget } from './now-widget';
+import { nowOnboardingModel, nowWidgetModel } from './now-widget-model';
 import { renderTodayWidget } from './today-widget';
 import { todayWidgetModel, type TodayWidgetModel } from './today-widget-model';
+import {
+  ALL_WIDGET_NAMES,
+  HABITS_WIDGET,
+  HEATMAP_WIDGET,
+  MOMENTUM_WIDGET,
+  NOW_WIDGET,
+  TODAY_WIDGET,
+  TOGGLE_HABIT_ACTION,
+  type WidgetName,
+} from './widget-routes';
 
 // Loaded only where the widget's native module exists (see ./index.ts).
 
-export const TODAY_WIDGET = 'Today';
+export {
+  ALL_WIDGET_NAMES,
+  HABITS_WIDGET,
+  HEATMAP_WIDGET,
+  MOMENTUM_WIDGET,
+  NOW_WIDGET,
+  TODAY_WIDGET,
+  TOGGLE_HABIT_ACTION,
+};
+
+function isWidgetName(name: string): name is WidgetName {
+  return (ALL_WIDGET_NAMES as readonly string[]).includes(name);
+}
 
 /** Today's widget from the local database; before onboarding it asks to open the app. */
 export async function buildTodayWidget() {
@@ -20,6 +58,8 @@ export async function buildTodayWidget() {
         title: t('Today'),
         momentumLabel: '',
         doneLabel: t('Open Personal Progress to start.'),
+        activeSessionLabel: null,
+        streakHint: null,
         items: [],
         more: 0,
         empty: null,
@@ -27,20 +67,158 @@ export async function buildTodayWidget() {
     }
     // The widget may run without the app on screen: speak the workspace's language.
     useLocaleStore.setState({ locale: workspace.locale });
-    return todayWidgetModel(await loadTodayDashboard(context), workspace.timezone);
+    const [dashboard, streaks] = await Promise.all([
+      loadTodayDashboard(context),
+      loadTrackStreaks(context),
+    ]);
+    return todayWidgetModel(dashboard, workspace.timezone, undefined, streaks);
   });
   return renderTodayWidget(model);
 }
 
-/** Draws the widget when it is added, resized or on its periodic update. */
+/** Momentum & Streaks 2×2 widget. */
+export async function buildMomentumWidget() {
+  const model = await withLocalData(async (context) => {
+    const workspace = await context.repositories.workspace.get();
+    if (!workspace || !workspace.onboardingCompletedAt) {
+      return momentumOnboardingModel();
+    }
+    useLocaleStore.setState({ locale: workspace.locale });
+    const [dashboard, streaks] = await Promise.all([
+      loadTodayDashboard(context),
+      loadTrackStreaks(context),
+    ]);
+    return momentumWidgetModel(dashboard, streaks);
+  });
+  return renderMomentumWidget(model);
+}
+
+/** Now / Quick Start 4×1 widget. */
+export async function buildNowWidget() {
+  const model = await withLocalData(async (context) => {
+    const workspace = await context.repositories.workspace.get();
+    if (!workspace || !workspace.onboardingCompletedAt) {
+      return nowOnboardingModel();
+    }
+    useLocaleStore.setState({ locale: workspace.locale });
+    const dashboard = await loadTodayDashboard(context);
+    return nowWidgetModel(dashboard);
+  });
+  return renderNowWidget(model);
+}
+
+/** Interactive Habits Today 4×2 widget. */
+export async function buildHabitsWidget() {
+  const model = await withLocalData(async (context) => {
+    const workspace = await context.repositories.workspace.get();
+    if (!workspace || !workspace.onboardingCompletedAt) {
+      return habitsOnboardingModel();
+    }
+    useLocaleStore.setState({ locale: workspace.locale });
+    const dashboard = await loadTodayDashboard(context);
+    return habitsWidgetModel(dashboard);
+  });
+  return renderHabitsWidget(model);
+}
+
+/** 13-week Activity Heatmap 4×2 widget. */
+export async function buildHeatmapWidget() {
+  const model = await withLocalData(async (context) => {
+    const workspace = await context.repositories.workspace.get();
+    if (!workspace || !workspace.onboardingCompletedAt) {
+      return heatmapOnboardingModel();
+    }
+    useLocaleStore.setState({ locale: workspace.locale });
+    const today = await localToday(context);
+    const heatmap = await loadHeatmap(context, {
+      from: heatmapWidgetStartDate(today),
+      to: today,
+      metric: 'MOMENTUM',
+    });
+    return heatmapWidgetModel(heatmap, today);
+  });
+  return renderHeatmapWidget(model);
+}
+
+/** Builds light + dark widget elements for any registered PPS widget name. */
+export function buildWidget(name: WidgetName) {
+  switch (name) {
+    case TODAY_WIDGET:
+      return buildTodayWidget();
+    case MOMENTUM_WIDGET:
+      return buildMomentumWidget();
+    case NOW_WIDGET:
+      return buildNowWidget();
+    case HABITS_WIDGET:
+      return buildHabitsWidget();
+    case HEATMAP_WIDGET:
+      return buildHeatmapWidget();
+  }
+}
+
+/**
+ * Toggles a BOOLEAN / OPTIONAL_RESULT habit directly from the home-screen widget.
+ * Ignores stale dates (e.g. yesterday's unrefreshed tile) and unknown or timed habits.
+ */
+async function toggleHabitFromWidget(
+  habitId: unknown,
+  localDate: unknown,
+): Promise<boolean> {
+  if (typeof habitId !== 'string' || habitId.length === 0) return false;
+  if (typeof localDate !== 'string' || localDate.length === 0) return false;
+  return withLocalData(async (context) => {
+    const workspace = await context.repositories.workspace.get();
+    if (!workspace || !workspace.onboardingCompletedAt) return false;
+    useLocaleStore.setState({ locale: workspace.locale });
+    const today = await localToday(context);
+    if (localDate !== today) return false;
+
+    const habit = await context.repositories.planning.getHabit(habitId);
+    if (!habit || !habit.active) return false;
+    if (habit.measurementType !== 'BOOLEAN' && habit.measurementType !== 'OPTIONAL_RESULT') {
+      return false;
+    }
+
+    const entries = await context.repositories.tracking.listHabitEntries(habitId, {
+      from: today,
+      to: today,
+    });
+    const current = entries[0];
+    if (current && (current.status === 'DONE' || current.status === 'MINIMUM')) {
+      await context.repositories.tracking.deleteHabitEntry(habitId, today);
+    } else {
+      await context.repositories.tracking.upsertHabitEntry({
+        habitId,
+        localDate: today,
+        status: 'DONE',
+      });
+    }
+    return true;
+  });
+}
+
+/** Draws widgets on add/update/resize and handles background habit toggle taps. */
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<void> {
-  if (props.widgetInfo.widgetName !== TODAY_WIDGET) return;
+  const widgetName = props.widgetInfo.widgetName;
+  if (!isWidgetName(widgetName)) return;
   try {
     switch (props.widgetAction) {
       case 'WIDGET_ADDED':
       case 'WIDGET_UPDATE':
       case 'WIDGET_RESIZED':
-        props.renderWidget(await buildTodayWidget());
+        props.renderWidget(await buildWidget(widgetName));
+        break;
+      case 'WIDGET_CLICK':
+        if (widgetName === HABITS_WIDGET && props.clickAction === TOGGLE_HABIT_ACTION) {
+          const changed = await toggleHabitFromWidget(
+            props.clickActionData?.habitId,
+            props.clickActionData?.localDate,
+          );
+          props.renderWidget(await buildHabitsWidget());
+          if (changed) {
+            await refreshWidgets(HABITS_WIDGET);
+          }
+        }
         break;
       default:
         break;

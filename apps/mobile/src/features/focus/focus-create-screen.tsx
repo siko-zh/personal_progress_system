@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -26,9 +26,17 @@ function positiveInteger(value: string, max: number): number | null {
   return number >= 1 && number <= max ? number : null;
 }
 
+function firstParam(value: string | string[] | undefined): string | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw && raw.trim().length > 0 ? raw : null;
+}
+
 export function FocusCreateScreen() {
   "use no memo"; // Copy follows the current locale.
   useTranslation();
+  const params = useLocalSearchParams<{ taskId?: string | string[]; habitId?: string | string[] }>();
+  const initialTaskId = firstParam(params.taskId);
+  const initialHabitId = initialTaskId ? null : firstParam(params.habitId);
   const profile = useProfile();
   // The suggested length is the person's own session length, so the form waits for it.
   if (profile.isPending) {
@@ -38,10 +46,24 @@ export function FocusCreateScreen() {
       </SheetScreen>
     );
   }
-  return <FocusCreateForm defaultPlanned={String(loggedMinutesDefault(profile.data))} />;
+  return (
+    <FocusCreateForm
+      defaultPlanned={String(loggedMinutesDefault(profile.data))}
+      initialTaskId={initialTaskId}
+      initialHabitId={initialHabitId}
+    />
+  );
 }
 
-function FocusCreateForm({ defaultPlanned }: { defaultPlanned: string }) {
+function FocusCreateForm({
+  defaultPlanned,
+  initialTaskId,
+  initialHabitId,
+}: {
+  defaultPlanned: string;
+  initialTaskId: string | null;
+  initialHabitId: string | null;
+}) {
   "use no memo"; // Copy follows the current locale.
   useTranslation();
   const router = useRouter();
@@ -50,8 +72,8 @@ function FocusCreateForm({ defaultPlanned }: { defaultPlanned: string }) {
   const start = useStartSession();
   const [mode, setMode] = useState<FocusSessionMode>('SIMPLE');
   const [title, setTitle] = useState('');
-  const [taskId, setTaskId] = useState<string | null>(null);
-  const [habitId, setHabitId] = useState<string | null>(null);
+  const [taskId, setTaskId] = useState<string | null>(initialTaskId);
+  const [habitId, setHabitId] = useState<string | null>(initialHabitId);
   const [values, setValues] = useState<Record<NumberField, string>>({
     planned: defaultPlanned,
     focus: '25',
@@ -84,6 +106,18 @@ function FocusCreateForm({ defaultPlanned }: { defaultPlanned: string }) {
     );
   }
 
+  const openTasks = (tasks.data ?? []).filter(
+    (task) => task.status !== 'COMPLETED' && task.status !== 'ARCHIVED' && task.status !== 'SKIPPED',
+  );
+  const selectableHabits = (habits.data ?? []).filter(
+    (habit) => habit.measurementType !== 'BOOLEAN',
+  );
+  const effectiveTaskId = taskId && openTasks.some((task) => task.id === taskId) ? taskId : null;
+  const effectiveHabitId =
+    !effectiveTaskId && habitId && selectableHabits.some((habit) => habit.id === habitId)
+      ? habitId
+      : null;
+
   const update = (field: NumberField, value: string) =>
     setValues((current) => ({ ...current, [field]: value }));
 
@@ -106,8 +140,8 @@ function FocusCreateForm({ defaultPlanned }: { defaultPlanned: string }) {
     setValidationError(null);
     start.mutate(
       {
-        taskId: taskId ?? undefined,
-        habitId: habitId ?? undefined,
+        taskId: effectiveTaskId ?? undefined,
+        habitId: effectiveHabitId ?? undefined,
         title: title.trim() || undefined,
         mode,
         plannedMinutes,
@@ -128,10 +162,6 @@ function FocusCreateForm({ defaultPlanned }: { defaultPlanned: string }) {
       },
     );
   };
-
-  const openTasks = (tasks.data ?? []).filter(
-    (task) => task.status !== 'COMPLETED' && task.status !== 'ARCHIVED' && task.status !== 'SKIPPED',
-  );
 
   return (
     <SheetScreen
@@ -229,23 +259,23 @@ function FocusCreateForm({ defaultPlanned }: { defaultPlanned: string }) {
             key={task.id}
             title={task.title}
             meta={task.estimatedMinutes ? t('{{0}}m', task.estimatedMinutes) : null}
-            selected={taskId === task.id}
+            selected={effectiveTaskId === task.id}
             onSelect={() => {
-              setTaskId(taskId === task.id ? null : task.id);
+              setTaskId(effectiveTaskId === task.id ? null : task.id);
               setHabitId(null);
             }}
             testID={`focus-task-${task.id}`}
           />
         ))}
         <SectionLabel>{t('Related habit (optional)')}</SectionLabel>
-        {(habits.data ?? []).filter((habit) => habit.measurementType !== 'BOOLEAN').map((habit) => (
+        {selectableHabits.map((habit) => (
           <OptionRow
             key={habit.id}
             title={habit.title}
             meta={habitTargetMeta(habit)}
-            selected={habitId === habit.id}
+            selected={effectiveHabitId === habit.id}
             onSelect={() => {
-              setHabitId(habitId === habit.id ? null : habit.id);
+              setHabitId(effectiveHabitId === habit.id ? null : habit.id);
               setTaskId(null);
             }}
             testID={`focus-habit-${habit.id}`}

@@ -6,9 +6,11 @@ import { renderWithClient } from '@/testing/render';
 import { FocusCreateScreen } from './focus-create-screen';
 
 const mockReplace = jest.fn();
+let mockParams: { taskId?: string; habitId?: string } = {};
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ replace: mockReplace }),
+  useLocalSearchParams: () => mockParams,
 }));
 
 async function seed() {
@@ -24,6 +26,7 @@ async function seed() {
 describe('FocusCreateScreen', () => {
   beforeEach(() => {
     mockReplace.mockClear();
+    mockParams = {};
     useLocaleStore.setState({ locale: 'en' });
   });
 
@@ -87,5 +90,43 @@ describe('FocusCreateScreen', () => {
 
     expect(await findByText('Another session is already running.')).toBeOnTheScreen();
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('preselects a task passed through a widget deep link', async () => {
+    const data = await seed();
+    mockParams = { taskId: 'task-1' };
+
+    const { findByTestId } = await renderWithClient(<FocusCreateScreen />);
+
+    fireEvent.press(await findByTestId('focus-start'));
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/session'));
+    expect(await data.repositories.tracking.getActiveSession()).toMatchObject({
+      taskId: 'task-1',
+      habitId: null,
+    });
+  });
+
+  it('preselects a timed habit passed through a widget deep link', async () => {
+    const data = await seed();
+    data.useIds('habit-java');
+    await data.repositories.planning.createHabit({
+      title: 'Java',
+      measurementType: 'TIME',
+      frequencyType: 'DAILY',
+      normalTarget: 45,
+      targetUnit: 'MINUTES',
+    });
+    mockParams = { habitId: 'habit-java' };
+
+    const { findByTestId } = await renderWithClient(<FocusCreateScreen />);
+
+    fireEvent.press(await findByTestId('focus-start'));
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/session'));
+    expect(await data.repositories.tracking.getActiveSession()).toMatchObject({
+      taskId: null,
+      habitId: 'habit-java',
+    });
   });
 });

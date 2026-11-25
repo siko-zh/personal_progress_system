@@ -50,13 +50,61 @@
             {
               "name": "Today",
               "label": "Сегодня",
-              "description": "Темп и дела на сегодня",
+              "description": "Темп, активный фокус, стрики и дела на сегодня",
               "minWidth": "250dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
               "previewImage": "./assets/widget-preview/today.png",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "MomentumStreaks",
+              "label": "Темп и стрики",
+              "description": "Шкала темпа за неделю и активные стрики треков",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview/momentum.png",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "NowQuickStart",
+              "label": "Сейчас",
+              "description": "Главное дело прямо сейчас и быстрый старт фокуса",
+              "minWidth": "250dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal",
+              "previewImage": "./assets/widget-preview/now.png",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "HabitsToday",
+              "label": "Привычки",
+              "description": "Быстрая отметка привычек на сегодня в одно касание",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview/habits.png",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "ActivityHeatmap",
+              "label": "Карта активности",
+              "description": "18 недель вашей истории темпа и фокуса",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview/heatmap.png",
               "updatePeriodMillis": 1800000
             }
           ]
