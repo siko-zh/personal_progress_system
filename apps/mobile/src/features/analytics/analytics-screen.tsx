@@ -14,6 +14,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { trackColors } from '@/theme/track-color';
 import { formatDateRange, isoWeekdayShort, weekdayName } from '@/lib/date';
 import { daysBetween, isoDayOfWeek } from '@/local-data/time';
+import { useGoals } from '@/features/goals/use-goals';
 import type { WeeklyTrackDto } from './types';
 import { usePatterns, useSkipReasons, useWeeklyReport, useAllAreas } from './use-analytics';
 
@@ -21,9 +22,17 @@ function capitalize(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
 }
 
-function formatCondition(condition: string, areaTitles: Map<string, string>): string {
+function formatCondition(
+  condition: string,
+  areaTitles: Map<string, string>,
+  trackTitles: Map<string, string>,
+): string {
   if (condition.startsWith('weekday_')) return currentLocaleTag() === 'ru-RU' ? t(capitalize(condition.slice(8))) : `${capitalize(condition.slice(8))}s`;
   if (condition.startsWith('daypart_')) return enumLabel(condition.slice(8).toLowerCase());
+  if (condition.startsWith('track_')) {
+    const title = trackTitles.get(condition.slice(6));
+    return title ? t("“{{0}}” sessions", title) : t("Sessions in one track");
+  }
   if (condition.startsWith('area_')) {
     const title = areaTitles.get(condition.slice(5));
     return title ? t("“{{0}}” sessions", title) : t("Sessions in one area");
@@ -60,6 +69,7 @@ export function AnalyticsScreen() {
   const patterns = usePatterns();
   const skipReasons = useSkipReasons();
   const areas = useAllAreas();
+  const goals = useGoals();
 
   if (weekly.isPending || patterns.isPending || skipReasons.isPending) {
     return <Screen><LoadingSkeleton /></Screen>;
@@ -87,6 +97,7 @@ export function AnalyticsScreen() {
   const patternList = patterns.data ?? [];
   const skipList = skipReasons.data ?? [];
   const areaTitles = new Map((areas.data ?? []).map((area) => [area.id, area.title]));
+  const trackTitles = new Map((goals.data ?? []).map((goal) => [goal.id, goal.title]));
   const hasWeeklyOutput = report.totals.workMinutes > 0
     || report.totals.tasksCompleted > 0
     || report.totals.habitsLogged > 0
@@ -502,7 +513,7 @@ export function AnalyticsScreen() {
                         {index > 0 ? <View style={[styles.divider, { backgroundColor: theme.colors.separator }]} /> : null}
                         <View style={styles.pattern}>
                           <View style={styles.patternTop}>
-                            <ThemedText variant="body" style={styles.semibold}>{formatCondition(pattern.condition, areaTitles)}</ThemedText>
+                            <ThemedText variant="body" style={styles.semibold}>{formatCondition(pattern.condition, areaTitles, trackTitles)}</ThemedText>
                             <ThemedText variant="section" color="accentPrimary" style={styles.tabular}>
                               {pattern.differencePercent >= 0 ? '+' : ''}{pattern.differencePercent}%
                             </ThemedText>

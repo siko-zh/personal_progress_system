@@ -50,8 +50,18 @@ export function AiSettingsScreen() {
   };
 
   const onRemove = async () => {
-    await useAiSettingsStore.getState().clear();
-    setNotice(t('The key was removed. AI is off.'));
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await useAiSettingsStore.getState().clear();
+      setNotice(t('The key was removed. AI is off.'));
+    } catch (failure) {
+      setError(failure instanceof Error ? errorMessage(failure) : t('Request failed'));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

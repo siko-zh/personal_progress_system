@@ -74,6 +74,29 @@ describe('AI proposal validation on device', () => {
     });
   });
 
+  it('matches suggestedTrack against active tracks for v3.2+ workspaces (FIX003)', () => {
+    const proposal = validateHabitProposal(
+      JSON.stringify({
+        intent: {
+          title: 'Speak English',
+          measurementType: 'TIME',
+          normalTarget: 30,
+          frequency: { type: 'DAILY' },
+        },
+        suggestedTrack: 'english',
+      }),
+      [],
+      [{ id: 'goal-en', title: 'English' }],
+    );
+
+    expect(proposal).toMatchObject({
+      goalId: 'goal-en',
+      goalTitle: 'English',
+      areaId: null,
+      warnings: [],
+    });
+  });
+
   it.each([
     ['not json', 'Model returned invalid JSON'],
     [JSON.stringify({ intent: null }), 'No clear habit found in the message'],

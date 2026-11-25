@@ -45,7 +45,7 @@ function Reply({ turn, onSettle }: { turn: Turn; onSettle: (state: 'done' | 'dis
     case 'availability':
       return <AvailabilityProposalCard proposal={result.proposal} onDone={done} onReject={dismiss} />;
     case 'plan':
-      return <PlanProposalsCard interpretation={result.interpretation} proposals={result.proposals} onDone={done} />;
+      return <PlanProposalsCard interpretation={result.interpretation} proposals={result.proposals} onDone={done} onReject={dismiss} />;
     case 'change':
       return <HabitChangeCard proposal={result.proposal} onDone={done} onReject={dismiss} />;
     default:

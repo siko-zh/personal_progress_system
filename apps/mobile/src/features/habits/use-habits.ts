@@ -42,7 +42,7 @@ export function useHabitEntries(habitId: string | null) {
     queryKey: ['habits', habitId, 'entries'],
     queryFn: async (): Promise<HabitEntryDto[]> => {
       const { tracking } = await localRepositories();
-      return tracking.listHabitEntries(habitId!);
+      return tracking.listHabitEntries(habitId!, { from: '2000-01-01' });
     },
     enabled: habitId !== null,
   });

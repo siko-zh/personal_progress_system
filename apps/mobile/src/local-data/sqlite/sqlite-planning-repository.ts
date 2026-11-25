@@ -621,7 +621,12 @@ export class SqliteLocalPlanningRepository implements LocalPlanningRepository {
     const updated = mergeDefined<LocalHabit>(current, input);
     if (input.title !== undefined) updated.title = requireTitle(input.title);
     updated.updatedAt = this.clock();
-    await this.validateHabitLinks(updated.goalId, updated.areaId);
+    const links = taskLinkUpdate(current, updated, input);
+    if (links.dropAreaOfOtherGoal && updated.areaId) {
+      const area = await this.requireArea(updated.areaId);
+      if (area.goalId !== updated.goalId) updated.areaId = null;
+    }
+    updated.goalId = await this.validateHabitLinks(links.goalId, updated.areaId);
     assertHabitTargets(updated);
     const diff = diffHabit(current, updated);
     if (diff.changedFields.length === 0) return current;

@@ -35,6 +35,12 @@ export function useArchiveGoal() {
       const { planning } = await localRepositories();
       const habits = await planning.listHabits({ goalId, active: true });
       for (const habit of habits) await planning.updateHabit(habit.id, { active: false });
+      const tasks = await planning.listTasks({ goalId });
+      for (const task of tasks) {
+        if (task.status === 'TODO' || task.status === 'IN_PROGRESS') {
+          await planning.updateTask(task.id, { status: 'ARCHIVED' });
+        }
+      }
       return planning.updateGoal(goalId, { status: 'ARCHIVED' });
     },
     onSuccess: () => invalidateLocalQueries(client),

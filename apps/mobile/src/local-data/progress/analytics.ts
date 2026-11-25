@@ -1,7 +1,7 @@
-import type { LocalTask } from '../planning';
-import { addDays, isoDayOfWeek, localDateOf, localHourOf } from '../time';
+import type { LocalArea, LocalHabit, LocalTask } from '../planning';
+import { addDays, isoDayOfWeek, localDateOf, localHourOf, localTimeOf } from '../time';
 import type { LocalWorkSession } from '../tracking';
-import { countsAsCompletedSession, isActiveDay, type DailyActivity } from './activity';
+import { countsAsCompletedSession, isActiveDay, sessionGoalId, type DailyActivity } from './activity';
 
 /** Statistical safety rules (spec §8.3): no claim below these thresholds. */
 export const ANALYTICS_RULES = Object.freeze({
@@ -99,18 +99,23 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
 
 /**
  * X → Y associations over the last 56 days (spec §8): weekday work minutes,
- * daypart and area completion rates. Groups need ≥10 observations and a
+ * daypart and track/area completion rates. Groups need ≥10 observations and a
  * difference of at least 15%; wording never implies causation.
  */
 export function detectPatterns(
   sessions: readonly LocalWorkSession[],
   tasks: readonly LocalTask[],
   timezone: string,
+  habits: readonly LocalHabit[] = [],
+  areas: readonly LocalArea[] = [],
 ): Pattern[] {
-  const taskAreas = new Map(tasks.map((task) => [task.id, task.areaId]));
+  const tasksById = new Map(tasks.map((task) => [task.id, task]));
+  const habitsById = new Map(habits.map((habit) => [habit.id, habit]));
+  const areaGoals = new Map(areas.map((area) => [area.id, area.goalId]));
   const minutesByWeekday = new Map<number, number[]>();
   const completedByDaypart = new Map<string, boolean[]>();
   const completedByArea = new Map<string, boolean[]>();
+  const completedByTrack = new Map<string, boolean[]>();
 
   for (const session of sessions) {
     if (countsAsCompletedSession(session)) {
@@ -120,8 +125,10 @@ export function detectPatterns(
     if (session.status !== 'COMPLETED' && session.status !== 'ABANDONED') continue;
     const completed = session.status === 'COMPLETED';
     push(completedByDaypart, daypart(localHourOf(session.startedAt, timezone)), completed);
-    const areaId = session.taskId ? taskAreas.get(session.taskId) : null;
+    const areaId = session.taskId ? (tasksById.get(session.taskId)?.areaId ?? null) : null;
     if (areaId) push(completedByArea, areaId, completed);
+    const goalId = sessionGoalId(session, tasksById, habitsById, areaGoals);
+    if (goalId) push(completedByTrack, goalId, completed);
   }
 
   const patterns: Pattern[] = [];
@@ -149,14 +156,25 @@ export function detectPatterns(
     'other_dayparts',
     patterns,
   );
-  compareGroups(
-    completedByArea,
-    rateDifference,
-    (areaId) => `area_${areaId}`,
-    'completion_rate',
-    'other_areas',
-    patterns,
-  );
+  if (completedByTrack.size >= 2) {
+    compareGroups(
+      completedByTrack,
+      rateDifference,
+      (goalId) => `track_${goalId}`,
+      'completion_rate',
+      'other_tracks',
+      patterns,
+    );
+  } else {
+    compareGroups(
+      completedByArea,
+      rateDifference,
+      (areaId) => `area_${areaId}`,
+      'completion_rate',
+      'other_areas',
+      patterns,
+    );
+  }
   return patterns;
 }
 
@@ -213,15 +231,18 @@ export function bestTime(
     let cursor = Math.max(started, rangeStart);
     const end = Math.min(ended, rangeEnd);
     while (cursor < end) {
-      const hourEnd = (Math.floor(cursor / 3_600_000) + 1) * 3_600_000;
-      const sliceEnd = Math.min(hourEnd, end);
-      const minutes = Math.floor((sliceEnd - cursor) / 60_000);
+      // Slice on local clock hour boundaries so half-hour zones (e.g. Asia/Kolkata +05:30) stay accurate.
+      const localMinute = Number(localTimeOf(cursor, timezone).slice(3, 5));
+      const msIntoLocalHour = localMinute * 60_000 + (cursor % 60_000);
+      const nextLocalHour = cursor + (3_600_000 - msIntoLocalHour);
+      const sliceEnd = Math.min(nextLocalHour, end);
+      const minutes = (sliceEnd - cursor) / 60_000;
       minutesByHour[localHourOf(cursor, timezone)] += minutes;
       total += minutes;
       cursor = sliceEnd;
     }
   }
-  if (total === 0) return null;
+  if (Math.round(total) === 0) return null;
   let bestHour = 0;
   let bestMinutes = -1;
   for (let hour = 0; hour + 3 <= 24; hour += 1) {
@@ -232,5 +253,5 @@ export function bestTime(
     }
   }
   const time = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
-  return { startTime: time(bestHour), endTime: time(bestHour + 3), workMinutes: bestMinutes };
+  return { startTime: time(bestHour), endTime: time(bestHour + 3), workMinutes: Math.round(bestMinutes) };
 }

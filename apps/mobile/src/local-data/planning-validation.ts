@@ -165,6 +165,7 @@ export function assertFixedCommitment(
       'A fixed commitment must have either a date or a recurring day.',
     );
   }
+  if (commitment.date != null) assertDateOrder(commitment.date, null);
   if (commitment.dayOfWeek != null) assertDayOfWeek(commitment.dayOfWeek);
   assertTimeRange(commitment.startTime, commitment.endTime);
 }

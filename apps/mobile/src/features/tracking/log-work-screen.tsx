@@ -100,7 +100,11 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
   }
 
   // Minutes make no sense for a yes / no habit; finished tasks take no more work.
-  const habitOptions = (habits.data ?? []).filter((habit) => habit.measurementType !== 'BOOLEAN');
+  const habitOptions = (habits.data ?? []).filter(
+    (habit) => habit.measurementType !== 'BOOLEAN' && habit.measurementType !== 'OPTIONAL_RESULT',
+  );
+  const selectedHabitId =
+    habitId && habitOptions.some((habit) => habit.id === habitId) ? habitId : null;
   const taskOptions = (tasks.data ?? []).filter((task) => task.status === 'TODO' || task.status === 'IN_PROGRESS');
   const todayDate = today.data as string;
   const days = Array.from({ length: LOGGABLE_DAYS }, (_, offset) => addDays(todayDate, -offset));
@@ -110,7 +114,7 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
     setServerError(null);
     logWork.mutate(
       {
-        habitId: habitId ?? undefined,
+        habitId: selectedHabitId ?? undefined,
         taskId: taskId ?? undefined,
         localDate: selectedDay,
         durationMinutes: Number(values.durationMinutes),

@@ -373,7 +373,7 @@ export class SqliteLocalTrackingRepository implements LocalTrackingRepository {
       if (input.completeTask && updated.taskId) {
         const result = await transaction.run(
           `UPDATE local_tasks SET status = 'COMPLETED', skip_reason = NULL,
-           completed_at = ?, updated_at = ? WHERE id = ? AND workspace_id = ?`,
+           completed_at = COALESCE(completed_at, ?), updated_at = ? WHERE id = ? AND workspace_id = ?`,
           [updated.updatedAt, updated.updatedAt, updated.taskId, updated.workspaceId],
         );
         if (result.changes === 0) {

@@ -604,7 +604,9 @@ export function TodayScreen() {
                     testID: 'current-action',
                     play: true,
                   }
-                : habitCanDone(focusHabit)
+                : focusHabit.measurementType === 'BOOLEAN' ||
+                    focusHabit.measurementType === 'OPTIONAL_RESULT' ||
+                    habitCanDone(focusHabit)
                   ? {
                       title: t("Mark done"),
                       onPress: () => onMarkDone(focusHabit),
@@ -624,7 +626,10 @@ export function TodayScreen() {
               onPress: () =>
                 habitCanMinimum(focusHabit)
                   ? onMarkMinimum(focusHabit)
-                  : router.push(`/habits/${focusHabit.id}/skip`),
+                  : focusHabit.measurementType === 'BOOLEAN' ||
+                      focusHabit.measurementType === 'OPTIONAL_RESULT'
+                    ? onSkipHabit(focusHabit.id)
+                    : router.push(`/habits/${focusHabit.id}/skip`),
               testID: 'current-action-secondary',
             }}
           />
@@ -743,14 +748,17 @@ export function TodayScreen() {
                           target={isBoolean ? null : parts.target}
                           ratio={isBoolean ? 0 : habitRatio(habit)}
                           skippedLabel={skipped ? t('Skipped') : null}
-                          findTimeLabel={t('Find time')}
+                          findTimeLabel={isBoolean ? undefined : t('Find time')}
                           undoSkipLabel={t('Undo skip')}
                           onPress={() => router.push(`/habits/${habit.id}` as Href)}
-                          onFindTime={() =>
-                            router.push({
-                              pathname: '/planner/schedule',
-                              params: { habitId: habit.id, date: data.date },
-                            } as unknown as Href)
+                          onFindTime={
+                            isBoolean
+                              ? undefined
+                              : () =>
+                                  router.push({
+                                    pathname: '/planner/schedule',
+                                    params: { habitId: habit.id, date: data.date },
+                                  } as unknown as Href)
                           }
                           onUndoSkip={() => onUndoSkip(habit.id)}
                           undoSkipTestID={`habit-undo-skip-${habit.id}`}

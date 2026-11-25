@@ -46,7 +46,7 @@ export function HabitProposalCard({
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const createHabit = useCreateHabit();
-  const [trackId, setTrackId] = useTrackChoice(undefined);
+  const [trackId, setTrackId] = useTrackChoice(proposal.goalId ?? undefined);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<string, unknown>>({
     title: proposal.title, measurementType: proposal.measurementType,
@@ -113,7 +113,7 @@ export function HabitProposalCard({
   );
 }
 
-function WindowList({ title, windows, locale, edit }: { title: string; windows: ProposedWindowDto[]; locale: 'en' | 'ru'; edit?: (index: number, value: ProposedWindowDto) => void }) {
+function WindowList({ title, windows, locale, edit, withTitle }: { title: string; windows: ProposedWindowDto[]; locale: 'en' | 'ru'; edit?: (index: number, value: ProposedWindowDto) => void; withTitle?: boolean }) {
   if (windows.length === 0) return null;
   return (
     <View style={styles.group}>
@@ -125,7 +125,7 @@ function WindowList({ title, windows, locale, edit }: { title: string; windows: 
             {window.endTime.slice(0, 5)}
             {window.title ? ` · ${window.title}` : ''}
           </ThemedText>
-          {edit ? <ProposalFields values={{ dayOfWeek: window.dayOfWeek, startTime: window.startTime, endTime: window.endTime, ...(window.title ? { title: window.title } : {}) }} prefix={`availability-${title}-${index}`} onChange={(value) => edit(index, value as ProposedWindowDto)} /> : null}
+          {edit ? <ProposalFields values={{ dayOfWeek: window.dayOfWeek, startTime: window.startTime, endTime: window.endTime, ...(withTitle ? { title: window.title ?? '' } : {}) }} prefix={`availability-${title}-${index}`} onChange={(value) => edit(index, value as ProposedWindowDto)} /> : null}
         </View>
       ))}
     </View>
@@ -175,7 +175,7 @@ export function AvailabilityProposalCard({
       <WindowList title={copy.availableWindows} windows={proposal.available} locale={locale} edit={editWindow('available')} />
       <WindowList title={copy.preferredWindows} windows={proposal.preferred} locale={locale} edit={editWindow('preferred')} />
       <WindowList title={copy.avoidWindows} windows={proposal.avoid} locale={locale} edit={editWindow('avoid')} />
-      <WindowList title={copy.fixedWindows} windows={proposal.fixed} locale={locale} edit={editWindow('fixed')} />
+      <WindowList title={copy.fixedWindows} windows={proposal.fixed} locale={locale} edit={editWindow('fixed')} withTitle />
       {proposal.constraints.map((constraint) => (
         <ThemedText key={systemMessage(constraint)} variant="small" color="textSecondary">
           {systemMessage(constraint)}
@@ -193,15 +193,20 @@ export function PlanProposalsCard({
   interpretation,
   proposals: initial,
   onDone,
+  onReject,
 }: {
   interpretation: string;
   proposals: PlanProposalDto[];
   onDone: () => void;
+  onReject: () => void;
 }) {
   return (
     <View style={styles.group} testID="assistant-plan">
       <ThemedText variant="body" color="textSecondary">{interpretation}</ThemedText>
-      <PlanProposalCard proposals={initial} onClose={onDone} />
+      <PlanProposalCard
+        proposals={initial}
+        onClose={(outcome) => (outcome === 'rejected' ? onReject() : onDone())}
+      />
     </View>
   );
 }

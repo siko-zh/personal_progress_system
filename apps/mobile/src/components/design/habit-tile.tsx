@@ -17,10 +17,10 @@ export type HabitTileProps = {
   ratio?: number;
   /** Quiet note in place of «Найти время» when the habit was skipped today. */
   skippedLabel?: string | null;
-  findTimeLabel: string;
+  findTimeLabel?: string;
   undoSkipLabel?: string;
   onPress: () => void;
-  onFindTime: () => void;
+  onFindTime?: () => void;
   onUndoSkip?: () => void;
   undoSkipTestID?: string;
   /** Opens the quick actions (Start, Done, Minimum, Skip). */
@@ -61,7 +61,7 @@ export function HabitTile({
     ...(accessibilityActions ?? []),
     ...(skippedLabel
       ? onUndoSkip ? [{ name: 'undo-skip', label: undoSkipLabel ?? '' }] : []
-      : [{ name: 'find-time', label: findTimeLabel }]),
+      : onFindTime && findTimeLabel ? [{ name: 'find-time', label: findTimeLabel }] : []),
   ];
   const base = track ? trackColors(theme.colors, track.color).base : theme.colors.accentPrimary;
   const tint = track ? trackColors(theme.colors, track.color).tint : theme.colors.backgroundElevated;
@@ -76,7 +76,7 @@ export function HabitTile({
       accessibilityActions={a11yActions}
       onAccessibilityAction={(event) => {
         const name = event.nativeEvent.actionName;
-        if (name === 'find-time') onFindTime();
+        if (name === 'find-time') onFindTime?.();
         else if (name === 'undo-skip') onUndoSkip?.();
         else onAccessibilityAction?.(event);
       }}
@@ -122,11 +122,11 @@ export function HabitTile({
             <ThemedText variant="caption" style={[styles.link, { color: base }]}>{undoSkipLabel}</ThemedText>
           </Pressable>
         ) : null
-      ) : (
+      ) : onFindTime && findTimeLabel ? (
         <Pressable accessibilityRole="button" hitSlop={8} onPress={onFindTime} testID={testID ? `${testID}-find-time` : undefined}>
           <ThemedText variant="caption" style={[styles.link, { color: base }]}>{findTimeLabel}</ThemedText>
         </Pressable>
-      )}
+      ) : null}
     </Pressable>
   );
 }

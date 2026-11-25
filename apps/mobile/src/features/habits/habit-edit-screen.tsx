@@ -113,7 +113,7 @@ function HabitSummary({ habit, entries }: { habit: HabitDto; entries: HabitEntry
   const minimumCount = entries.filter((entry) => entry.status === 'MINIMUM').length;
   const skipCount = entries.filter((entry) => entry.status === 'SKIPPED').length;
   const totalValue = entries.reduce((total, entry) => total + (entry.value ?? 0), 0);
-  const measured = habit.measurementType !== 'BOOLEAN';
+  const measured = habit.measurementType !== 'BOOLEAN' && habit.measurementType !== 'OPTIONAL_RESULT';
   const amount = (value: number | null) => (value == null ? '—' : amountOf(value, habit.targetUnit));
 
   return (
@@ -187,18 +187,17 @@ function HabitActions({ habit }: { habit: HabitDto }) {
   useTranslation();
   const router = useRouter();
   const startSession = useStartSession();
-  if (!habit.active) return null;
+  const measured = habit.measurementType !== 'BOOLEAN' && habit.measurementType !== 'OPTIONAL_RESULT';
+  if (!habit.active || !measured) return null;
   return (
     <View style={styles.actions}>
-      {habit.measurementType === 'BOOLEAN' ? null : (
-        <Button
-          title={t("Start focus")}
-          loading={startSession.isPending}
-          onPress={() => startSession.mutate({ habitId: habit.id }, { onSuccess: () => router.push('/session') })}
-          fullWidth
-          testID="habit-start-focus"
-        />
-      )}
+      <Button
+        title={t("Start focus")}
+        loading={startSession.isPending}
+        onPress={() => startSession.mutate({ habitId: habit.id }, { onSuccess: () => router.push('/session') })}
+        fullWidth
+        testID="habit-start-focus"
+      />
       <Button
         title={t("Log work")}
         variant="secondary"
@@ -206,6 +205,11 @@ function HabitActions({ habit }: { habit: HabitDto }) {
         fullWidth
         testID="habit-log-work"
       />
+      {startSession.isError ? (
+        <ThemedText variant="small" color="statusError">
+          {startSession.error instanceof Error ? errorMessage(startSession.error) : t("Request failed")}
+        </ThemedText>
+      ) : null}
     </View>
   );
 }

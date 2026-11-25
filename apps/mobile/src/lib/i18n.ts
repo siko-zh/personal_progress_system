@@ -95,6 +95,7 @@ const labels: Record<string, [string, string]> = {
   other_days: ['other days', 'остальными днями'], other_dayparts: ['other dayparts', 'другими периодами дня'],
   other_weekdays: ['other weekdays', 'остальными днями недели'],
   other_areas: ['other areas', 'другими направлениями'],
+  other_tracks: ['other tracks', 'остальными треками'],
   morning: ['Mornings', 'Утром'], afternoon: ['Afternoons', 'Днём'], evening: ['Evenings', 'Вечером'], night: ['Nights', 'Ночью'],
 };
 
@@ -129,6 +130,7 @@ export function systemMessage(message: string): string {
     [/^Schedule demanding work on (\w+): historically your best day\.$/, day => `Планируйте сложную работу на ${WEEKDAY_ACCUSATIVE_RU[day] ?? t(day)}: по вашей истории это самый продуктивный день.`],
     [/^Your strongest hours are (.+)–(.+): protect them for deep work\.$/, (a,b) => `Ваше самое продуктивное время — ${a}–${b}. Сохраните его для сосредоточенной работы.`],
     [/^Area '(.+)' was not found; the habit can be created without an area$/, name => `Направление «${name}» не найдено. Привычку можно создать без направления.`],
+    [/^Track '(.+)' was not found; the habit can be created without a track$/, name => `Трек «${name}» не найден. Привычку можно создать без трека.`],
     [/^Unknown field: '(.+)'$/, field => `Неизвестное поле: ${enumLabel(field)}`],
     [/^Too big: expected string to have <=(\d+) characters$/, count => `Не более ${count} символов`],
     [/^Field '(.+)' must be a positive number$/, field => `Поле «${enumLabel(field)}» должно быть положительным числом`],

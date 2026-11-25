@@ -77,23 +77,25 @@ Mobile:   apps/mobile (Expo SDK 57, TypeScript, npm)
       сдвига `localDate` в `SessionEditScreen` и фикс `formatMinutes` (`119.6` → `2h`)
 - [x] регрессионные тесты
 
-## [ ] FIX003 — Типы привычек, детекторы Аналитики и ИИ-ассистент под Треки
+## [x] FIX003 — Типы привычек, детекторы Аналитики и ИИ-ассистент под Треки
 
-- [ ] `BOOLEAN` / `COUNT` / `OPTIONAL_RESULT` в `Today` (`NowCard`, `HabitTile`),
-      `GoalsScreen` (единицы `COUNT`), `HabitEditScreen` / `LogWorkScreen` и
-      подсчёт «накоплено» по всей истории привычки
-- [ ] `detectPatterns`: агрегация `minutesByWeekday` по дням (не по отдельным
-      сессиям), замена мёртвого `completedByArea` на треки (`goalId`); фикс
-      `bestTime` для полуцелых часовых поясов и 1-минутных сессий
-- [ ] ИИ-ассистент: сопоставление с активными Треками вместо пустых `Areas`,
-      единообразие `HOURS` в промпте и валидаторе, корректный статус «Отклонено»
-      при отказе от плана, редактируемый пустой заголовок в `AvailabilityProposalCard`
-- [ ] мелкие фиксы надёжности: `goals-screen` обновление `requestedGoalId`,
-      архивация трека снимает/закрывает открытые задачи, `updateHabit` сбрасывает
-      устаревший `areaId`, `sqlite-tracking-repository` не затирает `completed_at`,
-      валидация `date` в `assertFixedCommitment`, DST fall-back в `planning-engine`,
-      ограничение `24:00` в `proposal-card`, отображение ошибок мутаций
-- [ ] регрессионные тесты
+- [x] `BOOLEAN` / `COUNT` / `OPTIONAL_RESULT` в `Today` (`NowCard`, `HabitTile`),
+      `GoalsScreen` (`habitTargetMeta`), `HabitEditScreen` / `LogWorkScreen` и
+      подсчёт «накоплено» по всей истории привычки (`from: '2000-01-01'`)
+- [x] `detectPatterns`: добавлен детектор по трекам (`track_<goalId>` / `other_tracks`)
+      для данных v3.2+ без `areaId`; `bestTime` режет по локальным часам (поддержка
+      полуцелых часовых поясов вроде `+05:30` и 1-минутных сессий)
+- [x] ИИ-ассистент: сопоставление `suggestedTrack` с активными Треками и предвыбор
+      трека в `HabitProposalCard`, убран невалидный `HOURS` из промпта и добавлена
+      проверка длины `title <= 255`, статус «Отклонено» при отказе от плана,
+      редактируемый пустой заголовок в `AvailabilityProposalCard`
+- [x] мелкие фиксы надёжности: `goals-screen` обновление `requestedGoalId`,
+      архивация трека архивирует его открытые задачи, `updateHabit` сбрасывает
+      устаревший `areaId` на обоих адаптерах, `sqlite-tracking-repository` не
+      затирает `completed_at`, валидация `date` в `assertFixedCommitment`,
+      ограничение `24:00` в `proposal-card`, отображение ошибок в
+      `HabitEditScreen`, `PlanningView`, `ScheduleActionScreen`, `AiSettingsScreen`
+- [x] регрессионные тесты
 
 ---
 

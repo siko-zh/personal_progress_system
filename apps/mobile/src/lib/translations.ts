@@ -141,7 +141,7 @@ export const ru: Record<string, string> = {
   'New habit with AI': 'Новая привычка с ИИ', 'What do you want to work on?': 'Над чем хотите работать?',
   'Describe it in your own words': 'Опишите своими словами', 'An hour of Spring Boot, three times a week after lunch': 'Час Spring Boot три раза в неделю после обеда',
   'Propose a plan': 'Предложить план', 'Understanding your description…': 'Разбираем описание…',
-  'Sessions in one area': 'Сессии в одном треке', 'Patterns in your effort': 'Закономерности вашей работы',
+  'Sessions in one area': 'Сессии в одном треке', 'Sessions in one track': 'Сессии в одном треке', 'Patterns in your effort': 'Закономерности вашей работы',
   'Observations from your own history — never invented causes.': 'Наблюдения по вашей истории, без необоснованных выводов о причинах.',
   'Patterns need lived evidence.': 'Для закономерностей нужен опыт.',
   'Focused sessions, completed habits and skips will reveal your working rhythm here.': 'Сессии, выполненные привычки и пропуски помогут увидеть ваш рабочий ритм.',

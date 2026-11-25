@@ -305,7 +305,12 @@ export class InMemoryLocalPlanningRepository implements LocalPlanningRepository 
     const updated = mergeDefined<LocalHabit>(current, input);
     if (input.title !== undefined) updated.title = requireTitle(input.title);
     updated.updatedAt = this.clock();
-    this.validateHabitLinks(updated.goalId, updated.areaId);
+    const links = taskLinkUpdate(current, updated, input);
+    if (links.dropAreaOfOtherGoal && updated.areaId) {
+      const area = this.require(this.areas, 'Area', updated.areaId);
+      if (area.goalId !== updated.goalId) updated.areaId = null;
+    }
+    updated.goalId = this.validateHabitLinks(links.goalId, updated.areaId);
     assertHabitTargets(updated);
     const diff = diffHabit(current, updated);
     if (diff.changedFields.length === 0) return copy(current);

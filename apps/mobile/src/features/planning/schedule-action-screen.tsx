@@ -122,9 +122,11 @@ export function ScheduleActionScreen() {
         error={start && problem ? problem : undefined}
         testID="schedule-start"
       />
-      {schedule.isError ? (
+      {schedule.isError || unschedule.isError ? (
         <ThemedText variant="small" color="statusError">
-          {schedule.error instanceof Error ? errorMessage(schedule.error) : copy.couldNotSchedule}
+          {(schedule.error ?? unschedule.error) instanceof Error
+            ? errorMessage(schedule.error ?? unschedule.error)
+            : copy.couldNotSchedule}
         </ThemedText>
       ) : null}
     </SheetScreen>

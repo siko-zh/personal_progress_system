@@ -84,8 +84,11 @@ export function runAssistantRequest(text: string): Promise<AssistantResult> {
     const { planning } = context.repositories;
     const route = await routeAssistantRequest(model, text, await planning.listHabits({ active: true }));
     switch (route.action) {
-      case 'create_habit':
-        return { kind: 'habit', proposal: await proposeHabit(model, text, await planning.listAreas()) };
+      case 'create_habit': {
+        const [areas, goals] = await Promise.all([planning.listAreas(), planning.listGoals()]);
+        const activeGoals = goals.filter((goal) => goal.status === 'ACTIVE');
+        return { kind: 'habit', proposal: await proposeHabit(model, text, areas, activeGoals) };
+      }
       case 'availability':
         return { kind: 'availability', proposal: await parseAvailability(model, text) };
       case 'plan':

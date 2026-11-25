@@ -122,6 +122,43 @@ describe('local analytics safety rules (spec §8.3)', () => {
         Date.parse('2026-09-27T22:00:00.000Z'),
       ),
     ).toEqual({ startTime: '08:00', endTime: '11:00', workMinutes: 90 });
+
+    // Half-hour timezone (Asia/Kolkata +05:30): 03:30 UTC is 09:00 IST, 90 min -> 09:00–10:30 IST (FIX003).
+    expect(
+      bestTime(
+        [session('2026-09-21T03:30:00.000Z', 90)],
+        'Asia/Kolkata',
+        Date.parse('2026-09-20T18:30:00.000Z'),
+        Date.parse('2026-09-27T18:30:00.000Z'),
+      ),
+    ).toEqual({ startTime: '08:00', endTime: '11:00', workMinutes: 90 });
+  });
+
+  it('detects track completion-rate patterns for v3.2+ sessions without areas (FIX003)', () => {
+    const trackA = Array.from({ length: 10 }, (_, index) => ({
+      ...session(`2026-09-${String(index + 1).padStart(2, '0')}T08:00:00.000Z`, 30, 'COMPLETED'),
+      goalId: 'goal-java',
+    }));
+    const trackB = Array.from({ length: 10 }, (_, index) => ({
+      ...session(
+        `2026-09-${String(index + 1).padStart(2, '0')}T19:00:00.000Z`,
+        30,
+        index < 5 ? 'COMPLETED' : 'ABANDONED',
+      ),
+      goalId: 'goal-english',
+    }));
+
+    const patterns = detectPatterns([...trackA, ...trackB], [], 'UTC');
+
+    expect(patterns).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          condition: 'track_goal-java',
+          comparison: 'other_tracks',
+          differencePercent: 100,
+        }),
+      ]),
+    );
   });
 
   it('averages only active days for the personal baseline', () => {

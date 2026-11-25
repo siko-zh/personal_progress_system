@@ -306,7 +306,13 @@ export async function loadWeeklyReport(
     bestTime: strongestTime,
     rhythm: weeklyRhythm(evidence, weekStart, weekEnd, Date.parse(context.clock()), today),
     realResults: realResults(evidence, weekStart, weekEnd),
-    patterns: detectPatterns(patternSessions, evidence.sources.tasks, timezone).filter(
+    patterns: detectPatterns(
+      patternSessions,
+      evidence.sources.tasks,
+      timezone,
+      evidence.sources.habits,
+      evidence.sources.areas,
+    ).filter(
       (pattern) => pattern.observations >= ANALYTICS_RULES.weeklyPatternObservations,
     ),
     baseline: personalBaseline(evidence.activity, today),
@@ -319,7 +325,13 @@ export async function loadPatterns(context: LocalDataContext): Promise<PatternDt
   const today = await localToday(context);
   const from = addDays(today, -(ANALYTICS_RULES.patternPeriodDays - 1));
   const evidence = await loadEvidence(context, { from, to: today });
-  return detectPatterns(evidence.sources.sessions, evidence.sources.tasks, evidence.timezone);
+  return detectPatterns(
+    evidence.sources.sessions,
+    evidence.sources.tasks,
+    evidence.timezone,
+    evidence.sources.habits,
+    evidence.sources.areas,
+  );
 }
 
 /** Skip reasons of tasks and habit entries in the last 90 days, most frequent first. */

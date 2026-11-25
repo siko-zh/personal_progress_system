@@ -22,6 +22,7 @@ import {
   useToggleTask,
 } from './use-goals';
 import { useGoalHabits } from '@/features/habits/use-habits';
+import { habitTargetMeta } from '@/features/habits/target-label';
 import type { AreaHistoryDto } from '@/features/progress/use-history';
 import { useHistory } from '@/features/progress/use-history';
 import type { HabitDto } from '@/features/habits/types';
@@ -97,6 +98,8 @@ function HabitRow({ habit }: { habit: HabitDto }) {
   const router = useRouter();
   const theme = useTheme();
 
+  const targetMeta = habitTargetMeta(habit);
+
   return (
     <Pressable
       testID={`habit-${habit.id}`}
@@ -106,9 +109,9 @@ function HabitRow({ habit }: { habit: HabitDto }) {
       <Ionicons name="repeat-outline" size={22} color={theme.colors.textSecondary} />
       <View style={styles.taskInfo}>
         <ThemedText variant="body">{habit.title}</ThemedText>
-        {habit.normalTarget ? (
+        {targetMeta ? (
           <ThemedText variant="small" color="textSecondary">
-            {habit.normalTarget}{t("m")}{" "}{habit.minimumTarget ? t(" · min {{0}}m", habit.minimumTarget) : ''}
+            {targetMeta}
           </ThemedText>
         ) : null}
       </View>
@@ -395,7 +398,12 @@ export function GoalsScreen() {
   useTranslation();
   const params = useLocalSearchParams<{ goalId?: string | string[] }>();
   const requestedGoalId = Array.isArray(params.goalId) ? params.goalId[0] : params.goalId;
+  const [lastRequestedGoalId, setLastRequestedGoalId] = useState<string | undefined>(requestedGoalId);
   const [expandedGoalId, setExpandedGoalId] = useState<string | null>(requestedGoalId ?? null);
+  if (requestedGoalId !== lastRequestedGoalId) {
+    setLastRequestedGoalId(requestedGoalId);
+    if (requestedGoalId) setExpandedGoalId(requestedGoalId);
+  }
   const router = useRouter();
   const goals = useGoals();
   const history = useHistory('THREE_MONTHS');

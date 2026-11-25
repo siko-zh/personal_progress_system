@@ -835,6 +835,12 @@ export function PlanningView() {
         </View>
       ) : null}
 
+      {buildPlan.isError ? (
+        <ThemedText variant="small" color="statusError">
+          {buildPlan.error instanceof Error ? errorMessage(buildPlan.error) : copy.couldNotPlace}
+        </ThemedText>
+      ) : null}
+
       <View style={styles.bottomActions}>
         {needsAvailability ? null : (
           <Button

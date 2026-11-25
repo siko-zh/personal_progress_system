@@ -17,7 +17,7 @@ import { useApplyPlanProposal, useRejectPlanProposal } from './use-planning';
 type Props = {
   proposals: PlanProposalDto[];
   /** Every proposal was applied or rejected. */
-  onClose: () => void;
+  onClose: (outcome?: 'applied' | 'rejected') => void;
 };
 
 /** One plan for all proposed habits: pick or move slots, then one Apply. Nothing changes before it. */
@@ -64,7 +64,7 @@ export function PlanProposalCard({ proposals, onClose }: Props) {
       for (const proposal of open.filter((item) => kind === 'reject' || !chosen.some((choice) => choice.proposal === item))) {
         await reject.mutateAsync(proposal);
       }
-      onClose();
+      onClose(kind === 'reject' ? 'rejected' : 'applied');
     } catch (failure) {
       setError(failure);
     } finally {
@@ -135,7 +135,7 @@ export function PlanProposalCard({ proposals, onClose }: Props) {
                       onChangeText={(startTime) => updateDraft(proposal.id, candidate.id, {
                         startTime,
                         ...(TIME_PATTERN.test(startTime)
-                          ? { endTime: timeOfDay(minutesOfDay(startTime) + candidate.durationMinutes) }
+                          ? { endTime: timeOfDay(Math.min(24 * 60, minutesOfDay(startTime) + candidate.durationMinutes)) }
                           : {}),
                       })}
                       hint={copy.lengthUntil(candidate.durationMinutes, draft.endTime)}
