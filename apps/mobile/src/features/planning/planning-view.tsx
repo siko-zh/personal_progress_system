@@ -367,6 +367,8 @@ function VerticalDayTimeline({
           const rangeLabel = `${formatPlanningTime(item.start, localeTag(locale))}–${formatPlanningTime(item.end, localeTag(locale))}`;
 
           if (item.kind === 'free') {
+            // Skip tiny transitions (< ~25 min) where no label fits: tapping the timeline still works.
+            if (rawHeight < 22) return null;
             const freeText = copy.freeBlock(formatMinutes(item.durationMinutes));
             return (
               <View
@@ -385,11 +387,9 @@ function VerticalDayTimeline({
                   },
                   styles.passThrough,
                 ]}>
-                {height >= 22 ? (
-                  <ThemedText variant="caption" color="statusSuccess" style={styles.semibold} numberOfLines={1}>
-                    {freeText}
-                  </ThemedText>
-                ) : null}
+                <ThemedText variant="caption" color="statusSuccess" style={styles.semibold} numberOfLines={1}>
+                  {freeText}
+                </ThemedText>
               </View>
             );
           }
@@ -434,7 +434,7 @@ function VerticalDayTimeline({
               top,
               height,
               backgroundColor: isCurrent
-                ? theme.colors.accentPrimary
+                ? theme.colors.accentHeroSurface
                 : track
                   ? track.tint
                   : theme.colors.accentSoft,
@@ -460,13 +460,13 @@ function VerticalDayTimeline({
                 ) : null}
                 <ThemedText
                   variant="small"
-                  color={isCurrent ? 'accentContrast' : 'textPrimary'}
+                  color={isCurrent ? 'accentHeroText' : 'textPrimary'}
                   numberOfLines={1}
                   style={styles.blockTitle}>
                   {item.title}
                 </ThemedText>
                 {isCurrent ? (
-                  <ThemedText variant="caption" color="accentContrast" numberOfLines={1} style={styles.blockTrack}>
+                  <ThemedText variant="caption" color="accentHeroText" numberOfLines={1} style={styles.blockTrack}>
                     {copy.nowTag}
                   </ThemedText>
                 ) : track ? (
@@ -918,7 +918,7 @@ const styles = StyleSheet.create({
   blockEdge: { flexShrink: 0 },
   blockTrack: { flexShrink: 0, maxWidth: '45%', fontWeight: '600' },
   semibold: { fontWeight: '600' },
-  nowLine: { position: 'absolute', left: 0, right: 0, height: NOW_LINE_HEIGHT, flexDirection: 'row', alignItems: 'center', zIndex: 5, pointerEvents: 'none' },
+  nowLine: { position: 'absolute', left: 0, right: 0, height: NOW_LINE_HEIGHT, flexDirection: 'row', alignItems: 'center', zIndex: 2, pointerEvents: 'none' },
   nowPill: { width: 48, paddingHorizontal: 4, height: 18, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   nowPillText: { fontWeight: '700', fontVariant: ['tabular-nums'] },
   nowRule: { height: 2, flex: 1, marginLeft: 8 },

@@ -52,22 +52,22 @@ export function NowCard({
       ) : null}
       <View
         testID={testID}
-        style={[styles.card, { backgroundColor: colors.accentPrimary, borderRadius: theme.radius.lg }]}>
+        style={[styles.card, { backgroundColor: colors.accentHeroSurface, borderRadius: theme.radius.lg }]}>
         <View style={styles.topLine}>
-          <ThemedText variant="caption" color="accentContrast" style={styles.eyebrow} numberOfLines={1}>
+          <ThemedText variant="caption" color="accentHeroText" style={styles.eyebrow} numberOfLines={1}>
             {eyebrow}
           </ThemedText>
           {track ? <TrackTag name={track.name} color={track.color} variant="onAccent" /> : null}
         </View>
-        <ThemedText variant="headline" color="accentContrast" numberOfLines={3}>{title}</ThemedText>
-        {meta ? <ThemedText variant="small" color="accentContrastMuted">{meta}</ThemedText> : null}
+        <ThemedText variant="headline" color="accentHeroText" numberOfLines={3}>{title}</ThemedText>
+        {meta ? <ThemedText variant="small" color="accentHeroMuted">{meta}</ThemedText> : null}
         {contribution ? (
           <Pressable
             disabled={!onContributionPress}
             onPress={onContributionPress}
             accessibilityRole={onContributionPress ? 'link' : undefined}
             testID={testID ? `${testID}-contribution` : undefined}>
-            <ThemedText variant="small" color="accentContrast" numberOfLines={2}>
+            <ThemedText variant="small" color="accentHeroText" numberOfLines={2}>
               {contribution.replace(/^→\s*/, '→ ')}
             </ThemedText>
           </Pressable>
@@ -80,7 +80,7 @@ export function NowCard({
           loading={action.loading}
           onPress={action.onPress}
           testID={action.testID}
-          icon={action.play ? <Ionicons name="play" size={14} color={colors.accentPrimary} /> : undefined}
+          icon={action.play ? <Ionicons name="play" size={14} color={colors.accentHeroButtonText} /> : undefined}
           style={styles.button}
         />
         {secondaryAction ? (
@@ -91,7 +91,7 @@ export function NowCard({
             onPress={secondaryAction.onPress}
             testID={secondaryAction.testID}
             style={styles.secondary}>
-            <ThemedText variant="small" color="accentContrast" style={styles.secondaryText}>
+            <ThemedText variant="small" color="accentHeroText" style={styles.secondaryText}>
               {secondaryAction.title}
             </ThemedText>
           </Pressable>

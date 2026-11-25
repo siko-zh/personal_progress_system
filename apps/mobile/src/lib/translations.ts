@@ -428,4 +428,17 @@ export const ru: Record<string, string> = {
   'today is the last chance this week': 'сегодня последний шанс на эту неделю',
   '{{0}} left, {{1}} more needed · a freeze will keep the streak': 'осталось {{0}}, нужно ещё {{1}} · заморозка сохранит стрик',
   '{{0}} left, {{1}} more needed': 'осталось {{0}}, нужно ещё {{1}}',
+  // Tactile numeric & time inputs (UI polish)
+  'Clear': 'Очистить',
+  'Decrease by {{0}} min': 'Уменьшить на {{0}} мин',
+  'Increase by {{0}} min': 'Увеличить на {{0}} мин',
+  'Decrease': 'Уменьшить',
+  'Increase': 'Увеличить',
+  'Earlier by 15 min': 'Раньше на 15 мин',
+  'Later by 15 min': 'Позже на 15 мин',
+  'Choose time': 'Выбрать время',
+  'Interval: {{0}}': 'Длительность: {{0}}',
+  'Classic': 'Классика',
+  'Deep': 'Глубокий',
+  'Sprint': 'Спринт',
 };

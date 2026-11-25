@@ -54,13 +54,15 @@ export function Button({
   const labelColor =
     variant === 'primary' || variant === 'danger'
       ? 'accentContrast'
-      : variant === 'inverse' || variant === 'quiet'
-        ? 'accentPrimary'
-        : variant === 'secondary'
-          ? 'textPrimary'
-          : variant === 'dangerGhost'
-            ? 'statusError'
-            : 'textSecondary';
+      : variant === 'inverse'
+        ? 'accentHeroButtonText'
+        : variant === 'quiet'
+          ? 'accentPrimary'
+          : variant === 'secondary'
+            ? 'textPrimary'
+            : variant === 'dangerGhost'
+              ? 'statusError'
+              : 'textSecondary';
 
   return (
     <Pressable
@@ -78,7 +80,7 @@ export function Button({
             variant === 'primary'
               ? theme.colors.accentPrimary
               : variant === 'inverse'
-                ? theme.colors.accentContrast
+                ? theme.colors.accentHeroButtonSurface
                 : variant === 'danger'
                   ? theme.colors.statusError
                   : bordered

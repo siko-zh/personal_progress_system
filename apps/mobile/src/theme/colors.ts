@@ -17,6 +17,12 @@ export type ThemeColors = {
   accentContrast: string;
   /** Meta text inside the Now card, on accentPrimary. */
   accentContrastMuted: string;
+  /** Deep sapphire hero surface for NowCard, Quick Add focus hero and NowWidget (white text in both themes). */
+  accentHeroSurface: string;
+  accentHeroText: string;
+  accentHeroMuted: string;
+  accentHeroButtonSurface: string;
+  accentHeroButtonText: string;
   separator: string;
   progressTrack: string;
   statusSuccess: string;
@@ -69,6 +75,11 @@ export const lightColors: ThemeColors = {
   momentumMedium: '#3A6BCB',
   momentumHigh: '#265CC7',
   accentContrastMuted: '#DFE8FB',
+  accentHeroSurface: '#265CC7',
+  accentHeroText: '#FFFFFF',
+  accentHeroMuted: '#DCE7FF',
+  accentHeroButtonSurface: '#FFFFFF',
+  accentHeroButtonText: '#1E4EB3',
   streakFlame: '#F2600C',
   streakFlameCore: '#FFB703',
   streakFreeze: '#1789C4',
@@ -123,6 +134,11 @@ export const darkColors: ThemeColors = {
   momentumMedium: '#84ADFF',
   momentumHigh: '#4D8DFF',
   accentContrastMuted: '#14284F',
+  accentHeroSurface: '#2558C4',
+  accentHeroText: '#FFFFFF',
+  accentHeroMuted: '#DCE7FF',
+  accentHeroButtonSurface: '#F3F7FF',
+  accentHeroButtonText: '#1C48AA',
   streakFlame: '#FF7A2E',
   streakFlameCore: '#FFD04D',
   streakFreeze: '#7FD6FF',

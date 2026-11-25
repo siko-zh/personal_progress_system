@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { CompletionMoment } from '@/components/design';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
+import { DurationPicker } from '@/components/ui/duration-picker';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
 import { useTheme } from '@/hooks/use-theme';
@@ -200,12 +201,15 @@ export function SessionCompleteScreen() {
             control={control}
             name="duration"
             render={({ field: { value, onChange } }) => (
-              <TextField
+              <DurationPicker
                 label={t("Duration (minutes)")}
                 value={value}
                 onChangeText={onChange}
-                keyboardType="numeric"
-                selectTextOnFocus
+                min={1}
+                max={1440}
+                step={5}
+                rulerMax={120}
+                presets={[15, 25, 30, 45, 60, 90]}
                 error={errors.duration?.message}
                 testID="session-duration-input"
               />

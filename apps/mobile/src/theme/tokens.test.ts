@@ -29,6 +29,11 @@ const REQUIRED_COLOR_KEYS = [
   'momentumMedium',
   'momentumHigh',
   'accentContrastMuted',
+  'accentHeroSurface',
+  'accentHeroText',
+  'accentHeroMuted',
+  'accentHeroButtonSurface',
+  'accentHeroButtonText',
   'meterLow',
   'meterMedium',
   'meterHigh',
@@ -134,6 +139,11 @@ describe('design tokens', () => {
         4.5,
       );
       expect(contrastRatio(colors.accentContrastMuted, colors.accentPrimary)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(colors.accentHeroText, colors.accentHeroSurface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(colors.accentHeroMuted, colors.accentHeroSurface)).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(colors.accentHeroButtonText, colors.accentHeroButtonSurface),
+      ).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(colors.streakFreezeText, colors.streakFreezeTint)).toBeGreaterThanOrEqual(4.5);
       // Eyebrows and quiet (accent) buttons sit on accent-tinted cards.
       for (const surface of [colors.accentFaint, colors.accentSoft, colors.backgroundSecondary]) {

@@ -50,14 +50,14 @@ describe('TrackColorPicker', () => {
     expect(view.getByText('✓')).toBeOnTheScreen();
   });
 
-  it('gives every colour a real 44 px touch area that wraps without overlapping', async () => {
+  it('gives every colour a real 44 px touch area in a balanced 4×2 grid without overlapping', async () => {
     const view = await render(<Harness onChange={jest.fn()} />);
     for (const key of TRACK_COLOR_KEYS) {
       const style = StyleSheet.flatten(view.getByTestId(`track-color-${key}`).props.style);
       expect(style).toMatchObject({ width: 44, height: 44 });
       expect(view.getByTestId(`track-color-${key}`)).not.toHaveProp('hitSlop');
     }
-    expect(StyleSheet.flatten(view.getByLabelText('Track color').props.style)).toMatchObject({ flexWrap: 'wrap', columnGap: 12 });
+    expect(StyleSheet.flatten(view.getByLabelText('Track color').props.style)).toMatchObject({ gap: 6 });
   });
 
   it('names the colours in Russian', async () => {

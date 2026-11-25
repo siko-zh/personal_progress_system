@@ -30,6 +30,7 @@ export function CalendarScreen() {
     <Screen>
       <ScrollView
         ref={scrollRef}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled">

@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
+import { DurationPicker } from '@/components/ui/duration-picker';
 import { SheetScreen } from '@/components/ui/sheet';
 import { ErrorView, LoadingView } from '@/components/ui/states';
 import { TextField } from '@/components/ui/text-field';
@@ -104,12 +105,15 @@ function SessionEditForm({ session, localDate, today }: { session: WorkSessionLi
         </>
       )}>
       <DateChips from={addDays(today, -6)} today={today} value={date} onChange={setDate} testID="session-edit-day" />
-      <TextField
+      <DurationPicker
         label={t('Duration (minutes)')}
         value={minutes}
         onChangeText={setMinutes}
-        keyboardType="number-pad"
-        selectTextOnFocus
+        min={1}
+        max={1440}
+        step={5}
+        rulerMax={120}
+        presets={[15, 25, 30, 45, 60, 90]}
         error={minutesError ?? undefined}
         testID="session-edit-minutes"
       />

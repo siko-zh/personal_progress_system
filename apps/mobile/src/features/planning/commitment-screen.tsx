@@ -1,7 +1,7 @@
 import { errorMessage } from '@/lib/i18n';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -11,7 +11,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SheetScreen } from '@/components/ui/sheet';
 import { LoadingView } from '@/components/ui/states';
 import { TextField } from '@/components/ui/text-field';
-import { TimeField } from '@/components/ui/time-field';
+import { TimeField, TimeRangePresets } from '@/components/ui/time-field';
 import { ThemedText } from '@/components/themed-text';
 import type { LocalFixedCommitment } from '@/local-data/planning';
 import { isoDayOfWeek } from '@/local-data/time';
@@ -60,7 +60,7 @@ function CommitmentForm({ commitment, today, date }: { commitment?: LocalFixedCo
   const [repeat, setRepeat] = useState<Repeat>(commitment?.dayOfWeek ? 'WEEKLY' : 'ONCE');
   const [days, setDays] = useState<number[]>([commitment?.dayOfWeek ?? isoDayOfWeek(commitment?.date ?? date)]);
   const [dayError, setDayError] = useState(false);
-  const { control, handleSubmit, formState: { errors } } = useForm<FormValues>({
+  const { control, handleSubmit, setValue, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(createSchema(copy)),
     defaultValues: {
       title: commitment?.title ?? '',
@@ -78,6 +78,9 @@ function CommitmentForm({ commitment, today, date }: { commitment?: LocalFixedCo
     );
   });
   const failure = save.error ?? remove.error;
+
+  const watchedStart = useWatch({ control, name: 'startTime' });
+  const watchedEnd = useWatch({ control, name: 'endTime' });
 
   return (
     <SheetScreen
@@ -126,15 +129,24 @@ function CommitmentForm({ commitment, today, date }: { commitment?: LocalFixedCo
       <View style={styles.row}>
         <View style={styles.flex}>
           <Controller control={control} name="startTime" render={({ field }) => (
-            <TimeField label={copy.startTime} value={field.value} onChangeText={field.onChange} error={errors.startTime?.message} testID="commitment-start" />
+            <TimeField label={copy.startTime} value={field.value} onChangeText={field.onChange} error={errors.startTime?.message} compact testID="commitment-start" />
           )} />
         </View>
         <View style={styles.flex}>
           <Controller control={control} name="endTime" render={({ field }) => (
-            <TimeField label={copy.endTime} value={field.value} onChangeText={field.onChange} error={errors.endTime?.message} testID="commitment-end" />
+            <TimeField label={copy.endTime} value={field.value} onChangeText={field.onChange} error={errors.endTime?.message} compact testID="commitment-end" />
           )} />
         </View>
       </View>
+      <TimeRangePresets
+        startTime={watchedStart}
+        endTime={watchedEnd}
+        onSelect={(start, end) => {
+          setValue('startTime', start, { shouldValidate: true });
+          setValue('endTime', end, { shouldValidate: true });
+        }}
+        testID="commitment-range"
+      />
       {failure ? (
         <ThemedText variant="small" color="statusError">
           {failure instanceof Error ? errorMessage(failure) : copy.couldNotSave}

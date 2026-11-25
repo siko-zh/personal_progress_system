@@ -1,6 +1,6 @@
 import { formatLocalDate, isoWeekdayShort, monthShort } from '@/lib/date';
 import { formatMinutes, t, useTranslation } from '@/lib/i18n';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { EmptyView } from '@/components/ui/states';
@@ -96,7 +96,15 @@ export function ContributionGraph({
   useTranslation();
   const theme = useTheme();
   const scrollRef = useRef<ScrollView>(null);
-  const scrollToLatest = () => scrollRef.current?.scrollToEnd({ animated: false });
+  const contentWidthRef = useRef(0);
+  const viewportWidthRef = useRef(0);
+  const [scrollLeft, setScrollLeft] = useState(0);
+  const scrollToLatest = () => {
+    scrollRef.current?.scrollToEnd({ animated: false });
+    if (contentWidthRef.current > viewportWidthRef.current && viewportWidthRef.current > 0) {
+      setScrollLeft(contentWidthRef.current - viewportWidthRef.current);
+    }
+  };
 
   if (days.length === 0 || days.every((day) => day.value === 0)) {
     return (
@@ -110,6 +118,9 @@ export function ContributionGraph({
 
   const weeks = groupByWeeks(days);
   const monthLabels = monthLabelsFor(weeks);
+  const colStride = CELL_SIZE + CELL_GAP;
+  // Hide month labels whose starting column has scrolled past the left edge so no stray truncated glyph ("г.") lingers.
+  const firstFullyVisibleWeek = scrollLeft > 0 ? Math.ceil(scrollLeft / colStride) : 0;
 
   return (
     <View style={styles.container}>
@@ -127,16 +138,24 @@ export function ContributionGraph({
           ref={scrollRef}
           horizontal
           showsHorizontalScrollIndicator={false}
-          onContentSizeChange={scrollToLatest}
-          onLayout={scrollToLatest}
+          scrollEventThrottle={16}
+          onScroll={(event) => setScrollLeft(event.nativeEvent.contentOffset.x)}
+          onContentSizeChange={(width) => {
+            contentWidthRef.current = width;
+            scrollToLatest();
+          }}
+          onLayout={(event) => {
+            viewportWidthRef.current = event.nativeEvent.layout.width;
+            scrollToLatest();
+          }}
           testID="heatmap-scroll">
           <View style={styles.weeks}>
             {weeks.map((week, weekIndex) => (
               <View key={weekIndex} style={styles.week}>
                 <View style={styles.monthCell}>
-                  {monthLabels[weekIndex] ? (
+                  {monthLabels[weekIndex] && weekIndex >= firstFullyVisibleWeek ? (
                     // No numberOfLines: on web it caps the width at the 16 px week column and cuts «сент.» to «с…».
-                  <ThemedText variant="caption" color="textTertiary" style={styles.monthLabel}>
+                    <ThemedText variant="caption" color="textTertiary" style={styles.monthLabel}>
                       {monthLabels[weekIndex]}
                     </ThemedText>
                   ) : null}

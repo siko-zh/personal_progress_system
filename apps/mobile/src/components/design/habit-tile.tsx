@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, type AccessibilityActionEvent } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
@@ -15,6 +16,11 @@ export type HabitTileProps = {
   target?: string | null;
   /** 0..1; the rail shows only when something is logged. */
   ratio?: number;
+  /** 1-tap check-in button for yes/no habits directly on the tile. */
+  checked?: boolean;
+  onToggleDone?: () => void;
+  toggleLabel?: string;
+  toggleTestID?: string;
   /** Quiet note in place of «Найти время» when the habit was skipped today. */
   skippedLabel?: string | null;
   findTimeLabel?: string;
@@ -42,6 +48,10 @@ export function HabitTile({
   value,
   target,
   ratio = 0,
+  checked = false,
+  onToggleDone,
+  toggleLabel,
+  toggleTestID,
   skippedLabel,
   findTimeLabel,
   undoSkipLabel,
@@ -93,14 +103,42 @@ export function HabitTile({
         },
         pressed && styles.pressed,
       ]}>
-      {track ? (
-        <ThemedText variant="micro" numberOfLines={1} style={{ color: base }}>
-          {track.name}
-        </ThemedText>
-      ) : null}
-      <ThemedText variant="small" numberOfLines={2} style={styles.name}>
-        {name}
-      </ThemedText>
+      <View style={styles.headRow}>
+        <View style={styles.headText}>
+          {track ? (
+            <ThemedText variant="micro" numberOfLines={1} style={{ color: base }}>
+              {track.name}
+            </ThemedText>
+          ) : null}
+          <ThemedText variant="small" numberOfLines={2} style={styles.name}>
+            {name}
+          </ThemedText>
+        </View>
+        {onToggleDone && !skippedLabel ? (
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked }}
+            accessibilityLabel={toggleLabel ?? name}
+            hitSlop={8}
+            onPress={(event) => {
+              event.stopPropagation?.();
+              onToggleDone();
+            }}
+            testID={toggleTestID ?? (testID ? `${testID}-toggle` : undefined)}
+            style={({ pressed }) => [
+              styles.checkBtn,
+              {
+                backgroundColor: checked ? base : 'transparent',
+                borderColor: base,
+                opacity: pressed ? 0.72 : 1,
+              },
+            ]}>
+            {checked ? (
+              <Ionicons name="checkmark" size={14} color={theme.colors.accentContrast} />
+            ) : null}
+          </Pressable>
+        ) : null}
+      </View>
       {skippedLabel ? (
         <ThemedText variant="caption" color="textSecondary">
           {skippedLabel}
@@ -114,7 +152,12 @@ export function HabitTile({
         </ThemedText>
       ) : null}
       {ratio > 0 && !skippedLabel ? (
-        <ProgressRail ratio={ratio} height={4} testID={testID ? `${testID}-rail` : undefined} />
+        <ProgressRail
+          ratio={ratio}
+          fillColor={base}
+          height={4}
+          testID={testID ? `${testID}-rail` : undefined}
+        />
       ) : null}
       {skippedLabel ? (
         onUndoSkip ? (
@@ -134,6 +177,16 @@ export function HabitTile({
 const styles = StyleSheet.create({
   tile: { flex: 1, minWidth: 0, paddingVertical: 10, paddingHorizontal: 12, gap: 6 },
   pressed: { opacity: 0.88 },
+  headRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6 },
+  headText: { flex: 1, minWidth: 0, gap: 2 },
+  checkBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   name: { fontWeight: '600' },
   value: { fontWeight: '700', fontVariant: ['tabular-nums'] },
   link: { fontWeight: '600' },

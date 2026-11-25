@@ -26,37 +26,42 @@ const NAMES: Record<TrackColorKey, string> = {
   slate: 'Slate',
 };
 
-/** Eight palette discs, wrapping on narrow widths; there is no blue, blue is the accent. */
+/** Eight palette discs arranged in a balanced 4×2 grid; there is no blue, blue is the accent. */
 export function TrackColorPicker({ value, onChange, trackName, testID = 'track-color-picker' }: TrackColorPickerProps) {
   "use no memo"; // Copy follows the current language.
   useTranslation();
   const theme = useTheme();
+  const rows = [TRACK_COLOR_KEYS.slice(0, 4), TRACK_COLOR_KEYS.slice(4, 8)];
   return (
     <View style={styles.container} testID={testID}>
       <ThemedText variant="small" color="textSecondary">{t('Track color')}</ThemedText>
-      <View accessibilityRole="radiogroup" accessibilityLabel={t('Track color')} style={styles.row}>
-        {TRACK_COLOR_KEYS.map((key) => {
-          const selected = key === value;
-          const { base } = trackColors(theme.colors, key);
-          return (
-            <Pressable
-              key={key}
-              testID={`track-color-${key}`}
-              accessibilityRole="radio"
-              accessibilityLabel={t(NAMES[key])}
-              accessibilityState={{ checked: selected }}
-              onPress={() => onChange(key)}
-              style={styles.cell}>
-              <View style={[styles.ring, selected && { borderColor: base, backgroundColor: theme.colors.backgroundElevated }]}>
-                <View style={[styles.disc, { backgroundColor: base }]}>
-                  {selected ? (
-                    <ThemedText variant="small" style={{ color: theme.colors.accentContrast, fontWeight: '700' }}>✓</ThemedText>
-                  ) : null}
-                </View>
-              </View>
-            </Pressable>
-          );
-        })}
+      <View accessibilityRole="radiogroup" accessibilityLabel={t('Track color')} style={styles.grid}>
+        {rows.map((rowKeys, rowIndex) => (
+          <View key={rowIndex} style={styles.row}>
+            {rowKeys.map((key) => {
+              const selected = key === value;
+              const { base } = trackColors(theme.colors, key);
+              return (
+                <Pressable
+                  key={key}
+                  testID={`track-color-${key}`}
+                  accessibilityRole="radio"
+                  accessibilityLabel={t(NAMES[key])}
+                  accessibilityState={{ checked: selected }}
+                  onPress={() => onChange(key)}
+                  style={styles.cell}>
+                  <View style={[styles.ring, selected && { borderColor: base, backgroundColor: theme.colors.backgroundElevated }]}>
+                    <View style={[styles.disc, { backgroundColor: base }]}>
+                      {selected ? (
+                        <ThemedText variant="small" style={{ color: theme.colors.accentContrast, fontWeight: '700' }}>✓</ThemedText>
+                      ) : null}
+                    </View>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
       </View>
       <View style={styles.preview}>
         <ThemedText variant="caption" color="textTertiary">{t('Looks like this:')}</ThemedText>
@@ -68,8 +73,8 @@ export function TrackColorPicker({ value, onChange, trackName, testID = 'track-c
 
 const styles = StyleSheet.create({
   container: { gap: 8 },
-  // Fixed 44px cells that wrap, so a narrow card shows two rows instead of squeezing the touch targets.
-  row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
+  grid: { gap: 6 },
+  row: { flexDirection: 'row', justifyContent: 'space-around' },
   cell: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   ring: {
     width: 38,

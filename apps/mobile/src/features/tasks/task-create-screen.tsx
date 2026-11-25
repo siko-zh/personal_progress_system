@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
+import { DurationPicker } from '@/components/ui/duration-picker';
 import { SheetScreen } from '@/components/ui/sheet';
 import { TextField } from '@/components/ui/text-field';
 import { TrackChips, useTrackChoice } from '@/features/goals/track-chips';
@@ -101,12 +102,17 @@ export function TaskCreateScreen() {
         control={control}
         name="estimatedMinutes"
         render={({ field }) => (
-          <TextField
+          <DurationPicker
             label={t('Estimated minutes (optional)')}
             placeholder={t('e.g. 45')}
-            keyboardType="number-pad"
             value={field.value}
             onChangeText={field.onChange}
+            min={5}
+            max={1440}
+            step={5}
+            showRuler={false}
+            optional
+            presets={[15, 30, 45, 60, 90]}
             error={errors.estimatedMinutes?.message}
             testID="task-estimate"
           />

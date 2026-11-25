@@ -5,8 +5,9 @@ import { StyleSheet, View } from 'react-native';
 import { Chip } from '@/components/design';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
+import { DurationPicker } from '@/components/ui/duration-picker';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { TextField } from '@/components/ui/text-field';
+import { StepperField } from '@/components/ui/stepper-field';
 import { isoWeekdayShort } from '@/lib/date';
 import { systemMessage, t, useTranslation } from '@/lib/i18n';
 import { spacing } from '@/theme/spacing';
@@ -53,36 +54,74 @@ export function HabitTargetFields({
       <Controller
         control={control}
         name="normalMinutes"
-        render={({ field: { value, onChange, ref } }) => (
-          <TextField
-            ref={ref}
-            label={time ? t('Normal day (minutes)') : t('Normal day (times)')}
-            value={value}
-            onChangeText={onChange}
-            placeholder={placeholders?.normal}
-            keyboardType="numeric"
-            selectTextOnFocus
-            error={errors.normalMinutes?.message}
-            testID="habit-normal"
-          />
-        )}
+        render={({ field: { value, onChange, ref } }) =>
+          time ? (
+            <DurationPicker
+              ref={ref}
+              label={t('Normal day (minutes)')}
+              value={value}
+              onChangeText={onChange}
+              placeholder={placeholders?.normal}
+              min={5}
+              max={1440}
+              step={5}
+              rulerMax={120}
+              presets={[15, 20, 30, 45, 60, 90]}
+              error={errors.normalMinutes?.message}
+              testID="habit-normal"
+            />
+          ) : (
+            <StepperField
+              ref={ref}
+              label={t('Normal day (times)')}
+              value={value}
+              onChangeText={onChange}
+              placeholder={placeholders?.normal}
+              min={1}
+              max={999}
+              step={1}
+              presets={[1, 2, 3, 5, 10]}
+              error={errors.normalMinutes?.message}
+              testID="habit-normal"
+            />
+          )
+        }
       />
       <Controller
         control={control}
         name="minimumMinutes"
-        render={({ field: { value, onChange, ref } }) => (
-          <TextField
-            ref={ref}
-            label={time ? t('Minimum day (minutes)') : t('Minimum day (times)')}
-            value={value}
-            onChangeText={onChange}
-            placeholder={placeholders?.minimum}
-            keyboardType="numeric"
-            selectTextOnFocus
-            error={errors.minimumMinutes?.message}
-            testID="habit-minimum"
-          />
-        )}
+        render={({ field: { value, onChange, ref } }) =>
+          time ? (
+            <DurationPicker
+              ref={ref}
+              label={t('Minimum day (minutes)')}
+              value={value}
+              onChangeText={onChange}
+              placeholder={placeholders?.minimum}
+              min={1}
+              max={1440}
+              step={5}
+              showRuler={false}
+              presets={[5, 10, 15, 20, 30]}
+              error={errors.minimumMinutes?.message}
+              testID="habit-minimum"
+            />
+          ) : (
+            <StepperField
+              ref={ref}
+              label={t('Minimum day (times)')}
+              value={value}
+              onChangeText={onChange}
+              placeholder={placeholders?.minimum}
+              min={1}
+              max={999}
+              step={1}
+              presets={[1, 2, 3, 5]}
+              error={errors.minimumMinutes?.message}
+              testID="habit-minimum"
+            />
+          )
+        }
       />
     </>
   );
@@ -161,13 +200,15 @@ export function HabitAdvancedFields({
               control={control}
               name="timesPerWeek"
               render={({ field: { value, onChange, ref } }) => (
-                <TextField
+                <StepperField
                   ref={ref}
                   label={t('Days per week')}
                   value={value}
                   onChangeText={onChange}
-                  keyboardType="numeric"
-                  selectTextOnFocus
+                  min={1}
+                  max={7}
+                  step={1}
+                  presets={[1, 2, 3, 4, 5, 6, 7]}
                   error={errors.timesPerWeek?.message}
                   testID="habit-times-per-week"
                 />
@@ -179,13 +220,15 @@ export function HabitAdvancedFields({
               control={control}
               name="timesPerMonth"
               render={({ field: { value, onChange, ref } }) => (
-                <TextField
+                <StepperField
                   ref={ref}
                   label={t('Days per month')}
                   value={value}
                   onChangeText={onChange}
-                  keyboardType="numeric"
-                  selectTextOnFocus
+                  min={1}
+                  max={31}
+                  step={1}
+                  presets={[5, 10, 15, 20, 25]}
                   error={errors.timesPerMonth?.message}
                   testID="habit-times-per-month"
                 />

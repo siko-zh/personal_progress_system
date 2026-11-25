@@ -127,7 +127,7 @@ export function AnalyticsScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.list}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
         <View style={styles.headerRow}>
           <View style={styles.headerCopy}>
             <ThemedText variant="title">{t("Statistics")}</ThemedText>
@@ -538,9 +538,11 @@ export function AnalyticsScreen() {
                         </View>
                       </Fragment>
                     ))}
-                    <ThemedText variant="caption" color="textTertiary">
-                      {t("Associations appear only after at least 10 observations and do not establish cause.")}
-                    </ThemedText>
+                    {patternList.some((pattern) => pattern.interpretation !== 'observed association') ? (
+                      <ThemedText variant="caption" color="textTertiary">
+                        {t("Associations appear only after at least 10 observations and do not establish cause.")}
+                      </ThemedText>
+                    ) : null}
                   </>
                 )}
               </View>

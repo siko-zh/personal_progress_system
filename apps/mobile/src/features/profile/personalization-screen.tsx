@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
+import { DurationPicker } from '@/components/ui/duration-picker';
 import { Screen } from '@/components/ui/screen';
 import { SheetScreen } from '@/components/ui/sheet';
 import { ErrorView, LoadingView } from '@/components/ui/states';
@@ -71,8 +72,27 @@ function PersonalizationFormView({ workspace, initial }: { workspace: LocalWorks
   };
   const field = (name: 'displayName' | 'goalTitle' | 'defaultSessionMinutes' | 'minimumSessionMinutes', label: string, numeric = false, hint?: string) => (
     <Controller key={name} control={control} name={name} render={({ field: { value, onChange, ref } }) =>
-      <TextField ref={ref} value={value} onChangeText={onChange} label={t(label)} editable={!busy} hint={hint ? t(hint) : undefined}
-        error={errors[name]?.message} keyboardType={numeric ? 'number-pad' : undefined} testID={`personalization-${name}`} />
+      numeric ? (
+        <DurationPicker
+          ref={ref}
+          value={value}
+          onChangeText={onChange}
+          label={t(label)}
+          editable={!busy}
+          hint={hint ? t(hint) : undefined}
+          error={errors[name]?.message}
+          min={5}
+          max={1440}
+          step={5}
+          showRuler={false}
+          optional
+          presets={name === 'minimumSessionMinutes' ? [5, 10, 15, 20, 30] : [25, 30, 45, 60, 90]}
+          testID={`personalization-${name}`}
+        />
+      ) : (
+        <TextField ref={ref} value={value} onChangeText={onChange} label={t(label)} editable={!busy} hint={hint ? t(hint) : undefined}
+          error={errors[name]?.message} testID={`personalization-${name}`} />
+      )
     } />
   );
 

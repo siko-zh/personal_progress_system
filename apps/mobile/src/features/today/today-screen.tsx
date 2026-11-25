@@ -244,17 +244,29 @@ function planStateLabel(item: PlanItemDto): string {
 function NeedsTimeRow({ task, track, onFindTime }: { task: TaskDto; track?: TaskTrack; onFindTime: () => void }) {
   "use no memo"; // Copy follows the current locale.
   useTranslation();
+  const theme = useTheme();
 
   return (
-    <View style={styles.taskRow} testID={`needs-time-${task.id}`}>
+    <View
+      style={[
+        styles.needsTimeCard,
+        {
+          backgroundColor: theme.colors.backgroundElevated,
+          borderColor: theme.colors.separator,
+          borderRadius: theme.radius.lg,
+        },
+      ]}
+      testID={`needs-time-${task.id}`}>
       <View style={styles.taskInfo}>
         <ThemedText variant="body" numberOfLines={2}>{task.title}</ThemedText>
-        {task.estimatedMinutes ? (
-          <ThemedText variant="caption" color="textTertiary">
-            {formatMinutes(task.estimatedMinutes)}
-          </ThemedText>
-        ) : null}
-        {track ? <TrackTag name={track.title} color={track.color} /> : null}
+        <View style={styles.needsTimeMeta}>
+          {task.estimatedMinutes ? (
+            <ThemedText variant="caption" color="textTertiary">
+              {formatMinutes(task.estimatedMinutes)}
+            </ThemedText>
+          ) : null}
+          {track ? <TrackTag name={track.title} color={track.color} /> : null}
+        </View>
       </View>
       <Button
         title={t('Find time')}
@@ -541,7 +553,7 @@ export function TodayScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.list}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
         <View style={styles.headerRow}>
           <View style={styles.header}>
             <ThemedText variant="micro" color="accentPrimary">{t("Today")}</ThemedText>
@@ -791,6 +803,20 @@ export function TodayScreen() {
                           value={isBoolean ? null : parts.value}
                           target={isBoolean ? null : parts.target}
                           ratio={isBoolean ? 0 : habitRatio(habit)}
+                          checked={isBoolean && (habit.entryStatus === 'DONE' || habit.entryStatus === 'MINIMUM')}
+                          onToggleDone={
+                            isBoolean && !skipped
+                              ? () =>
+                                  habit.entryStatus === 'DONE' || habit.entryStatus === 'MINIMUM'
+                                    ? onUndoSkip(habit.id)
+                                    : onMarkDone(habit)
+                              : undefined
+                          }
+                          toggleLabel={
+                            habit.entryStatus === 'DONE' || habit.entryStatus === 'MINIMUM'
+                              ? t('Done')
+                              : t('Mark done')
+                          }
                           skippedLabel={skipped ? t('Skipped') : null}
                           findTimeLabel={isBoolean ? undefined : t('Find time')}
                           undoSkipLabel={t('Undo skip')}
@@ -834,7 +860,7 @@ export function TodayScreen() {
               />
             ) : null}
             {needsTimeTasks.length > 0 ? (
-              <View testID="needs-time">
+              <View style={styles.needsTimeList} testID="needs-time">
                 {needsTimeTasks.map((task) => (
                   <NeedsTimeRow
                     key={task.id}
@@ -961,6 +987,24 @@ const styles = StyleSheet.create({
   tileSpacer: { flex: 1 },
   quickActions: { gap: 8, padding: 12, borderWidth: StyleSheet.hairlineWidth },
   quickButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  needsTimeList: {
+    gap: 8,
+  },
+  needsTimeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  needsTimeMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 2,
+  },
   taskRow: {
     flexDirection: 'row',
     alignItems: 'center',

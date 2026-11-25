@@ -311,7 +311,7 @@ export function ProgressScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.list}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
         <View style={styles.headerRow}>
           <ThemedText variant="title" style={styles.headerTitle}>{t("Progress")}</ThemedText>
           <Pressable

@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { Chip } from '@/components/design';
 
 import { Button } from '@/components/ui/button';
+import { DurationPicker } from '@/components/ui/duration-picker';
 import { Screen } from '@/components/ui/screen';
 import { SheetScreen } from '@/components/ui/sheet';
 import { ErrorView, LoadingView } from '@/components/ui/states';
@@ -197,14 +198,17 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
         control={control}
         name="durationMinutes"
         render={({ field: { value, onChange, ref } }) => (
-          <TextField
+          <DurationPicker
             ref={ref}
             label={t("Duration (minutes)")}
             value={value}
             onChangeText={onChange}
             placeholder={String(defaultMinutes)}
-            keyboardType="numeric"
-            selectTextOnFocus
+            min={1}
+            max={1440}
+            step={5}
+            rulerMax={120}
+            presets={[15, 25, 30, 45, 60, 90]}
             error={errors.durationMinutes?.message}
             testID="log-duration"
           />
@@ -220,6 +224,7 @@ function LogWorkEntryForm({ defaultMinutes }: { defaultMinutes: number }) {
             onChangeText={onChange}
             placeholder={t("HH:mm")}
             hint={t("If empty, the work ends at the current time")}
+            optional
             error={errors.startTime?.message}
             testID="log-start"
           />

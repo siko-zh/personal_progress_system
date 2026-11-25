@@ -24,7 +24,7 @@ export function NowWidget({ model, colors }: { model: NowWidgetModel; colors: Th
         width: 'match_parent',
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: color(colors.accentPrimary),
+        backgroundColor: color(colors.accentHeroSurface),
         borderRadius: 22,
         paddingHorizontal: 14,
         paddingVertical: 10,
@@ -38,7 +38,7 @@ export function NowWidget({ model, colors }: { model: NowWidgetModel; colors: Th
           style={{
             fontSize: 11,
             fontWeight: '600',
-            color: color(colors.accentContrastMuted),
+            color: color(colors.accentHeroMuted),
           }}
         />
         <TextWidget
@@ -48,7 +48,7 @@ export function NowWidget({ model, colors }: { model: NowWidgetModel; colors: Th
           style={{
             fontSize: 14,
             fontWeight: '700',
-            color: color(colors.accentContrast),
+            color: color(colors.accentHeroText),
           }}
         />
       </FlexWidget>
@@ -62,14 +62,14 @@ export function NowWidget({ model, colors }: { model: NowWidgetModel; colors: Th
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              backgroundColor: color(colors.accentContrast),
+              backgroundColor: color(colors.accentHeroButtonSurface),
               borderRadius: 14,
               paddingHorizontal: 10,
               paddingVertical: 7,
               flexGap: 5,
             }}>
             <SvgWidget
-              svg={playSvg(colors.accentPrimary, 10)}
+              svg={playSvg(colors.accentHeroButtonText, 10)}
               style={{ width: 10, height: 10 }}
             />
             <TextWidget
@@ -78,7 +78,7 @@ export function NowWidget({ model, colors }: { model: NowWidgetModel; colors: Th
               style={{
                 fontSize: 12,
                 fontWeight: '700',
-                color: color(colors.accentPrimary),
+                color: color(colors.accentHeroButtonText),
               }}
             />
           </FlexWidget>
@@ -91,12 +91,12 @@ export function NowWidget({ model, colors }: { model: NowWidgetModel; colors: Th
               height: 30,
               borderRadius: 15,
               borderWidth: 1,
-              borderColor: color(colors.accentContrastMuted),
+              borderColor: color(colors.accentHeroMuted),
               alignItems: 'center',
               justifyContent: 'center',
             }}>
             <SvgWidget
-              svg={plusSvg(colors.accentContrast, 14)}
+              svg={plusSvg(colors.accentHeroText, 14)}
               style={{ width: 14, height: 14 }}
             />
           </FlexWidget>

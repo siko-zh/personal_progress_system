@@ -8,6 +8,8 @@ export type ProgressRailProps = {
   /** 0..1 fill ratio */
   ratio: number;
   color?: 'accentPrimary' | 'momentumHigh' | 'momentumMedium' | 'momentumLow' | 'statusSuccess';
+  /** Explicit hex color override (e.g. a track's own color inside a tinted HabitTile). */
+  fillColor?: string;
   height?: number;
   /** show a notch at the planned target (0..1) */
   targetAt?: number | null;
@@ -21,6 +23,7 @@ export type ProgressRailProps = {
 export function ProgressRail({
   ratio,
   color = 'accentPrimary',
+  fillColor,
   height = 8,
   targetAt,
   testID,
@@ -50,7 +53,7 @@ export function ProgressRail({
           animatedFill,
           {
             height,
-            backgroundColor: theme.colors[color],
+            backgroundColor: fillColor ?? theme.colors[color],
             borderRadius: theme.radius.full,
           },
         ]}

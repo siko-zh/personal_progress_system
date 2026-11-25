@@ -55,10 +55,10 @@ export function WeeklyNormPicker({
                     height: theme.size.controlMd,
                     borderRadius: theme.radius.sm,
                     backgroundColor: selected
-                      ? theme.colors.accentPrimary
+                      ? theme.colors.accentSoft
                       : theme.colors.backgroundElevated,
                     borderColor: selected ? theme.colors.accentPrimary : theme.colors.separator,
-                    borderWidth: selected ? 0 : 1,
+                    borderWidth: selected ? 1.5 : 1,
                     opacity: disabled ? 0.5 : pressed ? 0.78 : 1,
                   },
                 ]}>
@@ -66,7 +66,7 @@ export function WeeklyNormPicker({
                   variant="body"
                   style={[
                     styles.optionNum,
-                    { color: selected ? theme.colors.accentContrast : theme.colors.textPrimary },
+                    { color: selected ? theme.colors.accentPrimary : theme.colors.textPrimary },
                   ]}>
                   {days}
                 </ThemedText>
@@ -89,16 +89,16 @@ export function WeeklyNormPicker({
               height: theme.size.controlMd,
               borderRadius: theme.radius.sm,
               backgroundColor: offSelected
-                ? theme.colors.accentPrimary
+                ? theme.colors.accentSoft
                 : theme.colors.backgroundElevated,
               borderColor: offSelected ? theme.colors.accentPrimary : theme.colors.separator,
-              borderWidth: offSelected ? 0 : 1,
+              borderWidth: offSelected ? 1.5 : 1,
               opacity: disabled ? 0.5 : pressed ? 0.78 : 1,
             },
           ]}>
           <ThemedText
             variant="label"
-            style={{ color: offSelected ? theme.colors.accentContrast : theme.colors.textPrimary }}>
+            style={{ color: offSelected ? theme.colors.accentPrimary : theme.colors.textSecondary }}>
             {t('No streak')}
           </ThemedText>
         </Pressable>

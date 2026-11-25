@@ -24,13 +24,14 @@ export function SectionHeader({ title, meta, action, testID }: SectionHeaderProp
           accessibilityLabel={action.label}
           hitSlop={12}
           onPress={action.onPress}
+          style={styles.trailing}
           testID={testID ? `${testID}-action` : undefined}>
           <ThemedText variant="small" color="accentPrimary" style={styles.link}>
             {action.label}
           </ThemedText>
         </Pressable>
       ) : meta ? (
-        <ThemedText variant="small" color="textTertiary">
+        <ThemedText variant="small" color="textTertiary" style={styles.trailing}>
           {meta}
         </ThemedText>
       ) : null}
@@ -40,13 +41,19 @@ export function SectionHeader({ title, meta, action, testID }: SectionHeaderProp
 
 const styles = StyleSheet.create({
   row: {
+    width: '100%',
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: 8,
   },
   title: {
-    flexShrink: 1,
+    flex: 1,
+    minWidth: 0,
+  },
+  trailing: {
+    flexShrink: 0,
   },
   link: {
     fontWeight: '600',

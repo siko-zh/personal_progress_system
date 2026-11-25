@@ -1,13 +1,15 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { OptionRow } from '@/components/option-row';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
+import { DurationPicker } from '@/components/ui/duration-picker';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SheetScreen } from '@/components/ui/sheet';
+import { StepperField } from '@/components/ui/stepper-field';
 import { TextField } from '@/components/ui/text-field';
 import { ErrorView, LoadingView } from '@/components/ui/states';
 import { useStartSession, type FocusSessionMode } from '@/features/today/use-today';
@@ -15,10 +17,17 @@ import { habitTargetMeta } from '@/features/habits/target-label';
 import { loggedMinutesDefault } from '@/features/profile/session-defaults';
 import { useProfile } from '@/features/profile/use-profile';
 import { useAllHabits, useAllTasks } from '@/features/tracking/use-tracking';
-import { hapticSuccess } from '@/lib/haptics';
+import { useTheme } from '@/hooks/use-theme';
+import { hapticSelection, hapticSuccess } from '@/lib/haptics';
 import { errorMessage, t, useTranslation } from '@/lib/i18n';
 
 type NumberField = 'planned' | 'focus' | 'shortBreak' | 'longBreak' | 'cycles';
+
+const POMODORO_PRESETS = [
+  { key: 'classic', label: '25 / 5', subtitle: 'Classic', focus: '25', shortBreak: '5', longBreak: '15', cycles: '4' },
+  { key: 'deep', label: '50 / 10', subtitle: 'Deep', focus: '50', shortBreak: '10', longBreak: '20', cycles: '3' },
+  { key: 'sprint', label: '15 / 3', subtitle: 'Sprint', focus: '15', shortBreak: '3', longBreak: '10', cycles: '4' },
+] as const;
 
 function positiveInteger(value: string, max: number): number | null {
   if (!/^\d+$/.test(value)) return null;
@@ -66,6 +75,7 @@ function FocusCreateForm({
 }) {
   "use no memo"; // Copy follows the current locale.
   useTranslation();
+  const theme = useTheme();
   const router = useRouter();
   const tasks = useAllTasks();
   const habits = useAllHabits();
@@ -198,53 +208,122 @@ function FocusCreateForm({
         onChangeText={setTitle}
         testID="focus-title"
       />
-      <TextField
+      <DurationPicker
         label={t('Planned focus minutes')}
         value={values.planned}
         onChangeText={(value) => update('planned', value)}
-        keyboardType="number-pad"
+        min={5}
+        max={1440}
+        step={5}
+        rulerMax={120}
+        presets={[15, 25, 30, 45, 60, 90]}
         testID="focus-planned"
       />
 
       {mode === 'POMODORO' ? (
         <View style={styles.config} testID="pomodoro-config">
           <SectionLabel>{t('Pomodoro defaults')}</SectionLabel>
+          <View style={styles.presetRow}>
+            {POMODORO_PRESETS.map((preset) => {
+              const active =
+                values.focus === preset.focus &&
+                values.shortBreak === preset.shortBreak &&
+                values.longBreak === preset.longBreak &&
+                values.cycles === preset.cycles;
+              return (
+                <Pressable
+                  key={preset.key}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => {
+                    void hapticSelection();
+                    setValues((current) => ({
+                      ...current,
+                      planned: preset.focus,
+                      focus: preset.focus,
+                      shortBreak: preset.shortBreak,
+                      longBreak: preset.longBreak,
+                      cycles: preset.cycles,
+                    }));
+                  }}
+                  testID={`pomodoro-preset-${preset.key}`}
+                  style={({ pressed }) => [
+                    styles.presetCard,
+                    {
+                      backgroundColor: active
+                        ? theme.colors.accentSoft
+                        : theme.colors.backgroundElevated,
+                      borderColor: active ? theme.colors.accentPrimary : theme.colors.separator,
+                      borderRadius: theme.radius.md,
+                      opacity: pressed ? 0.78 : 1,
+                    },
+                  ]}>
+                  <ThemedText
+                    variant="small"
+                    style={[
+                      styles.presetTitle,
+                      { color: active ? theme.colors.accentPrimary : theme.colors.textPrimary },
+                    ]}>
+                    {preset.label}
+                  </ThemedText>
+                  <ThemedText variant="caption" color="textSecondary">
+                    {t(preset.subtitle)}
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
+          </View>
           <View style={styles.fieldRow}>
             <View style={styles.field}>
-              <TextField
+              <StepperField
                 label={t('Focus')}
                 value={values.focus}
                 onChangeText={(value) => update('focus', value)}
-                keyboardType="number-pad"
+                min={5}
+                max={180}
+                step={5}
+                unit={t('min')}
+                compact
                 testID="focus-block-minutes"
               />
             </View>
             <View style={styles.field}>
-              <TextField
+              <StepperField
                 label={t('Short break')}
                 value={values.shortBreak}
                 onChangeText={(value) => update('shortBreak', value)}
-                keyboardType="number-pad"
+                min={1}
+                max={60}
+                step={1}
+                unit={t('min')}
+                compact
                 testID="focus-short-break"
               />
             </View>
           </View>
           <View style={styles.fieldRow}>
             <View style={styles.field}>
-              <TextField
+              <StepperField
                 label={t('Long break')}
                 value={values.longBreak}
                 onChangeText={(value) => update('longBreak', value)}
-                keyboardType="number-pad"
+                min={5}
+                max={180}
+                step={5}
+                unit={t('min')}
+                compact
                 testID="focus-long-break"
               />
             </View>
             <View style={styles.field}>
-              <TextField
+              <StepperField
                 label={t('Cycles')}
                 value={values.cycles}
                 onChangeText={(value) => update('cycles', value)}
-                keyboardType="number-pad"
+                min={1}
+                max={12}
+                step={1}
+                compact
                 testID="focus-cycles"
               />
             </View>
@@ -294,7 +373,17 @@ function FocusCreateForm({
 
 const styles = StyleSheet.create({
   config: { gap: 12 },
-  fieldRow: { flexDirection: 'row', gap: 12 },
+  presetRow: { flexDirection: 'row', gap: 8 },
+  presetCard: {
+    flex: 1,
+    borderWidth: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    gap: 2,
+  },
+  presetTitle: { fontWeight: '700', fontVariant: ['tabular-nums'] },
+  fieldRow: { flexDirection: 'row', gap: 10 },
   field: { flex: 1 },
   links: { gap: 8 },
 });

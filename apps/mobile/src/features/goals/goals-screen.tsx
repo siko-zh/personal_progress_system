@@ -264,7 +264,7 @@ function GoalCard({
       {workMinutes > 0 || sessions > 0 || completedTasks > 0 ? (
         <View style={[styles.evidence, { borderTopColor: theme.colors.separator }]}>
           <View style={styles.evidencePrimary}>
-            <ThemedText variant="metric" color="accentPrimary">
+            <ThemedText variant="metric" style={{ color: track.base }}>
               {formatMinutes(workMinutes)}
             </ThemedText>
             <ThemedText variant="caption" color="textTertiary">{t("accumulated · 3 months")}</ThemedText>
@@ -300,14 +300,6 @@ function GoalCard({
           ) : (
             <Button title={t('Edit track')} variant="quiet" onPress={() => setEditing(true)} testID={`edit-goal-${goal.id}`} />
           )}
-          {goal.description ? (
-            <View style={styles.area}>
-              <SectionLabel>{t("Why this matters")}</SectionLabel>
-              <ThemedText variant="body" color="textSecondary">
-                {goal.description}
-              </ThemedText>
-            </View>
-          ) : null}
           <View style={styles.area}>
             <SectionLabel>{t("Habits")}</SectionLabel>
             {(goalHabits.data ?? []).map((habit) => (
@@ -455,7 +447,7 @@ export function GoalsScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.list}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
         <BackButton />
         <View style={styles.header}>
           <View style={styles.headerCopy}>

@@ -95,8 +95,9 @@ export function TodayPlanningActions({ onLogWork }: { onLogWork: () => void }) {
             <Button
               title={copy.planMyDay}
               variant="secondary"
-              size="lg"
+              size="md"
               fullWidth
+              style={styles.actionButton}
               icon={<Ionicons name="calendar-outline" size={16} color={iconColor} />}
               disabled={buildPlan.isPending}
               onPress={() =>
@@ -113,8 +114,9 @@ export function TodayPlanningActions({ onLogWork }: { onLogWork: () => void }) {
           <Button
             title={t('Log work')}
             variant="secondary"
-            size="lg"
+            size="md"
             fullWidth
+            style={styles.actionButton}
             icon={<Ionicons name="create-outline" size={16} color={iconColor} />}
             onPress={onLogWork}
             testID="log-work"
@@ -133,4 +135,5 @@ const styles = StyleSheet.create({
   notice: { gap: 4 },
   buttons: { flexDirection: 'row', gap: 8 },
   button: { flex: 1 },
+  actionButton: { paddingHorizontal: 10 },
 });

@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SheetScreen } from '@/components/ui/sheet';
 import { LoadingView } from '@/components/ui/states';
-import { TimeField } from '@/components/ui/time-field';
+import { TimeField, TimeRangePresets } from '@/components/ui/time-field';
 import { errorMessage } from '@/lib/i18n';
 import type { LocalAvailabilityKind, LocalAvailabilityRule } from '@/local-data/planning';
 import { useLocaleStore } from '@/store/locale';
@@ -54,10 +54,12 @@ function FreeTimeForm({ rule }: { rule?: LocalAvailabilityRule }) {
   const [days, setDays] = useState<number[]>(rule ? [rule.dayOfWeek] : [1, 2, 3, 4, 5]);
   const [kind, setKind] = useState<LocalAvailabilityKind>(rule?.kind ?? 'AVAILABLE');
   const [dayError, setDayError] = useState(false);
-  const { control, handleSubmit, formState: { errors } } = useForm<FormValues>({
+  const { control, handleSubmit, setValue, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(createSchema(copy)),
     defaultValues: { startTime: rule?.startTime ?? '18:00', endTime: rule?.endTime ?? '22:00' },
   });
+  const watchedStart = useWatch({ control, name: 'startTime' });
+  const watchedEnd = useWatch({ control, name: 'endTime' });
   const submit = handleSubmit((values) => {
     if (days.length === 0) return setDayError(true);
     save.mutate({ ...values, days, kind }, { onSuccess: () => router.back() });
@@ -106,15 +108,24 @@ function FreeTimeForm({ rule }: { rule?: LocalAvailabilityRule }) {
       <View style={styles.row}>
         <View style={styles.flex}>
           <Controller control={control} name="startTime" render={({ field }) => (
-            <TimeField label={copy.startTime} value={field.value} onChangeText={field.onChange} error={errors.startTime?.message} testID="free-time-start" />
+            <TimeField label={copy.startTime} value={field.value} onChangeText={field.onChange} error={errors.startTime?.message} compact testID="free-time-start" />
           )} />
         </View>
         <View style={styles.flex}>
           <Controller control={control} name="endTime" render={({ field }) => (
-            <TimeField label={copy.endTime} value={field.value} onChangeText={field.onChange} error={errors.endTime?.message} testID="free-time-end" />
+            <TimeField label={copy.endTime} value={field.value} onChangeText={field.onChange} error={errors.endTime?.message} compact testID="free-time-end" />
           )} />
         </View>
       </View>
+      <TimeRangePresets
+        startTime={watchedStart}
+        endTime={watchedEnd}
+        onSelect={(start, end) => {
+          setValue('startTime', start, { shouldValidate: true });
+          setValue('endTime', end, { shouldValidate: true });
+        }}
+        testID="free-time-range"
+      />
       {failure ? (
         <ThemedText variant="small" color="statusError">
           {failure instanceof Error ? errorMessage(failure) : copy.saveFailed}

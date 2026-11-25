@@ -25,7 +25,7 @@ export function TrackTag({ name, color, variant = 'default', testID, style }: Tr
         styles.tag,
         {
           backgroundColor: onAccent ? 'transparent' : tint,
-          borderColor: theme.colors.accentContrastMuted,
+          borderColor: theme.colors.accentHeroMuted,
           borderWidth: onAccent ? StyleSheet.hairlineWidth : 0,
           borderRadius: theme.radius.full,
         },
@@ -35,7 +35,7 @@ export function TrackTag({ name, color, variant = 'default', testID, style }: Tr
       <ThemedText
         variant="caption"
         numberOfLines={1}
-        style={[styles.name, { color: onAccent ? theme.colors.accentContrast : base }]}>
+        style={[styles.name, { color: onAccent ? theme.colors.accentHeroText : base }]}>
         {name}
       </ThemedText>
     </View>

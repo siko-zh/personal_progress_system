@@ -183,7 +183,7 @@ export function QuickAddScreen() {
           style={({ pressed }) => [
             styles.focusHero,
             {
-              backgroundColor: theme.colors.accentPrimary,
+              backgroundColor: theme.colors.accentHeroSurface,
               borderRadius: theme.radius.lg,
             },
             pressed && styles.pressed,
@@ -192,17 +192,17 @@ export function QuickAddScreen() {
             style={[
               styles.focusIconBox,
               {
-                backgroundColor: theme.colors.accentContrast,
+                backgroundColor: theme.colors.accentHeroButtonSurface,
                 borderRadius: theme.radius.md,
               },
             ]}>
-            <Ionicons name="play" size={18} color={theme.colors.accentPrimary} />
+            <Ionicons name="play" size={18} color={theme.colors.accentHeroButtonText} />
           </View>
           <View style={styles.rowCopy}>
-            <ThemedText variant="body" color="accentContrast" style={styles.semibold}>
+            <ThemedText variant="body" color="accentHeroText" style={styles.semibold}>
               {t('Start focus')}
             </ThemedText>
-            <ThemedText variant="caption" color="accentContrastMuted" numberOfLines={1}>
+            <ThemedText variant="caption" color="accentHeroMuted" numberOfLines={1}>
               {t('Timer for {{0}} or Pomodoro', formatMinutes(defaultFocusMinutes))}
             </ThemedText>
           </View>
