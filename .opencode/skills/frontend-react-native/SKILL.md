@@ -1,61 +1,53 @@
 ---
 name: frontend-react-native
-description: Правила мобильной разработки Personal Progress System на React Native / Expo / TypeScript. Используй при работе в apps/mobile — экраны, навигация, запросы, состояние, компоненты. Триггеры — Expo Router, TanStack Query, Zustand, React Hook Form, Zod, mobile UI.
+description: Правила мобильной разработки Personal Progress System на React Native / Expo / TypeScript. Используй при работе в apps/mobile — экраны, навигация, запросы, состояние, компоненты.
 ---
 
 # Frontend — React Native / Expo
 
-Спецификация: `docs/product/personal-progress-system-spec.md`, разделы 13, 16.1, 22.2.
+Спецификация: `docs/product/personal-progress-system-spec.md` (§0.5–§0.7, §12–§15).
 
 ## Стек
 
 ```text
-React Native + Expo
+React Native 0.86 + Expo SDK 57
 TypeScript
 Expo Router
-TanStack Query
-Zustand
-React Hook Form
-Zod
-Expo SecureStore
-SVG / Skia при необходимости
+TanStack Query (данные из локальной SQLite)
+Zustand (настройки UI: тема, язык)
+React Hook Form + Zod
+Expo SQLite + Expo SecureStore
+react-native-android-widget
 ```
 
 ## Правила
 
-1. **TypeScript** — строгая типизация, без `any` без необходимости.
-2. **Feature-based структура:**
+1. **Строгий TypeScript** — без `any` и `@ts-ignore`.
+2. **Feature-based структура (`apps/mobile/src/`):**
    ```text
-   app/
-   components/
-   features/   (today, progress, analytics, goals, tracking)
-   lib/
-   api/
-   hooks/
-   store/
-   theme/
-   assets/
+   app/          # маршруты Expo Router: (tabs), (modals), onboarding
+   components/   # ui/ и design/ примитивы дизайн-системы PP2
+   features/     # today, planning, habits, goals, tracking, history, progress, analytics, recovery, ai, backup, profile
+   local-data/   # порты, SQLite/in-memory адаптеры, миграции, Momentum, аналитика, AI, бэкапы
+   widgets/      # Android-виджет «Сегодня» 4×2
+   lib/          # i18n, translations.ts, date, haptics
+   store/        # Zustand (theme, locale)
+   theme/        # токены Personal Progress 2
    ```
-3. **Серверные данные — TanStack Query**, локальное UI-состояние — Zustand.
-   Не дублировать серверный кэш в Zustand.
-4. **Формы** — React Hook Form + Zod.
-5. **Токены** — SecureStore; никогда не логировать токены и health-данные.
-6. **Навигация** — максимум 4–5 табов: Today, Progress, Analytics, Goals, Profile.
-7. **Веса/конфиг Momentum и формулы не хардкодить в mobile** — получать с backend.
-8. **Каждый экран отвечает на один главный вопрос** (см. skill `ui-design`).
-9. **Состояния экранов:** loading / error / empty / success обязательны.
-10. **Expo SDK** — актуальная стабильная версия на момент bootstrap; development
-    build для native-кода (Expo Modules API), не Expo Go.
-11. **AI-proposals (v3.0):** UI показывает предложение компактно и редактируемо,
-    с кнопками Create/Edit (accept/edit/reject); пользователь может менять
-    отдельные поля без перезапуска flow (§46.6). Никаких применённых изменений
-    до подтверждения.
+3. **Нет сетевого API для продуктовых данных** (ADR-010, проверяется `accountless-architecture.test.ts`).
+   Единственный `fetch` — за портом `src/local-data/ai/model.ts`.
+4. **Навигация** — 5 кнопок нижней панели: Сегодня · Статистика · «+» · Календарь · Прогресс;
+   Треки (`/goals`) и Профиль (`/profile`) — скрытые маршруты.
+5. **Локализация:** все строки через `t('…')`, переводы в `src/lib/translations.ts` (проверяется тестом).
+6. **AI-предложения:** показываются редактируемо с явным подтверждением/отклонением;
+   до нажатия «Применить» данные не меняются.
+7. **Состояния экранов:** loading / error / empty / success обязательны; проверка на 412 и 320 px в светлой и тёмной темах.
 
 ## Проверки перед завершением
 
 ```text
 npm run lint
-npm test (когда настроено)
-визуальная проверка через Expo MCP для UI-изменений
-loading/error/empty states реализованы
+npm run typecheck
+npm test
+npx expo export --platform web --output-dir dist-web (при UI-изменениях)
 ```

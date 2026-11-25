@@ -1,26 +1,25 @@
 ---
 name: ui-design
-description: Правила UI/UX и дизайн-системы Personal Progress System. Используй при создании или изменении экранов, компонентов, стилей, токенов, графиков, пустых состояний и при работе с Figma. Триггеры — дизайн, дизайн-токены, компонент, экран, heatmap, карточка, кнопка.
+description: Правила UI/UX и дизайн-системы Personal Progress 2. Используй при создании или изменении экранов, компонентов, стилей, токенов, графиков и пустых состояний.
 ---
 
-# UI Design
+# UI Design — Personal Progress 2
 
-Спецификация: `docs/product/personal-progress-system-spec.md`, разделы 12–15, 36.
+Спецификация: `docs/product/personal-progress-system-spec.md` (§0.7, §12–§15, §36).
 
 ## Философия
 
-UI передаёт: **progress, direction, clarity, calmness**.
+UI передаёт: **progress, direction, clarity, calmness**. Компактная плотность,
+никакого дублирования («Nothing twice»).
 
 Запрещено:
 
 ```text
 случайные purple/blue градиенты
-гигантские скруглённые карточки без смысла
-dashboard из 12 карточек
-лишняя геймификация
-визуально шумные графики
-дублирование информации
-типовой «AI-generated productivity» вид
+визуально шумные графики и лишняя геймификация
+красный цвет и «0 дней» для стрика / пропусков
+raw hex-цвета в экранах (только семантические токены src/theme/)
+эмодзи вместо векторных иконок
 ```
 
 ## Главный принцип
@@ -28,62 +27,27 @@ dashboard из 12 карточек
 **Каждый экран отвечает на один главный вопрос:**
 
 ```text
-Today      → What should I do now?
-Progress   → How far have I come?
-Analytics  → Why do I perform like this?
-History    → What have I actually done?
-Goals      → What am I moving toward?
-Profile    → How does the system work?
+Сегодня     → Что я делаю сейчас и какой план на день?
+Статистика  → Как прошла неделя и когда мой ритм устойчивее?
++           → Быстро начать фокус, записать работу или добавить элемент
+Календарь   → Как распределены блоки по дню и неделе?
+Прогресс    → Что я уже накопил за 3 / 6 / 12 месяцев?
+Треки       → К каким направлениям я двигаюсь?
+Профиль     → Как настроена моя система и данные?
 ```
 
-## Дизайн-система
+## Дизайн-система PP2 (`apps/mobile/src/theme/`)
 
-До экранов создаются токены (раздел 14):
+- Семантические цвета (`colors.ts`) + палитра из 8 цветов треков без синего (`track-colors.ts`) + токены стрика.
+- Типографика (`typography.ts`): `score`, `metric`, `title`, `headline`, `section`, `body`, `label`, `small`, `caption`, `micro`, `code`.
+- Отступы и размеры (`spacing.ts`), кнопки (`lg`/`md`/`sm` с `hitSlop` до 44 px), `SectionHeader`, `TrackTag`, `MomentumCard`, `AdaptiveTabBar`.
+- Контраст текста ≥ 4.5:1 в светлой и тёмной темах (проверяется `tokens.test.ts`).
 
-```text
-Color tokens (semantic names): background.primary, text.secondary,
-accent.primary, status.success, momentum.low/medium/high, …
-Typography scale
-Spacing scale
-Radius tokens
-Shadow/elevation rules
-Icon rules
-Button variants
-Input states
-Card rules
-Chart rules
-Empty / Loading / Error states
-```
-
-Запрещено раскидывать raw hex-значения по компонентам. Только семантические токены.
-
-## Обязательные состояния
-
-Для каждого экрана/компонента: loading, error, empty, success.
-Базовые требования accessibility.
-
-## Figma workflow (spec §15)
+## Обязательные проверки UI
 
 ```text
-Product requirement → Figma design → Design system → Figma MCP →
-React Native implementation → Expo MCP visual verification
-```
-
-Figma — source of truth для крупных UI-изменений. Если Figma MCP недоступен в
-OpenCode — Figma остаётся ручным источником дизайна, не форсировать интеграцию.
-
-## Contribution graph
-
-Heatmap (раздел 12): intensity может отражать Momentum или work effort —
-выбранная метрика должна быть **явно подписана**. Tap по дню показывает
-Momentum, focused work, tasks, sleep, workout.
-
-## Definition of Done для UI (spec §36)
-
-```text
-соответствует утверждённому Figma-дизайну
-работает на целевых размерах экрана
-выполнена визуальная проверка
-проверены базовые accessibility-требования
-loading/error/empty states обработаны
+[ ] loading / error / empty / success состояния обработаны
+[ ] вёрстка проверена на 412 px и 320 px в светлой и тёмной темах
+[ ] все строки через t('…') и есть русский перевод
+[ ] проверены базовые accessibilityRole / accessibilityLabel
 ```

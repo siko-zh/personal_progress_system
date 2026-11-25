@@ -181,9 +181,9 @@ export function AnalyticsScreen() {
             <ThemedText variant="title">{t("Patterns need lived evidence.")}</ThemedText>
             <ThemedText variant="body" color="textSecondary">{t("Focused sessions, completed habits and skips will reveal your working rhythm here.")}</ThemedText>
             <View style={styles.learningRows}>
-              {[t("Strongest days"), t("Productive hours"), t("Common friction")].map((label) => (
-                <View key={label} style={[styles.learningRow, { borderBottomColor: theme.colors.separator }]}>
-                  <ThemedText variant="body">{t(label)}</ThemedText>
+              {["Strongest days", "Productive hours", "Common friction"].map((key) => (
+                <View key={key} style={[styles.learningRow, { borderBottomColor: theme.colors.separator }]}>
+                  <ThemedText variant="body">{t(key)}</ThemedText>
                   <ThemedText variant="caption" color="textTertiary">{t("waiting for evidence")}</ThemedText>
                 </View>
               ))}

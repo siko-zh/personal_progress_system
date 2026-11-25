@@ -16,7 +16,6 @@ import { hapticSuccess } from '@/lib/haptics';
 import type { TrackColorKey } from '@/local-data/track-colors';
 import { isoDayOfWeek, localDateOf, localTimeOf, timeOfDay } from '@/local-data/time';
 import { useLocaleStore, localeTag } from '@/store/locale';
-import type { StartSessionTarget } from '@/features/today/use-today';
 import { habitTargetMeta } from '@/features/habits/target-label';
 import { trackColors } from '@/theme/track-color';
 import { getPlanningCopy } from './copy';
@@ -650,7 +649,7 @@ function WeekOverview({
   );
 }
 
-export function PlanningView({ onStart: _onStart }: { onStart?: (target: StartSessionTarget) => void }) {
+export function PlanningView() {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const theme = useTheme();

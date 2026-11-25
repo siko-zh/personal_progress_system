@@ -1,63 +1,41 @@
 ---
 name: project-architecture
-description: Архитектурные правила монорепозитория Personal Progress System. Используй при добавлении модулей, сервисов, инфраструктуры, зависимостей, при ревью структуры кода и перед любым архитектурным изменением. Триггеры — modular monolith, Kafka, микросервисы, package structure.
+description: Архитектурные правила репозитория Personal Progress System. Используй при добавлении модулей, слоёв, зависимостей, при ревью структуры кода и перед любым архитектурным изменением.
 ---
 
 # Project Architecture
 
-Спецификация: `docs/product/personal-progress-system-spec.md`, разделы 17, 29, 43.
+Спецификация: `docs/product/personal-progress-system-spec.md`, `docs/architecture/adr-010-local-first-no-accounts.md`.
 
 ## Базовые решения
 
-- **ADR-001: Modular monolith.** Микросервисы не вводить. Причины: один
-  product/domain, низкий трафик, простота разработки, тестирования и деплоя.
-- **ADR-002: PostgreSQL — source of truth.** Redis — только cache / rate limiting /
-  временное состояние / idempotency. Redis никогда не source of truth для прогресса.
-- **ADR-004: Аналитика начинается rule-based / SQL-first.** Без ML.
-- **ADR-006: Railway — первая production-платформа.**
+- **ADR-010: Accountless local-first.** Единственное рабочее приложение — `apps/mobile`
+  (Expo / React Native / TypeScript). Источник истины — локальная SQLite (`pps.db`) на
+  устройстве. Аккаунтов, паролей, JWT, серверной БД и облачной синхронизации нет.
+- **ADR-003: Momentum ≠ Streak ≠ Historical Progress.**
+- **ADR-004: Аналитика rule-based / SQL-first.** Без ML.
+
+## Слои `apps/mobile`
+
+```text
+Expo Router screen (src/app/)
+  ↓
+Feature screen & hooks (src/features/<domain>/)
+  ↓
+Read models & deterministic domain logic (*-read-model.ts, src/local-data/)
+  ↓
+Repository ports (planning.ts, tracking.ts, workspace.ts)
+  ↓
+SQLite adapter (expo-sqlite) / in-memory adapter (tests)
+```
 
 ## Правила
 
-1. Не вводить микросервисы без обоснования.
-2. Не вводить Kafka без реального event-driven сценария (MVP — application-level
-   abstraction событий без Kafka).
-3. Не переносить бизнес-логику в контроллеры.
-4. Не дублировать доменные правила между модулями.
-5. Изучать существующую архитектуру до изменений.
-6. Не добавлять зависимости без обоснования.
-7. Не создавать shared-пакет только потому, что монорепозиторий это позволяет —
-   только при реальном дублировании.
-8. **AI-провайдер — только за портом** (spec v3.0 §55): domain/application
-   потребляют валидированные структуры; provider-специфичные вызовы не
-   попадают в domain-сервисы. Календарная арифметика, recurrence и проверка
-   конфликтов — детерминированный код, не модель (§50.1).
-
-## Структура пакетов backend
-
-```text
-com.sikich.pps
-├── identity      (auth, user)
-├── planning      (goal, area, task, schedule)
-├── tracking      (worksession, habit, dailystate, skipreason)
-├── progress      (momentum, streak)
-├── analytics     (weeklyreport, pattern, baseline)
-├── integrations  (health)
-├── notifications
-└── shared        (error, security, time, events)
-```
-
-## Слои
-
-```text
-Controller → Application Service → Domain / business logic → Repository → PostgreSQL
-```
-
-## Инфраструктурный критерий
-
-Каждая инфраструктурная технология должна решать конкретную задачу (spec §1.10).
-Если задачу решает PostgreSQL — не добавлять Redis/Kafka/ML.
-
-## Порядок бэклога
-
-Backlog последовательный (spec §35). Не перескакивать к Kafka/health-интеграции,
-пока tracking и analytics не стабильны.
+1. Не класть SQL и бизнес-правила в React-компоненты и маршруты.
+2. Не дублировать доменные расчёты между экранами — выносить в `src/local-data/` или `*-read-model.ts`.
+3. Все мутации данных должны обновлять UI и Android-виджет через `invalidateLocalQueries` / `refreshWidgets`.
+4. **AI-провайдер — только за портом** (`src/local-data/ai/model.ts`, spec §55):
+   ключ владельца в SecureStore (BYOK) или опциональный stateless relay (`docs/api/ai-relay.md`).
+   Календарная арифметика, recurrence и проверка конфликтов — только детерминированный код (§50.1).
+5. Не добавлять серверную инфраструктуру, Kafka, Redis или ML без явной задачи (spec §1.10).
+6. Не добавлять зависимости без обоснования и проверки совместимости с Expo SDK 57.

@@ -1,68 +1,48 @@
 ---
 name: testing
-description: Стратегия тестирования Personal Progress System. Используй при написании и запуске тестов, добавлении фич, регрессиях Momentum/аналитики, проверке timezone-границ и ownership. Триггеры — unit test, integration test, JUnit, Testcontainers, тест, coverage.
+description: Стратегия тестирования Personal Progress System (`apps/mobile`). Используй при написании и запуске тестов, добавлении фич, регрессиях Momentum/стриков/аналитики и проверке границ часовых поясов.
 ---
 
 # Testing
 
-Спецификация: `docs/product/personal-progress-system-spec.md`, разделы 25.5, 36, 41.
+Спецификация: `docs/product/personal-progress-system-spec.md` (§25.5, §36, §41).
 
 ## Принцип завершения задачи
 
-Задача не выполнена, если падает build, падают тесты, остались lint/static errors
-или не выполнены acceptance criteria (spec §25.5).
+Задача не выполнена, если падают `npm run lint`, `npm run typecheck`, `npm test`
+или `expo export`, либо не выполнены acceptance criteria.
 
-## Backend
-
-```text
-Unit              — доменные расчёты
-Integration       — репозитории / API
-API/controller    — контракты и валидация
-Security          — авторизация и ownership
-```
-
-Приоритетные тесты:
+## Уровни тестов в `apps/mobile`
 
 ```text
-Momentum formula
-Streak transitions
-Recovery activation
-Daily timezone boundaries
-Weekly aggregation
-X→Y sample suppression
-User ownership
+Domain unit        — Momentum, стрик по треку, аналитика, planning-engine, time/DST
+SQLite integration — миграции (migrations.test.ts), SQLite-репозитории (node:sqlite), бэкапы
+Screen / UI tests  — Jest + React Native Testing Library (EN/RU, пустые/ошибочные состояния)
+Boundary tests     — accountless-architecture.test.ts, translations-coverage.test.ts, tokens.test.ts
+Visual QA          — expo export --platform web + проверка 412 и 320 px, светлая/тёмная темы
 ```
 
-## Mobile
+## Приоритетные регрессии
 
-```text
-component tests где полезно
-navigation tests
-state tests
-critical interaction tests
-Expo visual verification
-```
-
-## End-to-end (минимум)
-
-Критический путь:
-
-```text
-register → create goal → create task → run session → complete session
-→ Momentum updates → weekly report reflects session
-```
+- формула Momentum и переходы стрика по треку;
+- активация Recovery;
+- границы суток и переходы DST в `workspace.timezone`;
+- обратная совместимость бэкапов (v4–v7) и целостность SHA-256;
+- детерминированная валидация AI-предложений;
+- отсутствие непереведённых строк `t(...)`.
 
 ## Правила
 
-1. Тест проверяет поведение, а не реализацию.
-2. Для формул (Momentum, streak, recovery, analytics) — регрессионные тесты обязательны.
-3. Новый баг → сначала/вместе с фиксом добавляется regression test.
-4. Не тестировать приватные детали; тестировать границы модуля.
-5. Тестовые данные — без реальных персональных/health-данных.
+1. Тест проверяет поведение, а не детали реализации.
+2. Каждый исправленный баг сопровождается регрессионным тестом.
+3. **RNTL 14 + React 19:** один `render` на тест (не использовать `rerender`).
+4. Тестировать на обоих адаптерах (`sqlite` и `in-memory`), когда меняется логика репозитория.
 
-## Команды
+## Команды (`apps/mobile`)
 
 ```text
-Backend: mvn test   (или ./mvnw test)
-Mobile:  npm test
+npm run lint
+npm run typecheck
+npm test -- --watchAll=false
+npx expo export --platform web --output-dir dist-web
 ```

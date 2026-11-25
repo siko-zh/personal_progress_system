@@ -1,6 +1,6 @@
 # AGENTS.md — инструкции для AI-агента
 
-Проект: **Personal Progress System**. Рабочая директория — корень монорепозитория.
+Проект: **Personal Progress System**. Рабочая директория — корень репозитория.
 
 ## 0. Главное правило
 
@@ -33,14 +33,15 @@ docs/product/personal-progress-system-spec.md
 2. Не менять продуктовые инварианты молча.
 3. Предпочитать минимальные изменения.
 4. Изучать существующий код до редактирования.
-5. Запускать релевантные тесты.
+5. Запускать релевантные тесты, lint и typecheck.
 6. Делать маленькие семантические коммиты.
 7. Объяснять архитектурные изменения до их внесения.
 8. Не добавлять зависимости без обоснования.
-9. Использовать Context7, когда поведение внешнего API/фреймворка неясно —
-   не изобретать API.
-10. Использовать Expo MCP для визуальной проверки mobile UI.
-11. Использовать Figma как design source of truth для крупных UI-изменений.
+9. Использовать Context7 / официальную документацию Expo, когда поведение API
+   неясно — не изобретать API.
+10. Проверять визуальные изменения через web export / скриншоты (412 и 320 px,
+    светлая и тёмная темы) или Expo MCP, если он доступен.
+11. Для UI Personal Progress 2 сверяться с дизайн-системой и макетами PP2 (spec §0.7).
 12. Запрашивать явное разрешение перед деструктивными или архитектурными
     изменениями (см. §4).
 
@@ -54,7 +55,8 @@ READ → PLAN → IMPLEMENT → TEST → REVIEW → COMMIT
 - Задача не считается выполненной, если: build падает, тесты падают, остались
   явные lint/static errors или не выполнены acceptance criteria.
 - Формат коммитов: `feat(scope): …`, `fix(scope): …`, `chore(scope): …`.
-  Scope соответствует модулю (`auth`, `tracking`, `progress`, `analytics`, …).
+  Scope соответствует модулю (`today`, `planning`, `tracking`, `progress`,
+  `analytics`, `goals`, `habits`, `backup`, `ai`, `ui`, `docs`, …).
 - Один коммит на завершённую задачу из `docs/architecture/backlog.md`; статус
   задачи и её acceptance criteria обновляются в том же коммите.
 - Push после каждого коммита. Крупная задача дробится на промежуточные
@@ -76,7 +78,7 @@ READ → PLAN → IMPLEMENT → TEST → REVIEW → COMMIT
 Требует явного подтверждения пользователя:
 
 ```text
-деструктивные операции с production БД
+деструктивные операции с данными пользователя
 force push
 удаление важных файлов с неясным намерением
 переписывание архитектуры
@@ -88,50 +90,54 @@ force push
 
 ## 5. Ключевые технические ограничения
 
-- Backend: Java 25, Spring Boot, модульный монолит; бизнес-логика не в контроллерах.
-- Mobile: TypeScript, Expo, Expo Router, TanStack Query, Zustand.
-- DB: только через Flyway-миграции; UTC для хранения, timezone пользователя для
-  дневных границ.
-- Аналитика: без ML; подавлять малые выборки; correlation ≠ causation.
-- Momentum: формула определяется только в `docs/analytics/momentum-spec.md`,
+- **Accountless local-first (ADR-010):** единственное рабочее приложение —
+  `apps/mobile` (TypeScript, Expo SDK 57, Expo Router, TanStack Query, Zustand,
+  `expo-sqlite`). Аккаунтов, паролей, JWT и облачной синхронизации нет.
+- **БД и бэкапы:** только версионируемые транзакционные миграции в
+  `apps/mobile/src/local-data/migrations.ts` + поддержка старых копий в
+  `apps/mobile/src/local-data/backup/schema.ts`. UTC для хранения, timezone
+  пользователя (`workspace.timezone`) для дневных границ.
+- **Бизнес-логика не в экранах:** доменные расчёты и валидация — в
+  `src/local-data/` и `*-read-model.ts`.
+- **Локализация:** все тексты интерфейса через `t('…')` с русским переводом в
+  `src/lib/translations.ts` (проверяется тестом).
+- **Аналитика:** без ML; подавлять малые выборки; correlation ≠ causation.
+- **Momentum:** формула определяется только в `docs/analytics/momentum-spec.md`,
   не изобретается в коде.
-- AI (spec v3.0): провайдер — за портом; AI предлагает, backend детерминированно
-  валидирует, пользователь подтверждает; календарная арифметика, recurrence и
-  конфликты — только детерминированный код.
-- Не добавлять Kafka/Redis/ML без конкретной задачи (spec §1.10).
+- **AI (spec v3.0–v3.3):** провайдер — за портом (`src/local-data/ai/model.ts`,
+  ключ владельца в SecureStore или stateless relay); AI предлагает, локальный
+  детерминированный код валидирует, пользователь подтверждает; календарная
+  арифметика, recurrence и конфликты — только детерминированный код.
+- Не добавлять лишнюю инфраструктуру (Kafka, Redis, ML, серверные БД) без
+  конкретной задачи (spec §1.10).
 
 ## 6. Проверки перед завершением
 
-- Backend: `mvn test` (когда появится `services/backend`) + сборка.
-- Mobile: `npm test` / `npm run lint` (когда появится `apps/mobile`).
+- `apps/mobile`: `npm run lint`, `npm run typecheck` (`npx tsc --noEmit`),
+  `npm test` (Jest + `node:sqlite`), при UI-изменениях — `npx expo export --platform web`.
+- В тестах RNTL 14 + React 19 — один `render` на тест (не использовать `rerender`).
 - Обязательно проверять `git diff` перед коммитом.
 
 ## 7. Команды проекта
 
 ```text
-Backend:  services/backend, ./mvnw test / ./mvnw verify
-Mobile:   apps/mobile, npm run lint / npx tsc --noEmit / npm test
-Docker:   docker compose up -d postgres redis
+Mobile:   apps/mobile → npm run lint / npm run typecheck / npm test
+Web QA:   apps/mobile → npx expo export --platform web --output-dir dist-web
+APK:      apps/mobile → npx eas-cli build -p android --profile preview
 CI:       gh run list / gh run watch (gh авторизован)
-```
-
-Локальный запуск backend с БД (переменные из корневого `.env`):
-
-```bash
-set -a && . ./.env && set +a
-cd services/backend && ./mvnw spring-boot:run
 ```
 
 ## 8. План задач
 
-Актуальный детальный бэклог со статусами и acceptance criteria:
+Актуальный бэклог со статусами и acceptance criteria:
 
 ```text
 docs/architecture/backlog.md
 ```
 
 - Одна задача за раз; перед началом отметить `[~]`, после — `[x]`.
-- Открытые продуктовые вопросы фиксировать в секции «Журнал решений» бэклога.
+- Открытые продуктовые вопросы и решения владельца фиксировать в секции
+  «Журнал решений» бэклога.
 
 ## 9. Режим работы
 

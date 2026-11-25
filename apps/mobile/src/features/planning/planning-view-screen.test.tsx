@@ -27,7 +27,7 @@ async function renderPlanningView(reveal = jest.fn()) {
       <CalendarScrollContext.Provider value={{ reveal }}>{children}</CalendarScrollContext.Provider>
     </QueryClientProvider>
   );
-  return { ...(await render(<PlanningView onStart={jest.fn()} />, { wrapper })), client };
+  return { ...(await render(<PlanningView />, { wrapper })), client };
 }
 
 /** Drags a block by `translationY` after the long press lifted it. */

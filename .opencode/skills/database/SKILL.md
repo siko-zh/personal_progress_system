@@ -1,52 +1,34 @@
 ---
 name: database
-description: Правила работы с PostgreSQL и Flyway в Personal Progress System. Используй при создании миграций, таблиц, индексов, изменении схемы, работе с timezone и JSONB. Триггеры — Flyway, migration, schema, index, SQL, timezone.
+description: Правила работы с локальной SQLite, миграциями и резервным копированием в Personal Progress System. Используй при изменении схемы, миграций, репозиториев, формата бэкапа и часовых поясов.
 ---
 
-# Database — PostgreSQL + Flyway
+# Database — Local SQLite & Backups
 
-Спецификация: `docs/product/personal-progress-system-spec.md`, разделы 16.3, 20, 39, 40.
+Спецификация: `docs/architecture/adr-010-local-first-no-accounts.md`, `docs/architecture/local-backup-format.md`, `docs/product/personal-progress-system-spec.md` §39.
 
 ## Правила
 
-1. **Только Flyway.** Все изменения схемы — через миграции вида
-   `V<номер>__<описание>.sql`. Никогда не менять production-схему вручную.
-2. **PostgreSQL — source of truth.** Redis не хранит важный прогресс.
-3. **JSONB — только когда решает реальную интеграционную задачу** (например,
-   нормализованные/raw метаданные внешних систем). Не злоупотреблять.
-4. **Индексы — на основе реальных запросов**, а не заранее «на всякий случай».
-   Кандидаты:
-   ```text
-   (user_id, local_date)
-   (user_id, started_at)
-   (user_id, area_id)
-   (user_id, status)
-   ```
-5. **UTC при хранении, timezone пользователя — для дневных границ.**
-   Никогда не предполагать, что серверная таймзона = таймзона пользователя.
-6. **Приватность.** Хранить только данные с продуктовой целью; health-данные —
-   least-privilege; raw payloads — с ограниченным retention, access control,
-   hash/version для дедупликации.
-7. **Именование миграций:**
-
-   ```text
-   V1__create_users.sql
-   V2__create_goals.sql
-   V3__create_areas.sql
-   V4__create_tasks.sql
-   V5__create_work_sessions.sql
-   V6__create_habits.sql
-   V7__create_momentum.sql
-   V8__create_health_records.sql
-   V9__create_domain_events.sql
-   ```
+1. **Только версионируемые миграции** в `apps/mobile/src/local-data/migrations.ts`
+   (`LOCAL_SCHEMA_VERSION`). Каждая миграция применяется один раз в транзакции.
+   Уже применённые миграции не редактируются задним числом.
+2. **Обратная совместимость бэкапов обязательна.** При добавлении новой миграции
+   обновляй `apps/mobile/src/local-data/backup/schema.ts` и `service.ts` так,
+   чтобы старые JSON-бэкапы безопасно обновлялись при восстановлении, а новые
+   проходили round-trip с SHA-256 проверкой.
+3. **Паритет адаптеров:** изменения в `sqlite-*-repository.ts` должны
+   соответствовать `in-memory-*-repository.ts` и валидации (`planning-validation.ts`,
+   `tracking-state.ts`).
+4. **UTC при хранении, `workspace.timezone` — для дневных границ** (`src/local-data/time.ts`).
+   Никогда не использовать системную таймзону устройства для расчётов дней и недель.
+5. **Параметризованный SQL** — никаких строковых подстановок значений; `PRAGMA foreign_keys = ON`.
 
 ## Checklist для миграции
 
 ```text
-[ ] миграция добавлена, не редактирует уже применённую
-[ ] FK и constraints продуманы
-[ ] индексы соответствуют запросам фичи
-[ ] timestamps в UTC
-[ ] DTO/entity соответствуют новой схеме
+[ ] добавлена новая версия в migrations.ts, старые не изменены
+[ ] CHECK / FK / индексы продуманы
+[ ] тест миграции на настоящей SQLite (migrations.test.ts)
+[ ] обновлены backup/schema.ts, local-backup-format.md и backup/service.test.ts
+[ ] timestamps в UTC, даты — YYYY-MM-DD в timezone профиля
 ```

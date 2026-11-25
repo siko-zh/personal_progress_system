@@ -41,7 +41,7 @@ npm start
 | Mobile          | React Native, Expo, TypeScript, Expo Router, TanStack Query, Zustand       |
 | Product storage | Device-local SQLite, versioned migrations, repository ports/adapters       |
 | Optional AI     | Owner's own key in device SecureStore (direct, OpenAI-compatible) or a stateless relay |
-| Legacy only     | Retained Java 25 / Spring / PostgreSQL source, optional manual maintenance |
+| Widget          | `react-native-android-widget` («Сегодня» 4×2 для Android, EAS Build APK)   |
 | CI              | Mobile lint, TypeScript, tests, web + Android/iOS JS exports                |
 
 ## Структура репозитория
@@ -50,17 +50,12 @@ npm start
 personal-progress-system/
 ├── apps/
 │   └── mobile/             # Expo / React Native приложение
-├── services/
-│   └── backend/            # retained transitional legacy, not mobile runtime
 ├── docs/
 │   ├── product/            # спецификация — source of truth
-│   ├── architecture/       # ADR и схемы
-│   ├── api/                # OpenAPI / описание контрактов
+│   ├── architecture/       # бэклог, архив, ADR, формат бэкапа, ход PP2
+│   ├── api/                # контракт опционального stateless AI-relay
 │   ├── analytics/          # momentum-spec, формулы, паттерны
-│   └── ui/                 # дизайн-система, описания экранов
-├── infra/
-│   ├── docker/             # docker-compose, Dockerfile-и
-│   └── railway/            # legacy deployment guidance, optional
+│   └── qa/                 # актуальные скриншоты PP2 и чек-лист release QA
 ├── .opencode/
 │   └── skills/             # проектные skills для AI-агента
 ├── AGENTS.md               # инструкции для AI-агента
@@ -77,28 +72,20 @@ personal-progress-system/
 - Аналитика сначала rule-based / SQL-first, без ML (ADR-004).
 - Каждая инфраструктурная технология должна иметь конкретную задачу (spec §1.10).
 
-## План и legacy
+## План и ИИ
 
 Актуальные статусы и acceptance criteria находятся только в
-[`docs/architecture/backlog.md`](docs/architecture/backlog.md).
-Local-first этапы LF001–LF009, UX-аудиты и редизайн Personal Progress 2
-(DS200–DS207) реализованы; далее — стрики по трекам (STR001–STR003) и
+[`docs/architecture/backlog.md`](docs/architecture/backlog.md) (завершённая
+история фаз вынесена в [`docs/architecture/backlog-archive.md`](docs/architecture/backlog-archive.md)).
+Local-first этапы, UX-аудиты и редизайн Personal Progress 2 (DS200–DS207)
+реализованы; далее — фикс найденных багов, стрики по трекам (STR001–STR003) и
 приёмка на Android (DS2QA, LF010).
 
-Старый backend сохранён для истории и обслуживания, не используется mobile.
-Его проверки запускаются отдельно через `Legacy backend (manual only)` в Actions.
-Compose-сервисы имеют профиль `legacy`: для намеренного legacy запуска настройте
-root `.env` по `services/backend/.env.example` и используйте
-`docker compose --profile legacy up -d`. Railway deployment не является
-обязательным. Существующие БД, контейнеры и deployments не удаляются.
-
 ИИ необязателен: свой ключ вводится на телефоне в «Профиль → ИИ-помощник»
-(решение AIK001), relay — [`docs/api/ai-relay.md`](docs/api/ai-relay.md).
+(решение AIK001), контракт опционального relay — [`docs/api/ai-relay.md`](docs/api/ai-relay.md).
 Без ИИ все ручные функции доступны offline.
 
 ## Работа с AI-агентом
 
-- Инструкции агента: [`AGENTS.md`](AGENTS.md)
-- Детальный план задач: [`docs/architecture/backlog.md`](docs/architecture/backlog.md)
-- Проектные skills: [`.opencode/skills/`](.opencode/skills/)
-- Режим работы — одна задача за раз (spec §25.3), цикл READ → PLAN → IMPLEMENT → TEST → REVIEW → COMMIT.
+Инструкции и правила работы агента — в [`AGENTS.md`](AGENTS.md).
+Проектные skills — в `.opencode/skills/`.

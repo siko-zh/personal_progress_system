@@ -1362,9 +1362,9 @@ React Native implementation
 Expo MCP visual verification
 ```
 
-Use Figma MCP for design context and code/component mapping where useful. Official Figma documentation supports extracting design context, generating code from selected frames, creating/updating native Figma content and Code Connect mappings. citeturn269525search0turn269525search14
+Use Figma MCP for design context and code/component mapping where useful. Official Figma documentation supports extracting design context, generating code from selected frames, creating/updating native Figma content and Code Connect mappings.
 
-Important: Figma MCP availability depends on the supported client list. Verify OpenCode compatibility at implementation time; if direct Figma MCP support is unavailable, keep Figma as the manual design source of truth rather than forcing an unsupported integration. citeturn269525search1
+Important: Figma MCP availability depends on the supported client list. Verify OpenCode compatibility at implementation time; if direct Figma MCP support is unavailable, keep Figma as the manual design source of truth rather than forcing an unsupported integration.
 
 ---
 
@@ -1767,9 +1767,9 @@ Use **OpenCode** as the coding agent.
 
 DeepSeek is the default low-cost coding model.
 
-DeepSeek officially documents OpenCode integration and current OpenCode setup. citeturn269525search13
+DeepSeek officially documents OpenCode integration and current OpenCode setup.
 
-Current DeepSeek pricing should be checked at implementation time because prices can change; the official pricing documentation should be treated as the source of truth. citeturn269525search6
+Current DeepSeek pricing should be checked at implementation time because prices can change; the official pricing documentation should be treated as the source of truth.
 
 ## 25.2. Model strategy
 
@@ -1879,7 +1879,7 @@ Project-local skills:
     └── code-review/
 ```
 
-OpenCode supports project skills under the `.opencode/skills/<name>/SKILL.md` convention. Skills should provide task-specific instructions and should be loaded only when relevant. citeturn269525search15turn269525search5
+OpenCode supports project skills under the `.opencode/skills/<name>/SKILL.md` convention. Skills should provide task-specific instructions and should be loaded only when relevant.
 
 ## 26.1. product-rules
 
@@ -2024,7 +2024,7 @@ tests
 
 # 27. MCP strategy
 
-MCP servers add tools and context to the agent. Too many MCP servers can consume context and reduce reliability, so enable only the ones needed for the current project phase. OpenCode explicitly warns about this trade-off. citeturn269525search5
+MCP servers add tools and context to the agent. Too many MCP servers can consume context and reduce reliability, so enable only the ones needed for the current project phase. OpenCode explicitly warns about this trade-off.
 
 ## 27.1. Context7 — recommended
 
@@ -2061,7 +2061,7 @@ screenshots
 interaction testing
 ```
 
-Expo's official MCP documentation describes autonomous code → screenshot → interaction → verification loops for supported AI tools. citeturn269525search2
+Expo's official MCP documentation describes autonomous code → screenshot → interaction → verification loops for supported AI tools.
 
 ## 27.3. GitHub MCP — useful, but enable deliberately
 
@@ -2076,7 +2076,7 @@ code review workflows
 
 Do not give destructive repository permissions unnecessarily.
 
-OpenCode notes that some MCPs, including GitHub, can consume substantial context, so enable them when needed rather than blindly keeping every tool active. citeturn269525search12
+OpenCode notes that some MCPs, including GitHub, can consume substantial context, so enable them when needed rather than blindly keeping every tool active.
 
 ## 27.4. Figma MCP — recommended for UI phase
 
@@ -2091,7 +2091,7 @@ Code Connect mappings
 selected-frame-to-code workflows
 ```
 
-Use it primarily when designing/implementing UI rather than in every backend session. Official Figma docs describe these capabilities and recommend the remote server for most users, subject to client support. citeturn269525search0turn269525search1
+Use it primarily when designing/implementing UI rather than in every backend session. Official Figma docs describe these capabilities and recommend the remote server for most users, subject to client support.
 
 ## 27.5. Avoid MCP bloat
 

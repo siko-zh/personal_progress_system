@@ -1,12 +1,9 @@
-import { useRouter } from 'expo-router';
 import { useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 // The gesture-aware ScrollView stops scrolling while a block is being dragged.
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { Screen } from '@/components/ui/screen';
-import { useStartSession } from '@/features/today/use-today';
-import { hapticCommit } from '@/lib/haptics';
 import { useTranslation } from '@/lib/i18n';
 import { CalendarScrollContext, type CalendarScroll } from './calendar-scroll';
 import { PlanningView } from './planning-view';
@@ -17,8 +14,6 @@ const REVEAL_MARGIN = 160;
 export function CalendarScreen() {
   "use no memo"; // Copy follows the current language.
   useTranslation();
-  const router = useRouter();
-  const startSession = useStartSession();
   const scrollRef = useRef<ScrollView>(null);
   const contentRef = useRef<View>(null);
   const scroll = useMemo<CalendarScroll>(() => ({
@@ -40,12 +35,7 @@ export function CalendarScreen() {
         keyboardShouldPersistTaps="handled">
         <View ref={contentRef} style={styles.inner}>
           <CalendarScrollContext.Provider value={scroll}>
-            <PlanningView
-              onStart={(target) => {
-                void hapticCommit();
-                startSession.mutate(target, { onSuccess: () => router.push('/session') });
-              }}
-            />
+            <PlanningView />
           </CalendarScrollContext.Provider>
         </View>
       </ScrollView>
