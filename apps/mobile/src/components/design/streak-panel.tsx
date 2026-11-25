@@ -225,7 +225,7 @@ export function StreakPanel({
                 <View
                   style={[
                     styles.dayCell,
-                    { width: theme.size.streakDay, height: theme.size.streakDay, borderRadius: theme.size.streakDay / 2 },
+                    { maxWidth: theme.size.streakDay, borderRadius: theme.radius.full },
                     cellStyle,
                   ]}>
                   {day.state === 'done' ? (
@@ -362,7 +362,7 @@ const styles = StyleSheet.create({
   pip: { width: 14, height: 6 },
   weekStrip: { flexDirection: 'row', gap: 4 },
   dayCol: { flex: 1, alignItems: 'center', gap: 4 },
-  dayCell: { alignItems: 'center', justifyContent: 'center' },
+  dayCell: { width: '100%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
   checkMark: { fontWeight: '700', lineHeight: 16 },
   recentWeeks: { flexDirection: 'row', gap: 4 },
   weekCell: { flex: 1, height: 24, alignItems: 'center', justifyContent: 'center' },

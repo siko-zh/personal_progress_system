@@ -50,6 +50,7 @@ export function WeeklyNormPicker({
                 testID={`weekly-norm-${days}`}
                 style={({ pressed }) => [
                   styles.option,
+                  styles.dayOption,
                   {
                     height: theme.size.controlMd,
                     borderRadius: theme.radius.sm,
@@ -118,7 +119,8 @@ const styles = StyleSheet.create({
   container: { gap: 10 },
   group: { gap: 8 },
   grid: { flexDirection: 'row', gap: 6 },
-  option: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  wideOption: { flex: 0, width: '100%' },
+  option: { alignItems: 'center', justifyContent: 'center' },
+  dayOption: { flex: 1 },
+  wideOption: { width: '100%' },
   optionNum: { fontWeight: '600', fontVariant: ['tabular-nums'] },
 });
