@@ -32,13 +32,12 @@ describe('accountless architecture boundaries', () => {
     // The only credential is the owner's own provider key (decision 2026-10-16).
     expect(relay.match(/Bearer [^`]*/g)).toEqual(['Bearer ${settings.apiKey}']);
   });
-  it('has mobile-only automatic CI and explicitly manual legacy maintenance', () => {
+  it('has mobile-only automatic CI and no legacy backend runtime', () => {
     const ci = fs.readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
-    const legacy = fs.readFileSync(join(root, '.github/workflows/legacy-backend.yml'), 'utf8');
     expect(ci).not.toMatch(/services\/backend|setup-java|docker build|postgres|railway/i);
     expect(ci).toContain('expo export --platform web');
     expect(ci).toContain('expo export --platform android --platform ios');
-    expect(legacy).toContain('workflow_dispatch:');
-    expect(legacy).not.toMatch(/\n\s+push:|\n\s+pull_request:/);
+    expect(fs.existsSync(join(root, 'services', 'backend'))).toBe(false);
+    expect(fs.existsSync(join(root, '.github/workflows/legacy-backend.yml'))).toBe(false);
   });
 });
