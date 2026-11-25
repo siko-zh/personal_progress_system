@@ -81,9 +81,9 @@ describe('Today widget', () => {
     expect(renderWidget.mock.calls[0][0]).toEqual({ light: expect.anything(), dark: expect.anything() });
   });
 
-  it('asks to open the app before onboarding', async () => {
+  it('asks to open the app before onboarding, even when an un-onboarded workspace row exists (FIX002)', async () => {
     useLocaleStore.setState({ locale: 'ru' });
-    await setupTestLocalData({ now: NOW, workspace: false });
+    await setupTestLocalData({ now: NOW, onboarded: false });
     const renderWidget = jest.fn();
 
     await widgetTaskHandler({ widgetInfo, widgetAction: 'WIDGET_UPDATE', renderWidget });
@@ -91,6 +91,35 @@ describe('Today widget', () => {
     expect(renderWidget).toHaveBeenCalledTimes(1);
     const { light } = renderWidget.mock.calls[0][0] as { light: { props: { model: { doneLabel: string } } } };
     expect(light.props.model.doneLabel).toBe('Откройте Personal Progress, чтобы начать.');
+  });
+
+  it('excludes SKIPPED tasks and does not double-count scheduled habits (FIX002)', async () => {
+    const data = await createTestLocalData({ now: NOW });
+    const { planning, tracking } = data.repositories;
+    data.useIds('habit-java', 'task-habit-java', 'task-skipped');
+    await planning.createHabit({
+      title: 'Java',
+      measurementType: 'TIME',
+      frequencyType: 'DAILY',
+      normalTarget: 60,
+      targetUnit: 'MINUTES',
+    });
+    await planning.createTask({
+      title: 'Java',
+      habitId: 'habit-java',
+      scheduledStart: '2026-09-22T15:00:00.000Z',
+      scheduledEnd: '2026-09-22T16:00:00.000Z',
+    });
+    await planning.createTask({ title: 'Skipped chore' });
+    await planning.updateTask('task-skipped', { status: 'SKIPPED', skipReason: 'NO_TIME' });
+    await tracking.upsertHabitEntry({ habitId: 'habit-java', localDate: '2026-09-22', status: 'DONE', value: 60 });
+
+    const model = todayWidgetModel(await loadTodayDashboard(data), 'UTC');
+
+    expect(model.doneLabel).toBe('1 of 1 done');
+    expect(model.items).toEqual([
+      expect.objectContaining({ key: 'task-task-habit-java', title: 'Java', status: 'done' }),
+    ]);
   });
 
   it('stays out of the way where there is no widget module (tests, iOS, web, Expo Go)', async () => {

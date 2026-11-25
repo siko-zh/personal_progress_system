@@ -180,6 +180,14 @@ describe('InMemoryLocalTrackingRepository', () => {
       durationMinutes: 40,
       focusedSeconds: 3 * 60 * 60,
     });
+
+    // A timer forgotten open >24h clamps auto-measured durationMinutes to 1440 instead of failing CHECK (FIX002).
+    const longRun = await fixture(['2026-10-11T08:00:00.000Z', '2026-10-13T10:00:00.000Z']);
+    const forgotten = await longRun.tracking.startSession({});
+    await expect(longRun.tracking.completeSession(forgotten.id, {})).resolves.toMatchObject({
+      durationMinutes: 1440,
+      status: 'COMPLETED',
+    });
   });
 
   it('corrects and deletes logged work; the habit day follows it', async () => {
@@ -188,6 +196,11 @@ describe('InMemoryLocalTrackingRepository', () => {
     const session = await tracking.createManualSession({ habitId: habit.id, startedAt: '2026-10-11T04:00:00.000Z', durationMinutes: 310 });
 
     await tracking.editSession(session.id, { durationMinutes: 31 });
+    expect((await tracking.listSessions())[0]).toMatchObject({
+      startedAt: '2026-10-11T04:00:00.000Z',
+      endedAt: '2026-10-11T04:31:00.000Z',
+      durationMinutes: 31,
+    });
     expect(await tracking.listHabitEntries(habit.id)).toEqual([
       expect.objectContaining({ localDate: '2026-10-11', status: 'MINIMUM', value: 31 }),
     ]);

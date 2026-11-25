@@ -24,7 +24,7 @@ import { MomentumBreakdownView } from '@/features/progress/momentum-breakdown';
 import { trackMinutesOfPlan } from '@/features/today/track-minutes';
 import { TodayPlanningActions } from '@/features/planning/today-planning-actions';
 import { useTheme } from '@/hooks/use-theme';
-import { formatElapsed, useElapsedSeconds } from '@/lib/elapsed';
+import { formatElapsed, formatElapsedAsDuration, useElapsedSeconds } from '@/lib/elapsed';
 import { hapticCommit, hapticSuccess } from '@/lib/haptics';
 import { useNowMs } from '@/lib/now';
 import { useLogHabitEntry, useUndoHabitEntry } from '@/features/habits/use-habits';
@@ -75,7 +75,12 @@ function RunningSessionCard({
       action={{ title: t("Open focus"), onPress: () => router.push('/session'), testID: 'open-session-timer', play: true }}
       secondaryAction={{
         title: t("Finish & record result"),
-        onPress: () => router.push(`/complete?${completeParams}`),
+        onPress: () => {
+          const params = new URLSearchParams(completeParams);
+          params.set('durationLabel', formatElapsedAsDuration(focused));
+          params.set('focusedMinutes', String(Math.min(1440, Math.max(1, Math.floor(focused / 60)))));
+          router.push(`/complete?${params.toString()}`);
+        },
         testID: 'stop-session',
       }}
       time={time}
@@ -339,6 +344,7 @@ export function TodayScreen() {
   const anytimeTasks = data.todayTasks.filter(
     (task) =>
       task.status !== 'COMPLETED' &&
+      task.status !== 'SKIPPED' &&
       !missedIds.has(task.id) &&
       !planIds.has(task.id) &&
       (task.scheduledStart === null || task.status === 'IN_PROGRESS'),

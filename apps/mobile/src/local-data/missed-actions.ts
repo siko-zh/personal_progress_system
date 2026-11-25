@@ -49,6 +49,54 @@ function plannedMinutes(task: LocalTask): number {
 }
 
 /**
+ * Whether a scheduled task or habit block has completed work (a completed
+ * task, a completed session on the task, or a DONE/MINIMUM habit entry or
+ * completed habit session on the scheduled day).
+ */
+export function isScheduledTaskDone(
+  task: LocalTask,
+  scheduledDate: string,
+  sources: Pick<MissedActionSources, 'sessions' | 'entries'>,
+  timezone: string,
+): boolean {
+  if (task.status === 'COMPLETED') return true;
+  if (sources.sessions.some((session) => session.taskId === task.id && session.status === 'COMPLETED')) {
+    return true;
+  }
+  if (!task.habitId) return false;
+  return (
+    sources.entries.some(
+      (entry) =>
+        entry.habitId === task.habitId &&
+        entry.localDate === scheduledDate &&
+        (entry.status === 'DONE' || entry.status === 'MINIMUM'),
+    ) ||
+    sources.sessions.some(
+      (session) =>
+        session.habitId === task.habitId &&
+        session.status === 'COMPLETED' &&
+        localDateOf(session.startedAt, timezone) === scheduledDate,
+    )
+  );
+}
+
+/** Whether a scheduled task or habit block was explicitly skipped. */
+export function isScheduledTaskSkipped(
+  task: LocalTask,
+  scheduledDate: string,
+  sources: Pick<MissedActionSources, 'entries'>,
+): boolean {
+  if (task.status === 'SKIPPED') return true;
+  if (!task.habitId || task.status === 'COMPLETED') return false;
+  return sources.entries.some(
+    (entry) =>
+      entry.habitId === task.habitId &&
+      entry.localDate === scheduledDate &&
+      entry.status === 'SKIPPED',
+  );
+}
+
+/**
  * Work recorded on the action decides, not the clock: a session on the task, or
  * for a habit's planned slot any entry or session of that habit on the planned day.
  */

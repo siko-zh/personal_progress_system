@@ -25,9 +25,20 @@ import {
   type PlanningConstraints,
 } from '@/local-data/planning-engine';
 import { requireWorkspace } from '@/local-data/progress/evidence';
+import { isScheduledTaskDone, isScheduledTaskSkipped } from '@/local-data/missed-actions';
 import { countsAsHabitProgress, habitGoalId } from '@/local-data/progress/activity';
 import { pinnedWeekdays } from '@/local-data/habit-frequency';
-import { addDays, daysBetween, isoDayOfWeek, localDateOf, localTimeOf, minutesOfDay, timeOfDay, zonedDateTimeToUtc } from '@/local-data/time';
+import {
+  addDays,
+  daysBetween,
+  isoDayOfWeek,
+  localDateOf,
+  localTimeOf,
+  minutesOfDay,
+  startOfLocalDay,
+  timeOfDay,
+  zonedDateTimeToUtc,
+} from '@/local-data/time';
 import type { LocalHabitEntry } from '@/local-data/tracking';
 import { loadRecoveryStatus } from '@/features/recovery/recovery-read-model';
 import type {
@@ -184,13 +195,37 @@ export async function loadPlanningCalendar(
   }
   const constraints = await loadConstraints(context);
   const { planning, tracking } = context.repositories;
+  const [entries, sessions, activeHabits, goals, areas] = await Promise.all([
+    tracking.listAllHabitEntries({ from, to }),
+    tracking.listSessionsBetween(
+      startOfLocalDay(from, constraints.timezone),
+      startOfLocalDay(addDays(to, 1), constraints.timezone),
+    ),
+    planning.listHabits({ active: true }),
+    planning.listGoals(),
+    planning.listAreas(),
+  ]);
+  const workSources = { sessions, entries };
   const days: CalendarDayDto[] = [];
-  for (let date = from; date <= to; date = addDays(date, 1)) days.push(day(date, constraints));
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    const built = day(date, constraints);
+    days.push({
+      ...built,
+      scheduledActions: built.scheduledActions.map((task) => {
+        if (task.status === 'COMPLETED' || task.status === 'SKIPPED') return task;
+        if (isScheduledTaskDone(task, date, workSources, constraints.timezone)) {
+          return { ...task, status: 'COMPLETED' as const };
+        }
+        if (isScheduledTaskSkipped(task, date, workSources)) {
+          return { ...task, status: 'SKIPPED' as const };
+        }
+        return task;
+      }),
+    });
+  }
 
-  const entries = await tracking.listAllHabitEntries({ from, to });
-  const habits = newestFirst((await planning.listHabits({ active: true })).filter(needsTimeBlocks));
-  const goals = await planning.listGoals();
-  const areaGoals = new Map((await planning.listAreas()).map((area) => [area.id, area.goalId]));
+  const habits = newestFirst(activeHabits.filter(needsTimeBlocks));
+  const areaGoals = new Map(areas.map((area) => [area.id, area.goalId]));
 
   return {
     from,

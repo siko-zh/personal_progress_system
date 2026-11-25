@@ -15,6 +15,7 @@ import {
   personalBaseline,
 } from '@/local-data/progress/analytics';
 import { loadEvidence, localToday, type LocalEvidence } from '@/local-data/progress/evidence';
+import { isScheduledTaskDone, isScheduledTaskSkipped } from '@/local-data/missed-actions';
 import { validSkipReasons } from '@/local-data/tracking-state';
 import {
   addDays,
@@ -97,15 +98,26 @@ function weeklyRhythm(evidence: LocalEvidence, from: string, to: string, now: nu
       dateInRange(task.scheduledStart, evidence.timezone, from, to),
   );
   const open = (task: LocalTask) => task.status === 'TODO' || task.status === 'IN_PROGRESS';
+  let completedBlocks = 0;
+  let missedBlocks = 0;
+  for (const task of scheduled) {
+    const scheduledDate = localDateOf(task.scheduledStart!, evidence.timezone);
+    if (isScheduledTaskDone(task, scheduledDate, evidence.sources, evidence.timezone)) {
+      completedBlocks += 1;
+    } else if (
+      isScheduledTaskSkipped(task, scheduledDate, evidence.sources) ||
+      (open(task) && scheduledEnd(task) < now)
+    ) {
+      missedBlocks += 1;
+    }
+  }
   return {
     activeDays,
     periodDays,
     activeDayFlags,
     scheduledBlocks: scheduled.length,
-    completedBlocks: scheduled.filter((task) => task.status === 'COMPLETED').length,
-    missedBlocks: scheduled.filter(
-      (task) => task.status === 'SKIPPED' || (open(task) && scheduledEnd(task) < now),
-    ).length,
+    completedBlocks,
+    missedBlocks,
   };
 }
 

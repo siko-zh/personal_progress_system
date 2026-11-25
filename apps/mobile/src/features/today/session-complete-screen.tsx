@@ -74,13 +74,19 @@ export function SessionCompleteScreen() {
   const [completeTask, setCompleteTask] = useState(false);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [correctingDuration, setCorrectingDuration] = useState(false);
+  const initialDuration = (() => {
+    if (!focusedMinutes) return '';
+    const parsed = Number(focusedMinutes);
+    if (!Number.isFinite(parsed) || parsed <= 0) return '';
+    return String(Math.min(1440, Math.max(1, Math.floor(parsed))));
+  })();
   const {
     control,
     handleSubmit,
     formState: { errors },
   } = useForm<ResultForm>({
     resolver: zodResolver(resultSchema),
-    defaultValues: { result: '', duration: focusedMinutes ?? '' },
+    defaultValues: { result: '', duration: initialDuration },
   });
   const busy = completeSession.isPending || abandonSession.isPending;
   const target = sessionTitle ?? habitTitle ?? taskTitle ?? null;
@@ -229,6 +235,7 @@ export function SessionCompleteScreen() {
                 value={value ?? ''}
                 onChangeText={onChange}
                 placeholder={t("Implemented JWT authentication")}
+                error={errors.result?.message ? t(errors.result.message) : undefined}
                 testID="session-result"
               />
             )}

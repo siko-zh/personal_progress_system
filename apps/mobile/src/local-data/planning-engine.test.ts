@@ -246,4 +246,13 @@ describe('deterministic planning engine', () => {
     expect(earliestSlot(MONDAY, 5 * 60, planning)).toBeNull();
     expect(earliestSlot('2026-09-22', 30, planning)).toBeNull();
   });
+
+  it('frees the calendar slot of a SKIPPED scheduled task (FIX002)', () => {
+    const skipped = { ...task('skip-1', '2026-09-21T09:00:00.000Z', '2026-09-21T10:00:00.000Z'), status: 'SKIPPED' as const };
+    const planning = constraints({
+      rules: [rule(1, '09:00', '11:00')],
+      tasks: [skipped],
+    });
+    expect(canPlace(MONDAY, '09:00', '10:00', planning)).toBe(true);
+  });
 });

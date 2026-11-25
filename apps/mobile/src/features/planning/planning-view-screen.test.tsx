@@ -259,6 +259,26 @@ describe('PlanningView calendar modes', () => {
     client.clear();
   });
 
+  it('keeps blocks ending at midnight (23:00–24:00) visible on the day axis (FIX002)', async () => {
+    const today = localDateToday();
+    const start = zonedDateTimeToUtc(today, '23:00', 'Asia/Almaty');
+    data.useIds('late-task');
+    await data.repositories.planning.createTask({
+      title: 'Late review',
+      scheduledStart: start,
+      scheduledEnd: new Date(Date.parse(start) + 60 * 60_000).toISOString(),
+      estimatedMinutes: 60,
+    });
+    const { findByTestId, client, unmount } = await renderPlanningView();
+
+    const block = await findByTestId('calendar-block-late-task');
+    expect(block).toBeOnTheScreen();
+    expect(block.props.accessibilityLabel).toContain('23:00–24:00');
+
+    unmount();
+    client.clear();
+  });
+
 });
 
 describe('PlanningView without free time', () => {

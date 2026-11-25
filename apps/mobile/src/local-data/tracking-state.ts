@@ -194,7 +194,7 @@ export function completeLocalSession(
   if (updated.pausedAt === null) captureRunningSegment(updated, at);
   updated.endedAt = at;
   updated.durationMinutes =
-    correctedMinutes ?? Math.max(1, Math.floor(updated.focusedSeconds / 60));
+    correctedMinutes ?? Math.min(1440, Math.max(1, Math.floor(updated.focusedSeconds / 60)));
   updated.resultNote = resultNote;
   updated.status = 'COMPLETED';
   updated.updatedAt = at;
@@ -334,6 +334,9 @@ export function editedLocalSession(
   if (input.durationMinutes !== undefined) {
     assertSessionMinutes(input.durationMinutes);
     updated.durationMinutes = input.durationMinutes;
+    updated.endedAt = new Date(
+      Date.parse(updated.startedAt) + input.durationMinutes * 60_000,
+    ).toISOString();
   }
   if (input.resultNote !== undefined) updated.resultNote = input.resultNote?.trim() || null;
   if (input.localDate !== undefined) {
@@ -344,7 +347,9 @@ export function editedLocalSession(
       Date.parse(zonedDateTimeToUtc(input.localDate, localTimeOf(session.startedAt, context.timezone), context.timezone)) -
       Date.parse(session.startedAt);
     updated.startedAt = new Date(Date.parse(session.startedAt) + shift).toISOString();
-    updated.endedAt = session.endedAt ? new Date(Date.parse(session.endedAt) + shift).toISOString() : null;
+    updated.endedAt = updated.endedAt
+      ? new Date(Date.parse(updated.endedAt) + shift).toISOString()
+      : null;
     updated.phaseStartedAt = updated.startedAt;
     if (Date.parse(updated.startedAt) > Date.parse(context.now)) {
       throw new InvalidLocalTrackingDataError('Session cannot start in the future.');

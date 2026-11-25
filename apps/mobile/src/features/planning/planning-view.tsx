@@ -63,9 +63,24 @@ function mergedMinutes(intervals: { start: number; end: number }[]): number {
   return total;
 }
 
+function actionEndTime(
+  task: Pick<CalendarDayDto['scheduledActions'][number], 'scheduledStart' | 'scheduledEnd'>,
+  timezone: string,
+): string {
+  if (!task.scheduledEnd) return '';
+  if (
+    task.scheduledStart &&
+    localDateOf(task.scheduledEnd, timezone) > localDateOf(task.scheduledStart, timezone)
+  ) {
+    return '24:00';
+  }
+  return localTimeOf(task.scheduledEnd, timezone);
+}
+
 function actionDurationMinutes(task: CalendarDayDto['scheduledActions'][number], timezone: string): number {
   const start = task.scheduledStart ? planningMinutes(task.scheduledStart, timezone) : null;
-  const end = task.scheduledEnd ? planningMinutes(task.scheduledEnd, timezone) : null;
+  const endLabel = actionEndTime(task, timezone);
+  const end = endLabel ? planningMinutes(endLabel) : null;
   if (start !== null && end !== null && end > start) return end - start;
   return task.estimatedMinutes ?? 0;
 }
@@ -124,7 +139,7 @@ function timelineItems(day: CalendarDayDto, timezone: string, tracks: Record<str
     ...day.scheduledActions.map((item) => ({
       key: `task-${item.id}`,
       start: item.scheduledStart ? localTimeOf(item.scheduledStart, timezone) : '',
-      end: item.scheduledEnd ? localTimeOf(item.scheduledEnd, timezone) : '',
+      end: actionEndTime(item, timezone),
       title: item.title,
       durationMinutes: actionDurationMinutes(item, timezone),
       kind: 'action' as const,

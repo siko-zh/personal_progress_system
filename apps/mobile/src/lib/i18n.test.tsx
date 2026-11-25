@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react-native';
 import { TextField } from '@/components/ui/text-field';
 import { InvalidLocalPlanningDataError } from '@/local-data/planning';
 import { useLocaleStore } from '@/store/locale';
-import { countOf, errorMessage, plural, systemMessage } from './i18n';
+import { countOf, errorMessage, formatMinutes, plural, systemMessage } from './i18n';
 
 describe('Russian localization boundaries', () => {
   beforeEach(() => useLocaleStore.setState({ locale: 'ru' }));
@@ -43,5 +43,11 @@ describe('plural', () => {
 
   it('uses singular only for exactly one in English', () => {
     expect([0, 1, 2, 21].map((n) => countOf(n, 'task'))).toEqual(['0 tasks', '1 task', '2 tasks', '21 tasks']);
+  });
+
+  it('rounds minutes before splitting hours so 119.6 never renders as 1h 60m (FIX002)', () => {
+    expect(formatMinutes(59.6)).toBe('1h');
+    expect(formatMinutes(119.6)).toBe('2h');
+    expect(formatMinutes(90)).toBe('1h 30m');
   });
 });

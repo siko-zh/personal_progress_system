@@ -43,14 +43,39 @@ export function todayWidgetModel(
   rows: number = TODAY_WIDGET_ROWS,
 ): TodayWidgetModel {
   const missedIds = new Set(dashboard.missedTasks.map((item) => item.task.id));
-  const openTasks = dashboard.todayTasks.filter((task) => task.status !== 'COMPLETED' && !missedIds.has(task.id));
+  const habitById = new Map(dashboard.todayHabits.map((habit) => [habit.id, habit]));
+  const activeTasks = dashboard.todayTasks.filter((task) => task.status !== 'SKIPPED');
+  const effectiveTaskStatus = (task: TaskDto): 'open' | 'done' | 'minimum' | 'skipped' => {
+    if (task.status === 'COMPLETED') return 'done';
+    const habit = task.habitId ? habitById.get(task.habitId) : undefined;
+    if (habit?.entryStatus === 'DONE') return 'done';
+    if (habit?.entryStatus === 'MINIMUM') return 'minimum';
+    if (habit?.entryStatus === 'SKIPPED') return 'skipped';
+    return 'open';
+  };
+  const scheduledHabitIds = new Set(
+    [
+      ...activeTasks
+        .filter((task) => task.habitId !== null && task.scheduledStart !== null)
+        .map((task) => task.habitId!),
+      ...dashboard.missedTasks
+        .filter((item) => item.planned.date === dashboard.date && item.task.habitId !== null)
+        .map((item) => item.task.habitId!),
+    ],
+  );
+  const openTasks = activeTasks.filter(
+    (task) => effectiveTaskStatus(task) === 'open' && !missedIds.has(task.id),
+  );
   const planned = openTasks
     .filter((task) => task.scheduledStart !== null)
     .sort((left, right) => left.scheduledStart!.localeCompare(right.scheduledStart!));
   const anytime = openTasks.filter((task) => task.scheduledStart === null);
-  const openHabits = dashboard.todayHabits.filter((habit) => habit.entryStatus === null);
-  const settledHabits = dashboard.todayHabits.filter((habit) => habit.entryStatus !== null);
-  const completed = dashboard.todayTasks.filter((task) => task.status === 'COMPLETED');
+  const unscheduledHabits = dashboard.todayHabits.filter((habit) => !scheduledHabitIds.has(habit.id));
+  const openHabits = unscheduledHabits.filter((habit) => habit.entryStatus === null);
+  const settledHabits = unscheduledHabits.filter((habit) => habit.entryStatus !== null);
+  const settledTasks = activeTasks.filter(
+    (task) => !missedIds.has(task.id) && effectiveTaskStatus(task) !== 'open',
+  );
 
   const items: TodayWidgetItem[] = [
     ...dashboard.missedTasks.map(({ task }) => ({
@@ -69,11 +94,22 @@ export function todayWidgetModel(
       status: habit.entryStatus === 'DONE' ? ('done' as const) : habit.entryStatus === 'MINIMUM' ? ('minimum' as const) : ('skipped' as const),
       detail: habitProgressLabel(habit),
     })),
-    ...completed.map((task) => ({ key: `task-${task.id}`, title: task.title, status: 'done' as const, detail: null })),
+    ...settledTasks.map((task) => {
+      const status = effectiveTaskStatus(task);
+      return {
+        key: `task-${task.id}`,
+        title: task.title,
+        status: status === 'open' ? ('done' as const) : status,
+        detail: null,
+      };
+    }),
   ];
   const done =
-    completed.length + settledHabits.filter((habit) => habit.entryStatus !== 'SKIPPED').length;
-  const total = dashboard.todayTasks.length + dashboard.todayHabits.length;
+    settledTasks.filter((task) => {
+      const status = effectiveTaskStatus(task);
+      return status === 'done' || status === 'minimum';
+    }).length + settledHabits.filter((habit) => habit.entryStatus !== 'SKIPPED').length;
+  const total = activeTasks.length + unscheduledHabits.length;
 
   return {
     title: `${t('Today')} · ${formatLocalDate(dashboard.date, { weekday: 'short', month: 'short' })}`,

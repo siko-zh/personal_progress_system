@@ -15,7 +15,7 @@ export const TODAY_WIDGET = 'Today';
 export async function buildTodayWidget() {
   const model = await withLocalData(async (context): Promise<TodayWidgetModel> => {
     const workspace = await context.repositories.workspace.get();
-    if (!workspace) {
+    if (!workspace || !workspace.onboardingCompletedAt) {
       return {
         title: t('Today'),
         momentumLabel: '',
@@ -35,13 +35,17 @@ export async function buildTodayWidget() {
 /** Draws the widget when it is added, resized or on its periodic update. */
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<void> {
   if (props.widgetInfo.widgetName !== TODAY_WIDGET) return;
-  switch (props.widgetAction) {
-    case 'WIDGET_ADDED':
-    case 'WIDGET_UPDATE':
-    case 'WIDGET_RESIZED':
-      props.renderWidget(await buildTodayWidget());
-      break;
-    default:
-      break;
+  try {
+    switch (props.widgetAction) {
+      case 'WIDGET_ADDED':
+      case 'WIDGET_UPDATE':
+      case 'WIDGET_RESIZED':
+        props.renderWidget(await buildTodayWidget());
+        break;
+      default:
+        break;
+    }
+  } catch {
+    // Avoid unhandled rejections inside Android widget background tasks.
   }
 }

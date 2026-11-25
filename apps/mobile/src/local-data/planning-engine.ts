@@ -39,7 +39,12 @@ const DEFAULT_TASK_MINUTES = 60;
 const END_OF_DAY = 24 * 60;
 
 export function occupiesCalendar(task: LocalTask): boolean {
-  return task.scheduledStart !== null && task.status !== 'ARCHIVED' && task.status !== 'CANCELLED';
+  return (
+    task.scheduledStart !== null &&
+    task.status !== 'ARCHIVED' &&
+    task.status !== 'CANCELLED' &&
+    task.status !== 'SKIPPED'
+  );
 }
 
 export function taskScheduledEnd(task: LocalTask): string {
@@ -83,10 +88,13 @@ function taskInterval(task: LocalTask, date: string, timezone: string): Interval
   const start = Math.max(Date.parse(task.scheduledStart!), dayStart);
   const end = Math.min(Date.parse(taskScheduledEnd(task)), dayEnd);
   if (end <= start) return null;
-  return {
-    start: start === dayStart ? 0 : minutesOfDay(localTimeOf(start, timezone)),
-    end: end === dayEnd ? END_OF_DAY : minutesOfDay(localTimeOf(end, timezone)),
-  };
+  const startMinute = start === dayStart ? 0 : minutesOfDay(localTimeOf(start, timezone));
+  let endMinute = end === dayEnd ? END_OF_DAY : minutesOfDay(localTimeOf(end, timezone));
+  // Across a fall-back DST repeated hour (e.g. 01:45 EDT -> 01:15 EST), wall-clock minutes can wrap backward.
+  if (endMinute <= startMinute) {
+    endMinute = Math.min(END_OF_DAY, startMinute + Math.max(1, Math.round((end - start) / 60_000)));
+  }
+  return { start: startMinute, end: endMinute };
 }
 
 /**

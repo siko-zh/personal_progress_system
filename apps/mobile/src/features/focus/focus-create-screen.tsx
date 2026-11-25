@@ -130,7 +130,7 @@ function FocusCreateForm({ defaultPlanned }: { defaultPlanned: string }) {
   };
 
   const openTasks = (tasks.data ?? []).filter(
-    (task) => task.status !== 'COMPLETED' && task.status !== 'ARCHIVED',
+    (task) => task.status !== 'COMPLETED' && task.status !== 'ARCHIVED' && task.status !== 'SKIPPED',
   );
 
   return (

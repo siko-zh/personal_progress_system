@@ -58,9 +58,10 @@ export function plural(count: number, noun: PluralNoun): string {
 
 /** Minutes as «45 мин», «2 ч», «16 ч 25 мин». */
 export function formatMinutes(minutes: number): string {
-  if (minutes < 60) return t("{{0}}m", Math.round(minutes));
-  const hours = Math.floor(minutes / 60);
-  const rest = Math.round(minutes % 60);
+  const total = Math.round(minutes);
+  if (total < 60) return t("{{0}}m", total);
+  const hours = Math.floor(total / 60);
+  const rest = total % 60;
   return rest === 0 ? t("{{0}}h", hours) : t("{{0}}h {{1}}m", hours, rest);
 }
 

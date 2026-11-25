@@ -12,6 +12,7 @@ import { BackupError } from '@/local-data/backup/schema';
 import type { BackupPreview } from '@/local-data/backup/service';
 import { useLocaleStore } from '@/store/locale';
 import { useThemeStore } from '@/store/theme';
+import { refreshWidgets } from '@/widgets';
 import { withBackup } from './access';
 import { backupFiles } from './file-transfer';
 
@@ -40,6 +41,7 @@ export function DataSettingsScreen() {
     await client.cancelQueries();
     client.removeQueries({ predicate: (query) => query.queryKey[0] !== 'workspace' });
     await client.resetQueries({ queryKey: ['workspace'] });
+    void refreshWidgets();
   };
   const exporting = () => run(async () => {
     const text = await withBackup((service) => service.export(Constants.expoConfig?.version ?? '1.0.0', useThemeStore.getState().mode));

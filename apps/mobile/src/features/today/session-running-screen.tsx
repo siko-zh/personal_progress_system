@@ -147,10 +147,9 @@ function RunningSession({
           mode === 'POMODORO'
             ? t(
                 'Focus {{0}} of {{1}}',
-                Math.min(
-                  (session.completedFocusCycles ?? 0) + (phase === 'FOCUS' ? 1 : 0),
-                  cycles,
-                ),
+                phase === 'FOCUS'
+                  ? ((session.completedFocusCycles ?? 0) % cycles) + 1
+                  : (((session.completedFocusCycles ?? 1) - 1) % cycles) + 1,
                 cycles,
               )
             : undefined

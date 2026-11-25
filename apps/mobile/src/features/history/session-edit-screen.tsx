@@ -86,7 +86,14 @@ function SessionEditForm({ session, localDate, today }: { session: WorkSessionLi
             disabled={minutesError !== null}
             loading={save.isPending}
             onPress={() => save.mutate(
-              { id: session.id, input: { durationMinutes: minutesValue!, localDate: date, resultNote: result } },
+              {
+                id: session.id,
+                input: {
+                  durationMinutes: minutesValue!,
+                  ...(date !== localDate ? { localDate: date } : {}),
+                  resultNote: result,
+                },
+              },
               { onSuccess: () => router.back() },
             )}
             fullWidth
