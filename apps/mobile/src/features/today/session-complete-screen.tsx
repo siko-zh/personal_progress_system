@@ -15,7 +15,7 @@ import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSuccess } from '@/lib/haptics';
-import { spacing } from '@/theme/spacing';
+import { edgeShadow, spacing } from '@/theme/spacing';
 import { habitProgressLabel } from './habit-progress';
 import { useAbandonSession, useCompleteSession, useTodayDashboard } from './use-today';
 import type { WorkSessionDto } from './types';
@@ -166,6 +166,7 @@ export function SessionCompleteScreen() {
                 backgroundColor: theme.colors.accentFaint,
                 borderColor: theme.colors.accentBorder,
                 borderRadius: theme.radius.lg,
+                boxShadow: edgeShadow(theme.colors.accentBorder, theme.edge.card),
               },
             ]}>
             {durationLabel ? (
@@ -324,15 +325,15 @@ export function SessionCompleteScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, gap: spacing.md },
-  summary: { gap: spacing.sm, padding: spacing.lg, borderWidth: StyleSheet.hairlineWidth },
+  container: { flexGrow: 1, gap: spacing.md, paddingBottom: spacing.sm },
+  summary: { gap: spacing.sm, padding: spacing.lg, borderWidth: 2 },
   destination: { gap: spacing.sm, paddingTop: spacing.sm },
   destinationLine: { width: 40, height: 2, borderRadius: 1 },
   resultBlock: { gap: spacing.sm },
   correct: { alignSelf: 'flex-start' },
   completeTask: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
-  actions: { gap: spacing.sm, marginTop: 'auto' },
+  actions: { gap: spacing.sm2, marginTop: 'auto' },
   // Keeps the destructive action out of thumb reach of "Save contribution".
   discard: { marginTop: spacing.lg },
-  confirm: { gap: spacing.sm, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth },
+  confirm: { gap: spacing.sm2, padding: spacing.md, borderWidth: 2 },
 });

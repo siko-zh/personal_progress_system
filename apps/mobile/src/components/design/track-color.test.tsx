@@ -20,13 +20,14 @@ describe('TrackTag', () => {
     expect(StyleSheet.flatten(view.getByText('Java').props.style).color).toBe(base);
   });
 
-  it('dot adds a dot, onAccent has no fill and an accentContrast label', async () => {
+  it('dot adds a dot, onAccent has no fill, an accentHeroText label and outline', async () => {
     const dot = await render(<TrackTag name="Java" color="teal" variant="dot" testID="tag" />);
     expect(dot.getByTestId('tag').children).toHaveLength(2);
     await dot.unmount();
     const onAccent = await render(<TrackTag name="Java" color="teal" variant="onAccent" testID="tag" />);
     expect(StyleSheet.flatten(onAccent.getByTestId('tag').props.style).backgroundColor).toBe('transparent');
-    expect(StyleSheet.flatten(onAccent.getByText('Java').props.style).color).toBe(colors.accentContrast);
+    expect(StyleSheet.flatten(onAccent.getByText('Java').props.style).color).toBe(colors.accentHeroText);
+    expect(StyleSheet.flatten(onAccent.getByTestId('tag').props.style).borderColor).toBe(colors.accentHeroText);
   });
 });
 

@@ -5,6 +5,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { ProgressRail } from './progress-rail';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { cardSurface } from '@/components/ui/tactile';
 
 export type CompletionMomentProps = {
   durationLabel: string;
@@ -39,7 +40,7 @@ export function CompletionMoment({
       testID={testID}
       style={[
         styles.field,
-        { backgroundColor: theme.colors.backgroundSunken, borderRadius: theme.radius.lg },
+        cardSurface(theme),
         style,
       ]}>
       <View

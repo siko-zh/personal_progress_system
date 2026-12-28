@@ -5,6 +5,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { ProgressRail } from './progress-rail';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { cardSurface } from '@/components/ui/tactile';
 
 export type SessionTimerProps = {
   /** live HH:MM:SS */
@@ -55,13 +56,8 @@ export function SessionTimer({
       testID={testID}
       style={[
         styles.card,
-        {
-          backgroundColor: theme.colors.accentFaint,
-          borderColor: theme.colors.accentBorder,
-          borderRadius: theme.radius.lg,
-          padding: theme.spacing.xl,
-          boxShadow: theme.shadow.glow,
-        },
+        cardSurface(theme),
+        { padding: theme.spacing.xl },
         style,
       ]}>
       <View style={styles.context}>
@@ -144,7 +140,6 @@ const styles = StyleSheet.create({
     gap: 20,
     alignSelf: 'stretch',
     alignItems: 'stretch',
-    borderWidth: StyleSheet.hairlineWidth,
   },
   context: {
     gap: 4,

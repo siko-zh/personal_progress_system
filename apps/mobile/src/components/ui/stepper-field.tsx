@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { forwardRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
+import { keySurface } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
 import { withAppFont } from '@/theme/typography';
 import { hapticSelection } from '@/lib/haptics';
@@ -60,6 +62,7 @@ export const StepperField = forwardRef<TextInput, StepperFieldProps>(function St
   'use no memo'; // Copy follows the current language.
   useTranslation();
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
   const [focused, setFocused] = useState(false);
 
   const numeric = parseWhole(value);
@@ -106,10 +109,10 @@ export const StepperField = forwardRef<TextInput, StepperFieldProps>(function St
               {
                 width: btnSize,
                 height: btnSize,
-                backgroundColor: theme.colors.backgroundSecondary,
                 borderRadius: theme.radius.sm,
-                opacity: !canDecrement ? 0.36 : pressed ? 0.72 : 1,
               },
+              keySurface(theme, pressed && canDecrement, reducedMotion),
+              !canDecrement && { opacity: 0.36 },
             ]}>
             <Ionicons name="remove" size={compact ? 16 : 18} color={theme.colors.textPrimary} />
           </Pressable>
@@ -153,10 +156,10 @@ export const StepperField = forwardRef<TextInput, StepperFieldProps>(function St
               {
                 width: btnSize,
                 height: btnSize,
-                backgroundColor: theme.colors.backgroundSecondary,
                 borderRadius: theme.radius.sm,
-                opacity: !canIncrement ? 0.36 : pressed ? 0.72 : 1,
               },
+              keySurface(theme, pressed && canIncrement, reducedMotion),
+              !canIncrement && { opacity: 0.36 },
             ]}>
             <Ionicons name="add" size={compact ? 16 : 18} color={theme.colors.textPrimary} />
           </Pressable>
@@ -216,10 +219,10 @@ export const StepperField = forwardRef<TextInput, StepperFieldProps>(function St
 const styles = StyleSheet.create({
   field: { gap: 6 },
   surface: {
-    borderWidth: 1,
+    borderWidth: 2,
     paddingHorizontal: 10,
     paddingVertical: 8,
-    gap: 8,
+    gap: 10,
   },
   surfaceCompact: {
     paddingHorizontal: 8,

@@ -4,6 +4,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { cardSurface } from '@/components/ui/tactile';
 
 export type RecoveryStep = {
   id: string;
@@ -42,13 +43,8 @@ export function RecoveryCard({
       testID={testID}
       style={[
         styles.card,
-        {
-          backgroundColor: theme.colors.backgroundElevated,
-          borderRadius: theme.radius.lg,
-          padding: theme.spacing.lg,
-          boxShadow: theme.shadow.glowSoft,
-          borderColor: theme.colors.accentPrimary,
-        },
+        cardSurface(theme),
+        { padding: theme.spacing.lg },
         style,
       ]}>
       <View style={styles.head}>
@@ -98,7 +94,6 @@ const styles = StyleSheet.create({
   card: {
     gap: 8,
     alignSelf: 'stretch',
-    borderWidth: StyleSheet.hairlineWidth,
   },
   head: {
     flexDirection: 'row',

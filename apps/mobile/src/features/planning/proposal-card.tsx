@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Button, type ButtonVariant } from '@/components/ui/button';
 import { TIME_PATTERN, TimeField } from '@/components/ui/time-field';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
@@ -18,10 +18,12 @@ type Props = {
   proposals: PlanProposalDto[];
   /** Every proposal was applied or rejected. */
   onClose: (outcome?: 'applied' | 'rejected') => void;
+  /** "secondary" where the screen already has its one yellow button. */
+  applyVariant?: ButtonVariant;
 };
 
 /** One plan for all proposed habits: pick or move slots, then one Apply. Nothing changes before it. */
-export function PlanProposalCard({ proposals, onClose }: Props) {
+export function PlanProposalCard({ proposals, onClose, applyVariant }: Props) {
   "use no memo"; // Dates follow the current language.
   const locale = useLocaleStore((state) => state.locale);
   const copy = getPlanningCopy(locale);
@@ -165,6 +167,7 @@ export function PlanProposalCard({ proposals, onClose }: Props) {
         {totalSlots > 0 ? (
           <Button
             title={copy.applyCount(slotCount)}
+            variant={applyVariant}
             disabled={chosen.length === 0 || invalid}
             loading={pending === 'apply'}
             onPress={() => void run('apply')}
@@ -189,8 +192,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   flex: { flex: 1 },
   habit: { gap: 8 },
-  slot: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: 10, gap: 10 },
+  slot: { borderWidth: 2, borderRadius: 14, padding: 10, gap: 10 },
   slotHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   check: { width: 28, height: 28, borderRadius: 8, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  actions: { gap: 8 },
+  actions: { gap: 10 },
 });

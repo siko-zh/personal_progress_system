@@ -2,6 +2,7 @@ import { t, useTranslation, errorMessage, countOf, currentLocaleTag, formatMinut
 import { Ionicons } from '@expo/vector-icons';
 import { Fragment, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 
 import { ContributionGraph } from '@/components/contribution-graph';
@@ -12,6 +13,7 @@ import { ErrorView } from '@/components/ui/states';
 import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Screen } from '@/components/ui/screen';
 import { ThemedText } from '@/components/themed-text';
+import { cardSurface, tactileStyle } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
 import { monthLong } from '@/lib/date';
 import type { TrackStreak } from '@/local-data/progress/track-streak';
@@ -231,6 +233,7 @@ export function ProgressScreen() {
   useTranslation();
   const [range, setRange] = useState<HistoryRangeParam>('THREE_MONTHS');
   const [selectedDay, setSelectedDay] = useState<HeatmapDayDto | null>(null);
+  const reducedMotion = useReducedMotion();
   const router = useRouter();
   const theme = useTheme();
   const history = useHistory(range);
@@ -303,11 +306,6 @@ export function ProgressScreen() {
   const avgActiveDayMinutes = historyData.activeDays > 0
     ? Math.round(historyData.workMinutes / historyData.activeDays)
     : 0;
-  const cardSurface = {
-    backgroundColor: theme.colors.backgroundElevated,
-    borderColor: theme.colors.separator,
-    borderRadius: theme.radius.lg,
-  };
 
   return (
     <Screen>
@@ -343,7 +341,7 @@ export function ProgressScreen() {
         ) : null}
 
         {hasHistory ? (
-          <View style={[styles.card, cardSurface]} testID="progress-hero">
+          <View style={[styles.card, cardSurface(theme)]} testID="progress-hero">
             <View style={styles.heroHead}>
               <ThemedText variant="caption" color="textSecondary" style={styles.semibold}>
                 {t(selectedRange.heading)}
@@ -381,7 +379,7 @@ export function ProgressScreen() {
             testID="progress-tracks"
           />
           {goalProgress.length > 0 ? (
-            <View style={[styles.card, cardSurface]}>
+            <View style={[styles.card, cardSurface(theme)]}>
               {goalProgress.map((item, index) => (
                 <Fragment key={item.goal.id}>
                   {index > 0 ? <View style={[styles.divider, { backgroundColor: theme.colors.separator }]} /> : null}
@@ -398,7 +396,7 @@ export function ProgressScreen() {
             <EmptyState
               headline={t("Name the direction you want to build.")}
               body={t("Habits, tasks and every focused session will gather beneath it.")}
-              actions={<Button title={t("Create your first track")} onPress={() => router.push('/goals/new')} fullWidth />}
+              actions={<Button title={t("Create your first track")} variant={hasHistory ? 'primary' : 'secondary'} onPress={() => router.push('/goals/new')} fullWidth />}
             />
           )}
         </View>
@@ -406,7 +404,7 @@ export function ProgressScreen() {
         {hasHistory ? (
           <View style={styles.group}>
             <SectionHeader title={t("Contribution history")} />
-            <View style={[styles.card, cardSurface]}>
+            <View style={[styles.card, cardSurface(theme)]}>
               <ContributionGraph
                 days={heatmapData.days}
                 selected={selectedDay}
@@ -421,7 +419,7 @@ export function ProgressScreen() {
             title={t("Recent milestones")}
             action={milestones.length > 0 ? { label: t("All"), onPress: () => router.push('/progress/history') } : undefined}
           />
-          <View style={[styles.card, cardSurface]}>
+          <View style={[styles.card, cardSurface(theme)]}>
             {sessions.isPending ? (
               <ThemedText variant="small" color="textTertiary">{t("Loading history…")}</ThemedText>
             ) : sessions.isError ? (
@@ -451,8 +449,8 @@ export function ProgressScreen() {
           testID="open-history"
           style={({ pressed }) => [
             styles.linkCard,
-            cardSurface,
-            { opacity: pressed ? 0.78 : 1 },
+            cardSurface(theme),
+            tactileStyle({ pressed, edgeColor: theme.colors.separator, depth: theme.edge.card, reducedMotion }),
           ]}>
           <ThemedText variant="body">{t("Session history")}</ThemedText>
           <Ionicons name="chevron-forward" size={16} color={theme.colors.textTertiary} />
@@ -468,7 +466,7 @@ const styles = StyleSheet.create({
   headerTitle: { flex: 1 },
   profileButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   group: { gap: 10 },
-  card: { borderWidth: StyleSheet.hairlineWidth, paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
+  card: { paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
   divider: { height: StyleSheet.hairlineWidth },
   heroHead: { gap: 2 },
   semibold: { fontWeight: '600' },
@@ -486,5 +484,5 @@ const styles = StyleSheet.create({
   railFill: { height: 4 },
   milestone: { gap: 4, alignItems: 'flex-start' },
   milestoneMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  linkCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 16, borderWidth: StyleSheet.hairlineWidth },
+  linkCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 16 },
 });

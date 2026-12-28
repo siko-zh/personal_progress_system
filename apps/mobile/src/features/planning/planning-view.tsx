@@ -2,6 +2,7 @@ import { countOf, errorMessage, formatMinutes, useTranslation } from '@/lib/i18n
 import { Ionicons } from '@expo/vector-icons';
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useRouter, type Href } from 'expo-router';
 
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ import { ErrorView } from '@/components/ui/states';
 import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { SectionHeader, TrackTag } from '@/components/design';
 import { ThemedText } from '@/components/themed-text';
+import { cardSurface, tactileStyle } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDateRange, formatLocalDate, isoWeekdayShort, localDateToday } from '@/lib/date';
 import { hapticSuccess } from '@/lib/haptics';
@@ -182,11 +184,7 @@ function DaySummaryStrip({
       testID="calendar-summary"
       style={[
         styles.summaryCard,
-        {
-          backgroundColor: theme.colors.backgroundElevated,
-          borderColor: theme.colors.separator,
-          borderRadius: theme.radius.lg,
-        },
+        cardSurface(theme),
       ]}>
       <View style={styles.summaryCell} testID="calendar-summary-free">
         <ThemedText variant="caption" color="textSecondary">{copy.freeSummary}</ThemedText>
@@ -549,11 +547,7 @@ function WeekOverview({
         style={[
           styles.card,
           styles.weekCard,
-          {
-            backgroundColor: theme.colors.backgroundElevated,
-            borderColor: theme.colors.separator,
-            borderRadius: theme.radius.lg,
-          },
+          cardSurface(theme),
         ]}>
         {days.map((day, index) => {
           const isToday = day.date === today;
@@ -668,6 +662,7 @@ export function PlanningView() {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
   const router = useRouter();
   const locale = useLocaleStore((state) => state.locale);
   const copy = getPlanningCopy(locale);
@@ -748,11 +743,7 @@ export function PlanningView() {
         <View
           style={[
             styles.card,
-            {
-              backgroundColor: theme.colors.backgroundElevated,
-              borderColor: theme.colors.separator,
-              borderRadius: theme.radius.lg,
-            },
+            cardSurface(theme),
           ]}
           testID="planning-needs-availability">
           <ThemedText variant="headline">{copy.availabilityFirst}</ThemedText>
@@ -801,11 +792,7 @@ export function PlanningView() {
           <View
             style={[
               styles.card,
-              {
-                backgroundColor: theme.colors.backgroundElevated,
-                borderColor: theme.colors.separator,
-                borderRadius: theme.radius.lg,
-              },
+              cardSurface(theme),
             ]}>
             {unscheduledItems.map((item, index) => (
               <Fragment key={item.key}>
@@ -846,7 +833,8 @@ export function PlanningView() {
           <Button
             title={dayPlanning ? copy.planMyDay : copy.buildMyWeek}
             size="lg"
-            variant="primary"
+            // One large yellow button per screen: an open proposal's "Apply" takes over.
+            variant={proposals.length > 0 ? 'secondary' : 'primary'}
             loading={buildPlan.isPending}
             disabled={data.unscheduledHabits.length === 0}
             onPress={() => buildPlan.mutate({
@@ -874,12 +862,8 @@ export function PlanningView() {
         onPress={() => router.push('/schedule')}
         style={({ pressed }) => [
           styles.linkCard,
-          {
-            backgroundColor: theme.colors.backgroundElevated,
-            borderColor: theme.colors.separator,
-            borderRadius: theme.radius.lg,
-            opacity: pressed ? 0.78 : 1,
-          },
+          cardSurface(theme),
+          tactileStyle({ pressed, edgeColor: theme.colors.separator, depth: theme.edge.card, reducedMotion }),
         ]}
         testID="calendar-week-schedule">
         <ThemedText variant="body">{copy.setAvailability}</ThemedText>
@@ -899,11 +883,11 @@ const styles = StyleSheet.create({
   dayStripItem: { flex: 1, alignItems: 'center', gap: 4 },
   dayCircle: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   dayNumber: { fontWeight: '600', fontVariant: ['tabular-nums'] },
-  summaryCard: { flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  summaryCard: { flexDirection: 'row', overflow: 'hidden' },
   summaryCell: { flex: 1, paddingVertical: 10, paddingHorizontal: 12, gap: 2 },
   summaryDivider: { borderLeftWidth: StyleSheet.hairlineWidth },
   tabular: { fontVariant: ['tabular-nums'] },
-  card: { borderWidth: StyleSheet.hairlineWidth, paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
+  card: { paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
   divider: { height: StyleSheet.hairlineWidth },
   inlineActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   dayAxis: { position: 'relative', overflow: 'hidden' },
@@ -940,5 +924,5 @@ const styles = StyleSheet.create({
   itemCopy: { flex: 1, minWidth: 0, gap: 4, alignItems: 'flex-start' },
   bottomActions: { flexDirection: 'row', gap: 8 },
   bottomBtn: { flex: 1 },
-  linkCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 16, borderWidth: StyleSheet.hairlineWidth },
+  linkCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 16 },
 });

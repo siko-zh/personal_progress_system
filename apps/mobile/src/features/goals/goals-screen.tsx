@@ -12,7 +12,9 @@ import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
+import { cardSurface } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
+import { edgeShadow } from '@/theme/spacing';
 import { trackColors } from '@/theme/track-color';
 import type { TrackStreak } from '@/local-data/progress/track-streak';
 import {
@@ -221,10 +223,10 @@ function GoalCard({
     <View
       style={[
         styles.destinationCard,
-        {
-          backgroundColor: theme.colors.backgroundElevated,
-          borderColor: expanded ? theme.colors.accentBorder : theme.colors.separator,
-          borderRadius: theme.radius.lg,
+        cardSurface(theme),
+        expanded && {
+          borderColor: theme.colors.accentBorder,
+          boxShadow: edgeShadow(theme.colors.accentBorder, theme.edge.card),
         },
       ]}>
       <Pressable
@@ -520,7 +522,6 @@ const styles = StyleSheet.create({
   destinationCard: {
     gap: 16,
     padding: 20,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   goalHeader: {
     flexDirection: 'row',
@@ -573,5 +574,5 @@ const styles = StyleSheet.create({
     textDecorationLine: 'line-through',
   },
   sessionRow: { flexDirection: 'row', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  confirm: { gap: 10, padding: 16, borderWidth: StyleSheet.hairlineWidth },
+  confirm: { gap: 10, padding: 16, borderWidth: 2 },
 });

@@ -1,5 +1,5 @@
 import { fireEvent, render } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 
 import { ActionRow } from './action-row';
 import { Button } from './button';
@@ -43,6 +43,16 @@ describe('Button', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  it('keeps the primary edge while loading and cannot be pressed', async () => {
+    const onPress = jest.fn();
+    const { getByTestId } = await render(<Button title="Save" onPress={onPress} loading testID="btn" />);
+
+    fireEvent.press(getByTestId('btn'));
+
+    expect(onPress).not.toHaveBeenCalled();
+    expect(getByTestId('btn')).toHaveStyle({ opacity: 0.5, boxShadow: '0 4px 0 0 #D9A000' });
+  });
+
   it.each([
     ['lg', 48, 14],
     ['md', 40, 10],
@@ -65,17 +75,19 @@ describe('Button', () => {
     expect(getByRole('button', { name: 'Small' }).props.hitSlop).toBe(6);
   });
 
-  it('renders the tones: inverse on accent, secondary with a hairline, ghost without fill', async () => {
+  it('renders the tones: yellow primary, raised quiet, red danger, flat ghost', async () => {
     const { getByRole } = await render(
       <>
-        <Button title="Inverse" variant="inverse" onPress={() => {}} />
+        <Button title="Primary" onPress={() => {}} />
+        <Button title="Danger" variant="danger" onPress={() => {}} />
         <Button title="Quiet" variant="quiet" onPress={() => {}} />
         <Button title="Ghost" variant="ghost" onPress={() => {}} />
       </>,
     );
 
-    expect(getByRole('button', { name: 'Inverse' })).toHaveStyle({ backgroundColor: '#FFD02E' });
-    expect(getByRole('button', { name: 'Quiet' })).toHaveStyle({ borderWidth: StyleSheet.hairlineWidth });
+    expect(getByRole('button', { name: 'Primary' })).toHaveStyle({ backgroundColor: '#FFD02E', boxShadow: '0 4px 0 0 #D9A000' });
+    expect(getByRole('button', { name: 'Danger' })).toHaveStyle({ backgroundColor: '#C4283F', boxShadow: '0 4px 0 0 #8C1A2C' });
+    expect(getByRole('button', { name: 'Quiet' })).toHaveStyle({ borderWidth: 2, borderColor: '#D8E2F0', boxShadow: '0 3px 0 0 #D8E2F0' });
     expect(getByRole('button', { name: 'Ghost' })).toHaveStyle({ backgroundColor: 'transparent', borderWidth: 0 });
   });
 });

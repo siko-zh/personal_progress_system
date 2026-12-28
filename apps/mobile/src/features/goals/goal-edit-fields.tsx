@@ -31,7 +31,7 @@ export function GoalEditFields({
     resolver: zodResolver(goalSchema), defaultValues: { title: goal.title, description: goal.description ?? '' },
   });
   const title = useWatch({ control, name: 'title' });
-  return <View style={{ gap: spacing.sm }}>
+  return <View style={{ gap: spacing.sm2 }}>
     {(['title', 'description'] as const).map((name) => <Controller key={name} control={control} name={name} render={({ field }) =>
       <TextField value={field.value ?? ''} onChangeText={field.onChange} label={t(name === 'title' ? 'Title' : 'Description (optional)')} error={errors[name]?.message} editable={!update.isPending} testID={`edit-goal-${name}-${goal.id}`} />
     } />)}

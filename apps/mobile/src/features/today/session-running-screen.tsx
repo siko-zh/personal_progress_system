@@ -163,6 +163,8 @@ function RunningSession({
           <>
             <Button
               title={paused ? t('Resume') : t('Pause')}
+              // When a phase is over, moving on is the main action.
+              variant={mode === 'POMODORO' && remaining === 0 ? 'secondary' : 'primary'}
               onPress={() =>
                 paused ? resume.mutate(session.id) : pause.mutate(session.id)
               }

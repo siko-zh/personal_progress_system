@@ -13,6 +13,7 @@ import { Screen } from '@/components/ui/screen';
 import { FormScrollView } from '@/components/ui/sheet';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
+import { cardSurface } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSuccess } from '@/lib/haptics';
 import { pickDefaultTrackColor, type TrackColorKey } from '@/local-data/track-colors';
@@ -108,11 +109,7 @@ export function GoalCreateScreen() {
         <View
           style={[
             styles.card,
-            {
-              backgroundColor: theme.colors.backgroundElevated,
-              borderColor: theme.colors.separator,
-              borderRadius: theme.radius.lg,
-            },
+            cardSurface(theme),
           ]}>
           <TrackColorPicker value={color} onChange={setChosenColor} trackName={title} />
         </View>
@@ -120,11 +117,7 @@ export function GoalCreateScreen() {
         <View
           style={[
             styles.card,
-            {
-              backgroundColor: theme.colors.backgroundElevated,
-              borderColor: theme.colors.separator,
-              borderRadius: theme.radius.lg,
-            },
+            cardSurface(theme),
           ]}>
           <WeeklyNormPicker value={weeklyNorm} onChange={setWeeklyNorm} disabled={createGoal.isPending} />
         </View>
@@ -189,7 +182,7 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 44 },
   cancelBtn: { minHeight: 32, minWidth: 56, justifyContent: 'center' },
   topBarSpacer: { width: 56 },
-  card: { borderWidth: StyleSheet.hairlineWidth, paddingVertical: 14, paddingHorizontal: 16 },
+  card: { paddingVertical: 14, paddingHorizontal: 16 },
   firstHabitRow: {
     flexDirection: 'row',
     alignItems: 'center',

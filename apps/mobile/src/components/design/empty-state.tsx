@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { cardSurface } from '@/components/ui/tactile';
 
 export type EmptyStateProps = {
   headline: string;
@@ -30,13 +31,7 @@ export function EmptyState({
       style={
         compact
           ? styles.compact
-          : [
-              styles.full,
-              {
-                borderTopColor: theme.colors.accentBorder,
-                paddingVertical: theme.spacing.lg,
-              },
-            ]
+          : [styles.full, cardSurface(theme), { padding: theme.spacing.lg }]
       }>
       {!compact ? (
         <View style={styles.trajectory}>
@@ -67,7 +62,6 @@ const styles = StyleSheet.create({
   full: {
     gap: 10,
     alignSelf: 'stretch',
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
   compact: {
     gap: 4,

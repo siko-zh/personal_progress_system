@@ -107,7 +107,7 @@ export function WeekScheduleScreen() {
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   group: { gap: 4 },
   row: {
     minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10,

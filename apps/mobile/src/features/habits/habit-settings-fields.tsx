@@ -270,6 +270,6 @@ export function HabitAdvancedFields({
 }
 
 const styles = StyleSheet.create({
-  block: { gap: spacing.sm },
+  block: { gap: spacing.sm2 },
   weekdays: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
 });

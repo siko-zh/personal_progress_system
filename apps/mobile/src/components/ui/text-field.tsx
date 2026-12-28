@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   input: {
-    borderWidth: 1,
+    borderWidth: 2,
     minHeight: 48,
   },
   multiline: {

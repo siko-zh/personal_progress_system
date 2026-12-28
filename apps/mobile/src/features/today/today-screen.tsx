@@ -25,6 +25,7 @@ import { useRecoveryPlan, useRecoveryStatus } from '@/features/recovery/use-reco
 import { MomentumBreakdownView } from '@/features/progress/momentum-breakdown';
 import { trackMinutesOfPlan } from '@/features/today/track-minutes';
 import { TodayPlanningActions } from '@/features/planning/today-planning-actions';
+import { cardSurface } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
 import { formatElapsed, formatElapsedAsDuration, useElapsedSeconds } from '@/lib/elapsed';
 import { hapticCommit, hapticSuccess } from '@/lib/haptics';
@@ -192,7 +193,7 @@ function HabitQuickActions({
       testID={`habit-actions-${habit.id}`}
       style={[
         styles.quickActions,
-        { backgroundColor: theme.colors.backgroundElevated, borderColor: theme.colors.separator, borderRadius: theme.radius.lg },
+        cardSurface(theme),
       ]}>
       <ThemedText variant="label" numberOfLines={1}>{habit.title}</ThemedText>
       <View style={styles.quickButtons}>
@@ -250,11 +251,7 @@ function NeedsTimeRow({ task, track, onFindTime }: { task: TaskDto; track?: Task
     <View
       style={[
         styles.needsTimeCard,
-        {
-          backgroundColor: theme.colors.backgroundElevated,
-          borderColor: theme.colors.separator,
-          borderRadius: theme.radius.lg,
-        },
+        cardSurface(theme),
       ]}
       testID={`needs-time-${task.id}`}>
       <View style={styles.taskInfo}>
@@ -982,13 +979,13 @@ const styles = StyleSheet.create({
   group: {
     gap: 10,
   },
-  tileGrid: { gap: 8 },
+  tileGrid: { gap: 10 },
   tileRow: { flexDirection: 'row', gap: 8 },
   tileSpacer: { flex: 1 },
-  quickActions: { gap: 8, padding: 12, borderWidth: StyleSheet.hairlineWidth },
-  quickButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  quickActions: { gap: 10, padding: 12 },
+  quickButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
   needsTimeList: {
-    gap: 8,
+    gap: 10,
   },
   needsTimeCard: {
     flexDirection: 'row',
@@ -996,7 +993,6 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   needsTimeMeta: {
     flexDirection: 'row',

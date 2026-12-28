@@ -1,6 +1,8 @@
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
+import { keySurface } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
 
 export type SegmentedOption<T extends string> = {
@@ -24,6 +26,7 @@ export function SegmentedControl<T extends string>({
   style,
 }: SegmentedControlProps<T>) {
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
 
   return (
     <View
@@ -34,6 +37,8 @@ export function SegmentedControl<T extends string>({
         {
           backgroundColor: theme.colors.backgroundSecondary,
           borderRadius: theme.radius.md,
+          // Room for the selected segment's edge.
+          paddingBottom: 2 + theme.edge.card,
         },
         style,
       ]}>
@@ -51,11 +56,12 @@ export function SegmentedControl<T extends string>({
               styles.option,
               {
                 minHeight: theme.size.controlSm,
-                backgroundColor: selected ? theme.colors.backgroundElevated : 'transparent',
                 borderRadius: theme.radius.sm,
-                opacity: pressed ? 0.78 : 1,
                 paddingHorizontal: theme.spacing.sm,
               },
+              selected
+                ? keySurface(theme, pressed, reducedMotion)
+                : { borderWidth: 2, borderColor: 'transparent', opacity: pressed ? 0.78 : 1 },
             ]}>
             <ThemedText
               variant="small"

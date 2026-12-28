@@ -15,6 +15,7 @@ import { SectionLabel } from '@/components/section-label';
 import { TextField } from '@/components/ui/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { edgeShadow } from '@/theme/spacing';
 import { formatLocalDate } from '@/lib/date';
 import { useStartSession } from '@/features/today/use-today';
 import { useGoals } from '@/features/goals/use-goals';
@@ -124,6 +125,7 @@ function HabitSummary({ habit, entries }: { habit: HabitDto; entries: HabitEntry
           backgroundColor: theme.colors.accentFaint,
           borderColor: theme.colors.accentBorder,
           borderRadius: theme.radius.lg,
+          boxShadow: edgeShadow(theme.colors.accentBorder, theme.edge.card),
         },
       ]}>
       <SectionHeading>{t("Habit")}</SectionHeading>
@@ -181,14 +183,16 @@ function HabitSummary({ habit, entries }: { habit: HabitDto; entries: HabitEntry
   );
 }
 
+const canStartFocus = (habit: HabitDto) =>
+  habit.active && habit.measurementType !== 'BOOLEAN' && habit.measurementType !== 'OPTIONAL_RESULT';
+
 /** The page of a habit is also where it is done: a focus session or work logged afterwards. */
 function HabitActions({ habit }: { habit: HabitDto }) {
   "use no memo"; // Copy follows the current locale.
   useTranslation();
   const router = useRouter();
   const startSession = useStartSession();
-  const measured = habit.measurementType !== 'BOOLEAN' && habit.measurementType !== 'OPTIONAL_RESULT';
-  if (!habit.active || !measured) return null;
+  if (!canStartFocus(habit)) return null;
   return (
     <View style={styles.actions}>
       <Button
@@ -278,6 +282,8 @@ function HabitEditForm({ habit }: { habit: HabitDto }) {
       ) : null}
       <Button
         title={t("Save")}
+        // "Start focus" above is the page's main action when the habit has one.
+        variant={canStartFocus(habit) ? 'secondary' : 'primary'}
         onPress={handleSubmit((values) => save(values))}
         loading={updateHabit.isPending}
         testID="habit-save"
@@ -364,7 +370,7 @@ const styles = StyleSheet.create({
   habitHero: {
     gap: 12,
     padding: 20,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 2,
   },
   goalConnection: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   goalLine: { width: 32, height: 2, borderRadius: 1 },
@@ -373,7 +379,7 @@ const styles = StyleSheet.create({
   targetRow: { flexDirection: 'row', gap: 24, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth },
   targetMetric: { flex: 1, gap: 2 },
   historySection: { gap: 12 },
-  actions: { gap: 8 },
+  actions: { gap: 10 },
   recoveryNote: { gap: 6, paddingLeft: 16, borderLeftWidth: 2 },
   card: {
     gap: 10,

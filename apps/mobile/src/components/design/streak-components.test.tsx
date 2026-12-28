@@ -3,6 +3,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import { calculateTrackStreak } from '@/local-data/progress/track-streak';
 import { addDays } from '@/local-data/time';
 import { useLocaleStore } from '@/store/locale';
+import { themeForScheme } from '@/theme';
 import { StreakBadge } from './streak-badge';
 import { StreakHint } from './streak-hint';
 import { StreakPanel } from './streak-panel';
@@ -114,6 +115,7 @@ describe('Streak components (STR002)', () => {
     const { getByTestId, findByText } = await render(<StreakPanel streak={streak} color="violet" />);
 
     expect(getByTestId('streak-panel-days')).toHaveTextContent('33');
+    expect(getByTestId('streak-panel-day-1')).toHaveStyle({ backgroundColor: themeForScheme('light').colors.trackVioletFill });
     expect(getByTestId('streak-panel-freezes')).toHaveTextContent(/Заморозки 1 из 2/);
     expect(getByTestId('streak-panel-norm-value')).toHaveTextContent('1 из 3');
     expect(getByTestId('streak-panel-week-help')).toHaveTextContent(/Осталось 3 дня, нужно ещё 2 раза/);

@@ -10,6 +10,7 @@ import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Screen } from '@/components/ui/screen';
 import { SectionHeader, StreakBadge } from '@/components/design';
 import { ThemedText } from '@/components/themed-text';
+import { cardSurface } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
 import { trackColors } from '@/theme/track-color';
 import { formatDateRange, isoWeekdayShort, weekdayName } from '@/lib/date';
@@ -115,11 +116,6 @@ export function AnalyticsScreen() {
     0,
     report.rhythm.scheduledBlocks - report.rhythm.completedBlocks - report.rhythm.missedBlocks,
   );
-  const cardSurface = {
-    backgroundColor: theme.colors.backgroundElevated,
-    borderColor: theme.colors.separator,
-    borderRadius: theme.radius.lg,
-  };
   const subtitle = weekOffset === 0
     ? `${formatDateRange(report.from, report.to)} · ${t("current week")}`
     : formatDateRange(report.from, report.to);
@@ -204,7 +200,7 @@ export function AnalyticsScreen() {
           </View>
         ) : (
           <>
-            <View style={[styles.card, cardSurface]} testID="stats-week-hero">
+            <View style={[styles.card, cardSurface(theme)]} testID="stats-week-hero">
               <View style={styles.heroHead}>
                 <ThemedText variant="caption" color="textSecondary" style={styles.semibold}>
                   {t("Focused this week")}
@@ -257,7 +253,7 @@ export function AnalyticsScreen() {
 
             <View style={styles.section}>
               <SectionHeader title={t("Weekly rhythm")} />
-              <View style={[styles.card, cardSurface]}>
+              <View style={[styles.card, cardSurface(theme)]}>
                 <View style={styles.rhythmRow}>
                   <ThemedText variant="small" color="textSecondary" style={styles.semibold}>
                     {t("Active days")}
@@ -331,7 +327,7 @@ export function AnalyticsScreen() {
                   { value: report.totals.habitsLogged, label: plural(report.totals.habitsLogged, 'checkIn') },
                   { value: report.totals.results, label: plural(report.totals.results, 'result') },
                 ].map((stat, index) => (
-                  <View key={index} style={[styles.outputCard, compactOutput && styles.outputCardCompact, cardSurface]}>
+                  <View key={index} style={[styles.outputCard, compactOutput && styles.outputCardCompact, cardSurface(theme)]}>
                     <ThemedText variant="title" style={styles.outputNum}>{stat.value}</ThemedText>
                     <ThemedText variant="caption" color="textSecondary" numberOfLines={1}>
                       {stat.label}
@@ -340,7 +336,7 @@ export function AnalyticsScreen() {
                 ))}
               </View>
               {report.realResults.length > 0 ? (
-                <View style={[styles.card, cardSurface]}>
+                <View style={[styles.card, cardSurface(theme)]}>
                   {report.realResults.map((result, index) => (
                     <Fragment key={`${index}-${result}`}>
                       {index > 0 ? <View style={[styles.divider, { backgroundColor: theme.colors.separator }]} /> : null}
@@ -357,7 +353,7 @@ export function AnalyticsScreen() {
             {report.byTrack.length > 0 || report.untracked.workMinutes > 0 ? (
               <View style={styles.section} testID="weekly-tracks">
                 <SectionHeader title={t("Tracks this week")} meta={formatMinutes(report.totals.workMinutes)} />
-                <View style={[styles.card, cardSurface]}>
+                <View style={[styles.card, cardSurface(theme)]}>
                   {report.byTrack.map((track, index) => {
                     const color = trackColors(theme.colors, track.color).base;
                     const ratio = Math.min(100, Math.round((track.workMinutes / totalTrackBarBase) * 100));
@@ -425,7 +421,7 @@ export function AnalyticsScreen() {
                 <SectionHeader title={t("Where your rhythm is strongest")} />
                 <View style={styles.insightGrid}>
                   {report.bestDay ? (
-                    <View style={[styles.insightCard, cardSurface]}>
+                    <View style={[styles.insightCard, cardSurface(theme)]}>
                       <ThemedText variant="caption" color="textSecondary" style={styles.semibold}>{t("Strongest day")}</ThemedText>
                       <ThemedText variant="headline">{weekdayName(report.bestDay.date)}</ThemedText>
                       <ThemedText variant="caption" color="textSecondary">
@@ -434,7 +430,7 @@ export function AnalyticsScreen() {
                     </View>
                   ) : null}
                   {report.bestTime ? (
-                    <View style={[styles.insightCard, cardSurface]}>
+                    <View style={[styles.insightCard, cardSurface(theme)]}>
                       <ThemedText variant="caption" color="textSecondary" style={styles.semibold}>{t("Best working window")}</ThemedText>
                       <ThemedText variant="headline" style={styles.tabular}>
                         {report.bestTime.startTime.slice(0, 5)}–{report.bestTime.endTime.slice(0, 5)}
@@ -454,7 +450,7 @@ export function AnalyticsScreen() {
                   title={t("Suggested next adjustment")}
                   meta={countOf(report.recommendations.length, 'tip')}
                 />
-                <View style={[styles.card, cardSurface]}>
+                <View style={[styles.card, cardSurface(theme)]}>
                   {report.recommendations.map((tip, index) => (
                     <Fragment key={systemMessage(tip)}>
                       {index > 0 ? <View style={[styles.divider, { backgroundColor: theme.colors.separator }]} /> : null}
@@ -471,7 +467,7 @@ export function AnalyticsScreen() {
             {!hasInsightEvidence ? (
               <View style={styles.section}>
                 <SectionHeader title={t("Early signal")} />
-                <View style={[styles.card, cardSurface]}>
+                <View style={[styles.card, cardSurface(theme)]}>
                   <ThemedText variant="body" color="textSecondary">
                     {t("This week is recorded. Strongest days and hours appear after at least 10 active days.")}
                   </ThemedText>
@@ -481,7 +477,7 @@ export function AnalyticsScreen() {
 
             <View style={styles.section}>
               <SectionHeader title={t("Observed patterns")} />
-              <View style={[styles.card, cardSurface]}>
+              <View style={[styles.card, cardSurface(theme)]}>
                 {patternList.length === 0 ? (
                   report.baseline.activeDays < 10 ? (
                     <View style={styles.patternPlaceholder}>
@@ -553,7 +549,7 @@ export function AnalyticsScreen() {
         {!learning && skipList.length > 0 ? (
           <View style={styles.section}>
             <SectionHeader title={t("What interrupted the plan")} meta={t("last 90 days")} />
-            <View style={[styles.card, cardSurface, styles.skipCard]}>
+            <View style={[styles.card, cardSurface(theme), styles.skipCard]}>
               {skipList.map((item) => {
                 const max = Math.max(...skipList.map((skip) => skip.count));
                 return (
@@ -583,7 +579,7 @@ const styles = StyleSheet.create({
   weekNav: { flexDirection: 'row', gap: 6 },
   navBtn: { width: 36, height: 36, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
   section: { gap: 10 },
-  card: { borderWidth: StyleSheet.hairlineWidth, paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
+  card: { paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
   divider: { height: StyleSheet.hairlineWidth },
   heroHead: { gap: 2 },
   weekBars: { flexDirection: 'row', gap: 8 },
@@ -600,8 +596,8 @@ const styles = StyleSheet.create({
   legendRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendSwatch: { width: 8, height: 8, borderRadius: 2 },
-  outputGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  outputCard: { flex: 1, minWidth: 0, borderWidth: StyleSheet.hairlineWidth, paddingVertical: 10, paddingHorizontal: 10, gap: 2 },
+  outputGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  outputCard: { flex: 1, minWidth: 0, paddingVertical: 10, paddingHorizontal: 10, gap: 2 },
   outputCardCompact: { flexBasis: '46%' },
   outputNum: { fontSize: 20, lineHeight: 24, fontVariant: ['tabular-nums'] },
   trackRow: { gap: 6 },
@@ -613,7 +609,7 @@ const styles = StyleSheet.create({
   rail: { height: 4, overflow: 'hidden' },
   railFill: { height: 4 },
   insightGrid: { flexDirection: 'row', gap: 8 },
-  insightCard: { flex: 1, borderWidth: StyleSheet.hairlineWidth, padding: 12, gap: 2 },
+  insightCard: { flex: 1, padding: 12, gap: 2 },
   tipRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   tipDot: { width: 6, height: 6, borderRadius: 3, marginTop: 7 },
   tipText: { flex: 1 },

@@ -8,6 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { useAiAssistantAvailable } from '@/features/ai/availability';
 import { loggedMinutesDefault } from '@/features/profile/session-defaults';
 import { useProfile } from '@/features/profile/use-profile';
+import { cardSurface } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticCommit } from '@/lib/haptics';
 import { formatMinutes, t, useTranslation } from '@/lib/i18n';
@@ -31,11 +32,7 @@ function QuickGroup({ label, items }: { label: string; items: QuickActionItem[] 
       <View
         style={[
           styles.groupCard,
-          {
-            backgroundColor: theme.colors.backgroundElevated,
-            borderColor: theme.colors.separator,
-            borderRadius: theme.radius.lg,
-          },
+          cardSurface(theme),
         ]}>
         {items.map((item, index) => (
           <Fragment key={item.testID}>
@@ -226,7 +223,7 @@ const styles = StyleSheet.create({
   focusIconBox: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   group: { gap: 6 },
   groupLabel: { fontWeight: '600' },
-  groupCard: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14 },
+  groupCard: { paddingHorizontal: 14 },
   divider: { height: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 6 },
   iconBox: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },

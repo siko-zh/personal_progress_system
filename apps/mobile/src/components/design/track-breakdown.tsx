@@ -35,11 +35,8 @@ export function TrackBreakdown({ tracks, testID }: TrackBreakdownProps) {
             style={{
               flexGrow: track.minutes,
               flexBasis: 0,
-              backgroundColor: trackColors(theme.colors, track.color).base,
-              borderTopLeftRadius: index === 0 ? 4 : 0,
-              borderBottomLeftRadius: index === 0 ? 4 : 0,
-              borderTopRightRadius: index === tracks.length - 1 ? 4 : 0,
-              borderBottomRightRadius: index === tracks.length - 1 ? 4 : 0,
+              backgroundColor: trackColors(theme.colors, track.color).fill,
+              borderRadius: theme.radius.full,
             }}
           />
         ))}
@@ -47,7 +44,7 @@ export function TrackBreakdown({ tracks, testID }: TrackBreakdownProps) {
       <View style={styles.legend}>
         {tracks.map((track) => (
           <View key={track.key} style={styles.legendItem}>
-            <View style={[styles.swatch, { backgroundColor: trackColors(theme.colors, track.color).base }]} />
+            <View style={[styles.swatch, { backgroundColor: trackColors(theme.colors, track.color).fill }]} />
             <ThemedText variant="caption" color="textSecondary">
               {track.name} · {formatMinutes(track.minutes)}
             </ThemedText>
@@ -63,7 +60,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
   title: { fontWeight: '600', flexShrink: 1 },
   total: { fontVariant: ['tabular-nums'] },
-  bar: { flexDirection: 'row', height: 8, gap: 2 },
+  bar: { flexDirection: 'row', height: 12, gap: 2 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 8, height: 8, borderRadius: 2 },

@@ -5,6 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { useTheme } from '@/hooks/use-theme';
 import type { TrackColorKey } from '@/local-data/track-colors';
+import { edgeShadow } from '@/theme/spacing';
 import { TrackTag } from './track-tag';
 
 export type NowCardProps = {
@@ -18,7 +19,7 @@ export type NowCardProps = {
   onContributionPress?: () => void;
   /** Start time for the plan grid's left column; omit outside the plan. */
   time?: string;
-  /** The one full-width inverse button. */
+  /** The one full-width primary button. */
   action: { title: string; onPress: () => void; testID?: string; loading?: boolean; play?: boolean };
   /** A quiet text link under the button. */
   secondaryAction?: { title: string; onPress: () => void; testID?: string };
@@ -52,7 +53,14 @@ export function NowCard({
       ) : null}
       <View
         testID={testID}
-        style={[styles.card, { backgroundColor: colors.accentHeroSurface, borderRadius: theme.radius.lg }]}>
+        style={[
+          styles.card,
+          {
+            backgroundColor: colors.accentHeroSurface,
+            borderRadius: theme.radius.lg,
+            boxShadow: edgeShadow(colors.accentHeroEdge, 6),
+          },
+        ]}>
         <View style={styles.topLine}>
           <ThemedText variant="caption" color="accentHeroText" style={styles.eyebrow} numberOfLines={1}>
             {eyebrow}
@@ -75,7 +83,6 @@ export function NowCard({
         <Button
           title={action.title}
           size="md"
-          variant="inverse"
           fullWidth
           loading={action.loading}
           onPress={action.onPress}

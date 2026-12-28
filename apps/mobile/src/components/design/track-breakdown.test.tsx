@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react-native';
 
 import { TrackBreakdown } from './track-breakdown';
+import { themeForScheme } from '@/theme';
 import { useLocaleStore } from '@/store/locale';
 
 beforeEach(() => useLocaleStore.setState({ locale: 'en' }));
@@ -18,6 +19,10 @@ describe('TrackBreakdown', () => {
     expect(view.getByText('Java · 2h 15m')).toBeOnTheScreen();
     expect(view.getByText('English · 50m')).toBeOnTheScreen();
     expect(view.getByTestId('track-breakdown-segment-0', { includeHiddenElements: true })).toHaveStyle({ flexGrow: 135 });
+    const { colors } = themeForScheme('light');
+    expect(view.getByTestId('track-breakdown-segment-0', { includeHiddenElements: true })).toHaveStyle({
+      backgroundColor: colors.trackTealFill,
+    });
     expect(view.getByTestId('track-breakdown-segment-1', { includeHiddenElements: true })).toHaveStyle({ flexGrow: 50 });
   });
 

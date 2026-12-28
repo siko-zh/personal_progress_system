@@ -11,6 +11,8 @@ export type ProgressRailProps = {
   /** Explicit hex color override (e.g. a track's own color inside a tinted HabitTile). */
   fillColor?: string;
   height?: number;
+  /** Explicit unfilled-track colour, for rails on a saturated surface. */
+  trackColor?: string;
   /** show a notch at the planned target (0..1) */
   targetAt?: number | null;
   testID?: string;
@@ -25,6 +27,7 @@ export function ProgressRail({
   color = 'accentPrimary',
   fillColor,
   height = 8,
+  trackColor,
   targetAt,
   testID,
 }: ProgressRailProps) {
@@ -43,7 +46,7 @@ export function ProgressRail({
         styles.track,
         {
           height,
-          backgroundColor: theme.colors.progressTrack,
+          backgroundColor: trackColor ?? theme.colors.progressTrack,
           borderRadius: theme.radius.full,
         },
       ]}>

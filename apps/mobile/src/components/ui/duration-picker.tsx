@@ -7,8 +7,10 @@ import {
   View,
   type GestureResponderEvent,
 } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
+import { keySurface } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
 import { withAppFont } from '@/theme/typography';
 import { hapticSelection } from '@/lib/haptics';
@@ -221,6 +223,7 @@ export const DurationPicker = forwardRef<TextInput, DurationPickerProps>(functio
   useTranslation();
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
+  const reducedMotion = useReducedMotion();
 
   const numeric = parseWhole(value);
   const canDecrement = editable && (numeric === null ? false : numeric > min);
@@ -302,10 +305,10 @@ export const DurationPicker = forwardRef<TextInput, DurationPickerProps>(functio
             style={({ pressed }) => [
               styles.stepBtn,
               {
-                backgroundColor: theme.colors.backgroundSecondary,
                 borderRadius: theme.radius.md,
-                opacity: !canDecrement ? 0.38 : pressed ? 0.72 : 1,
               },
+              keySurface(theme, pressed && canDecrement, reducedMotion),
+              !canDecrement && { opacity: 0.38 },
             ]}>
             <Ionicons name="remove" size={20} color={theme.colors.textPrimary} />
           </Pressable>
@@ -343,10 +346,10 @@ export const DurationPicker = forwardRef<TextInput, DurationPickerProps>(functio
             style={({ pressed }) => [
               styles.stepBtn,
               {
-                backgroundColor: theme.colors.backgroundSecondary,
                 borderRadius: theme.radius.md,
-                opacity: !canIncrement ? 0.38 : pressed ? 0.72 : 1,
               },
+              keySurface(theme, pressed && canIncrement, reducedMotion),
+              !canIncrement && { opacity: 0.38 },
             ]}>
             <Ionicons name="add" size={20} color={theme.colors.textPrimary} />
           </Pressable>
@@ -435,7 +438,7 @@ const styles = StyleSheet.create({
   readable: { fontWeight: '600', fontVariant: ['tabular-nums'] },
   clearLink: { fontWeight: '600' },
   card: {
-    borderWidth: 1,
+    borderWidth: 2,
     paddingHorizontal: 12,
     paddingVertical: 10,
     gap: 10,

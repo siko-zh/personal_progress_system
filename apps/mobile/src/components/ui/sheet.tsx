@@ -142,7 +142,7 @@ export function SheetScreen({
               styles.footer,
               {
                 borderTopColor: theme.colors.separator,
-                gap: theme.spacing.sm,
+                gap: theme.spacing.sm2,
                 paddingTop: theme.spacing.md,
               },
             ]}>
@@ -156,6 +156,6 @@ export function SheetScreen({
 
 const styles = StyleSheet.create({
   footer: {
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 2,
   },
 });

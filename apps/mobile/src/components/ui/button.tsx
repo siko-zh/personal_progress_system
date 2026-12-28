@@ -3,12 +3,12 @@ import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type Vi
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
+import { keySurface, tactileStyle } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
 
-/** `inverse` only on an accent surface; `danger` confirms a destructive action, `dangerGhost` only offers one. */
+/** `primary` is the screen's one main action (at most one large one per screen); `danger` confirms a destructive action, `dangerGhost` only offers one. */
 export type ButtonVariant =
   | 'primary'
-  | 'inverse'
   | 'secondary'
   | 'quiet'
   | 'ghost'
@@ -52,10 +52,10 @@ export function Button({
   const minHeight = { lg: theme.size.controlLg, md: theme.size.controlMd, sm: theme.size.controlSm }[size];
   const bordered = variant === 'secondary' || variant === 'quiet';
   const labelColor =
-    variant === 'primary' || variant === 'danger'
-      ? 'accentContrast'
-      : variant === 'inverse'
-        ? 'accentCtaText'
+    variant === 'primary'
+      ? 'accentCtaText'
+      : variant === 'danger'
+        ? 'accentContrast'
         : variant === 'quiet'
           ? 'accentPrimary'
           : variant === 'secondary'
@@ -73,31 +73,35 @@ export function Button({
       disabled={inactive}
       onPress={onPress}
       hitSlop={size === 'sm' ? 6 : size === 'md' ? 2 : undefined}
-      style={({ pressed }) => [
+      style={({ pressed }) => {
+        const down = pressed && !inactive;
+        const filled =
+          variant === 'primary'
+            ? { fill: theme.colors.accentCta, edgeColor: theme.colors.accentCtaEdge }
+            : variant === 'danger'
+              ? { fill: theme.colors.statusError, edgeColor: theme.colors.statusErrorEdge }
+              : null;
+        return [
         styles.button,
+        filled
+          ? {
+              backgroundColor: filled.fill,
+              ...tactileStyle({ pressed: down, edgeColor: filled.edgeColor, depth: theme.edge.control, reducedMotion }),
+            }
+          : bordered
+            ? keySurface(theme, down, reducedMotion)
+            : { backgroundColor: 'transparent', borderWidth: 0, ...(down ? { opacity: 0.85 } : {}) },
         {
-          backgroundColor:
-            variant === 'primary'
-              ? theme.colors.accentPrimary
-              : variant === 'inverse'
-                ? theme.colors.accentCta
-                : variant === 'danger'
-                  ? theme.colors.statusError
-                  : bordered
-                    ? theme.colors.backgroundElevated
-                    : 'transparent',
-          borderColor: bordered ? theme.colors.separator : 'transparent',
-          borderWidth: bordered ? StyleSheet.hairlineWidth : 0,
           borderRadius: size === 'lg' ? theme.radius.md : theme.radius.sm,
           paddingVertical: theme.spacing.xs,
           paddingHorizontal: size === 'sm' ? theme.spacing.sm2 : theme.spacing.md,
           minHeight,
-          opacity: inactive ? 0.5 : pressed ? 0.85 : 1,
           alignSelf: fullWidth ? 'stretch' : 'flex-start',
-          transform: [{ scale: pressed && !inactive && !reducedMotion ? 0.985 : 1 }],
         },
+        inactive && { opacity: 0.5 },
         style,
-      ]}>
+        ];
+      }}>
       {loading ? (
         <ActivityIndicator color={theme.colors[labelColor]} size="small" />
       ) : (
@@ -117,15 +121,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'flex-start',
-    overflow: 'hidden',
   },
   content: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
   label: {
+    flexShrink: 1,
     textAlign: 'center',
     fontWeight: '600',
   },

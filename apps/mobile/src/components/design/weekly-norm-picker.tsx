@@ -1,7 +1,9 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { tactileStyle } from '@/components/ui/tactile';
 import { countOf, t, useTranslation } from '@/lib/i18n';
 
 const NORM_OPTIONS = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -24,6 +26,11 @@ export function WeeklyNormPicker({
   'use no memo'; // Copy follows the current language.
   useTranslation();
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
+  const raised = (selected: boolean, pressed: boolean) =>
+    selected
+      ? tactileStyle({ pressed, edgeColor: theme.colors.accentPrimary, depth: theme.edge.card, reducedMotion })
+      : null;
   const offSelected = value === null;
 
   return (
@@ -58,9 +65,10 @@ export function WeeklyNormPicker({
                       ? theme.colors.accentSoft
                       : theme.colors.backgroundElevated,
                     borderColor: selected ? theme.colors.accentPrimary : theme.colors.separator,
-                    borderWidth: selected ? 1.5 : 1,
+                    borderWidth: 2,
                     opacity: disabled ? 0.5 : pressed ? 0.78 : 1,
                   },
+                  raised(selected, pressed),
                 ]}>
                 <ThemedText
                   variant="body"
@@ -92,9 +100,10 @@ export function WeeklyNormPicker({
                 ? theme.colors.accentSoft
                 : theme.colors.backgroundElevated,
               borderColor: offSelected ? theme.colors.accentPrimary : theme.colors.separator,
-              borderWidth: offSelected ? 1.5 : 1,
+              borderWidth: 2,
               opacity: disabled ? 0.5 : pressed ? 0.78 : 1,
             },
+            raised(offSelected, pressed),
           ]}>
           <ThemedText
             variant="label"
@@ -117,7 +126,7 @@ export function WeeklyNormPicker({
 
 const styles = StyleSheet.create({
   container: { gap: 10 },
-  group: { gap: 8 },
+  group: { gap: 10 },
   grid: { flexDirection: 'row', gap: 6 },
   option: { alignItems: 'center', justifyContent: 'center' },
   dayOption: { flex: 1 },

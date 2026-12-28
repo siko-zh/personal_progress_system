@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
-import { Button } from '@/components/ui/button';
+import { Button, type ButtonVariant } from '@/components/ui/button';
 import { TrackChips, useTrackChoice } from '@/features/goals/track-chips';
 import { useCreateHabit } from '@/features/habits/use-habits';
 import { getPlanningCopy } from '@/features/planning/copy';
@@ -38,10 +38,12 @@ export function HabitProposalCard({
   proposal,
   onDone,
   onReject,
+  confirmVariant,
 }: {
   proposal: HabitProposalDto;
   onDone: () => void;
   onReject: () => void;
+  confirmVariant?: ButtonVariant;
 }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
@@ -106,7 +108,7 @@ export function HabitProposalCard({
       {serverError ? <ThemedText variant="small" color="statusError">{serverError}</ThemedText> : null}
       {editing ? <ProposalFields values={draft} onChange={setDraft} prefix="habit-proposal" /> : null}
       <TrackChips value={trackId} onChange={setTrackId} testID="proposal-track" />
-      <Button title={t("Create habit")} onPress={onCreate} loading={createHabit.isPending} testID="proposal-create" />
+      <Button title={t("Create habit")} variant={confirmVariant} onPress={onCreate} loading={createHabit.isPending} testID="proposal-create" />
       <Button title={t("Edit")} variant="secondary" onPress={() => setEditing(true)} testID="proposal-edit" />
       <Button title={t('Reject')} variant="ghost" onPress={onReject} disabled={createHabit.isPending} testID="proposal-reject" />
     </View>
@@ -136,10 +138,12 @@ export function AvailabilityProposalCard({
   proposal: initial,
   onDone,
   onReject,
+  confirmVariant,
 }: {
   proposal: AvailabilityProposalDto;
   onDone: () => void;
   onReject: () => void;
+  confirmVariant?: ButtonVariant;
 }) {
   const locale = useLocaleStore((state) => state.locale);
   const copy = getPlanningCopy(locale);
@@ -182,7 +186,7 @@ export function AvailabilityProposalCard({
         </ThemedText>
       ))}
       {serverError ? <ThemedText variant="small" color="statusError">{serverError}</ThemedText> : null}
-      <Button title={copy.saveAvailability} onPress={onSave} loading={save.isPending} testID="availability-save" />
+      <Button title={copy.saveAvailability} variant={confirmVariant} onPress={onSave} loading={save.isPending} testID="availability-save" />
       <Button title={copy.edit} variant="secondary" onPress={() => setEditing(true)} testID="availability-edit" />
       <Button title={copy.reject} variant="ghost" onPress={onReject} disabled={save.isPending} testID="availability-reject" />
     </View>
@@ -194,16 +198,19 @@ export function PlanProposalsCard({
   proposals: initial,
   onDone,
   onReject,
+  confirmVariant,
 }: {
   interpretation: string;
   proposals: PlanProposalDto[];
   onDone: () => void;
   onReject: () => void;
+  confirmVariant?: ButtonVariant;
 }) {
   return (
     <View style={styles.group} testID="assistant-plan">
       <ThemedText variant="body" color="textSecondary">{interpretation}</ThemedText>
       <PlanProposalCard
+        applyVariant={confirmVariant}
         proposals={initial}
         onClose={(outcome) => (outcome === 'rejected' ? onReject() : onDone())}
       />
@@ -215,10 +222,12 @@ export function HabitChangeCard({
   proposal,
   onDone,
   onReject,
+  confirmVariant,
 }: {
   proposal: ChangeProposalDto;
   onDone: () => void;
   onReject: () => void;
+  confirmVariant?: ButtonVariant;
 }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
@@ -255,7 +264,7 @@ export function HabitChangeCard({
       {editing ? <ProposalFields values={changes ?? proposal.requestedChanges} onChange={setChanges} prefix="change-field" /> : null}
       <Button title={t('Edit')} variant="secondary" onPress={() => setEditing(true)} testID="change-edit" />
       {valid || editing ? (
-        <Button title={t("Confirm change")} onPress={onConfirm} loading={confirm.isPending} testID="change-confirm" />
+        <Button title={t("Confirm change")} variant={confirmVariant} onPress={onConfirm} loading={confirm.isPending} testID="change-confirm" />
       ) : null}
       <Button
         title={t("Reject")}
@@ -269,5 +278,5 @@ export function HabitChangeCard({
 }
 
 const styles = StyleSheet.create({
-  group: { gap: spacing.sm },
+  group: { gap: spacing.sm2 },
 });

@@ -29,7 +29,11 @@ type Turn = {
   error?: string;
 };
 
-function Reply({ turn, onSettle }: { turn: Turn; onSettle: (state: 'done' | 'dismissed') => void }) {
+/** An answer still waiting for the user's Apply/Reject. */
+const awaitsDecision = (turn: Turn) =>
+  turn.state === 'answered' && ['habit', 'availability', 'plan', 'change'].includes(turn.result!.kind);
+
+function Reply({ turn, primary, onSettle }: { turn: Turn; primary: boolean; onSettle: (state: 'done' | 'dismissed') => void }) {
   "use no memo"; // Copy follows the current locale.
   useTranslation();
   if (turn.state === 'pending') return <LoadingView text={t('Thinking…')} />;
@@ -39,15 +43,16 @@ function Reply({ turn, onSettle }: { turn: Turn; onSettle: (state: 'done' | 'dis
   const result = turn.result!;
   const done = () => onSettle('done');
   const dismiss = () => onSettle('dismissed');
+  const confirmVariant = primary ? 'primary' : 'secondary';
   switch (result.kind) {
     case 'habit':
-      return <HabitProposalCard proposal={result.proposal} onDone={done} onReject={dismiss} />;
+      return <HabitProposalCard proposal={result.proposal} onDone={done} onReject={dismiss} confirmVariant={confirmVariant} />;
     case 'availability':
-      return <AvailabilityProposalCard proposal={result.proposal} onDone={done} onReject={dismiss} />;
+      return <AvailabilityProposalCard proposal={result.proposal} onDone={done} onReject={dismiss} confirmVariant={confirmVariant} />;
     case 'plan':
-      return <PlanProposalsCard interpretation={result.interpretation} proposals={result.proposals} onDone={done} onReject={dismiss} />;
+      return <PlanProposalsCard interpretation={result.interpretation} proposals={result.proposals} onDone={done} onReject={dismiss} confirmVariant={confirmVariant} />;
     case 'change':
-      return <HabitChangeCard proposal={result.proposal} onDone={done} onReject={dismiss} />;
+      return <HabitChangeCard proposal={result.proposal} onDone={done} onReject={dismiss} confirmVariant={confirmVariant} />;
     default:
       return (
         <ThemedText variant="body" color="textSecondary" testID="assistant-unknown">
@@ -68,6 +73,8 @@ export function AssistantScreen() {
   const [text, setText] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
   const busy = turns.some((turn) => turn.state === 'pending');
+  // Only one large yellow button: the newest open proposal's, otherwise "Send".
+  const openProposalId = [...turns].reverse().find(awaitsDecision)?.id;
 
   const update = (id: string, patch: Partial<Turn>) =>
     setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, ...patch } : turn)));
@@ -109,7 +116,7 @@ export function AssistantScreen() {
           <View style={[styles.bubble, { backgroundColor: theme.colors.accentFaint, borderColor: theme.colors.accentBorder }]}>
             <ThemedText variant="body">{turn.text}</ThemedText>
           </View>
-          <Reply turn={turn} onSettle={(state) => update(turn.id, { state })} />
+          <Reply turn={turn} primary={turn.id === openProposalId} onSettle={(state) => update(turn.id, { state })} />
         </View>
       ))}
       <TextField
@@ -122,6 +129,7 @@ export function AssistantScreen() {
       />
       <Button
         title={t('Send')}
+        variant={openProposalId ? 'secondary' : 'primary'}
         onPress={() => void send(text)}
         loading={busy}
         disabled={!text.trim()}
@@ -133,7 +141,7 @@ export function AssistantScreen() {
 }
 
 const styles = StyleSheet.create({
-  examples: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  turn: { gap: spacing.sm },
+  examples: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm2 },
+  turn: { gap: spacing.sm2 },
   bubble: { alignSelf: 'flex-end', maxWidth: '88%', borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
 });

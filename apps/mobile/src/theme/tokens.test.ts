@@ -26,6 +26,7 @@ const REQUIRED_COLOR_KEYS = [
   'statusSuccess',
   'statusWarning',
   'statusError',
+  'statusErrorEdge',
   'momentumLow',
   'momentumMedium',
   'momentumHigh',

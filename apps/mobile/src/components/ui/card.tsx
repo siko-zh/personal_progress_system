@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { cardSurface } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
+import { edgeShadow } from '@/theme/spacing';
 
 export type CardTone = 'raised' | 'accent' | 'flat';
 
@@ -14,7 +16,7 @@ export type CardProps = {
 
 /**
  * Shared surface.
- * - raised: elevated surface + hairline and quiet depth (default content blocks)
+ * - raised: the volumetric card (default content blocks)
  * - accent: blue-soft panel (current action, recovery, skip guidance)
  * - flat: secondary surface without border (dense rows)
  */
@@ -26,8 +28,8 @@ export function Card({ children, tone = 'raised', style, testID }: CardProps) {
       ? {
           backgroundColor: theme.colors.accentFaint,
           borderColor: theme.colors.accentBorder,
-          borderWidth: StyleSheet.hairlineWidth,
-          boxShadow: theme.shadow.glowSoft,
+          borderWidth: 2,
+          boxShadow: edgeShadow(theme.colors.accentBorder, theme.edge.card),
         }
       : tone === 'flat'
         ? {
@@ -35,12 +37,7 @@ export function Card({ children, tone = 'raised', style, testID }: CardProps) {
             borderColor: 'transparent',
             borderWidth: 0,
           }
-        : {
-            backgroundColor: theme.colors.backgroundElevated,
-            borderColor: theme.colors.separator,
-            borderWidth: StyleSheet.hairlineWidth,
-            boxShadow: theme.shadow.sm,
-          };
+        : cardSurface(theme);
 
   return (
     <View

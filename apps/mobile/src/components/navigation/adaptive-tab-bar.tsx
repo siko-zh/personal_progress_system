@@ -7,9 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PageTitle } from '@/components/page-title';
 import { ThemedText } from '@/components/themed-text';
+import { tactileStyle } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
 import { t, useTranslation } from '@/lib/i18n';
-import { edgeShadow, size } from '@/theme/spacing';
+import { size } from '@/theme/spacing';
 import { hapticCommit, hapticSelection } from '@/lib/haptics';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
@@ -142,10 +143,13 @@ export function AdaptiveTabBar({ state, descriptors, navigation }: TabBarProps) 
               {
                 backgroundColor: theme.colors.accentCta,
                 borderRadius: theme.radius.full,
-                boxShadow: edgeShadow(theme.colors.accentCtaEdge, theme.edge.control),
               },
-              pressed && styles.quickAddPressed,
-              pressed && !reducedMotion && styles.quickAddPressedScale,
+              tactileStyle({
+                pressed,
+                edgeColor: theme.colors.accentCtaEdge,
+                depth: theme.edge.control,
+                reducedMotion,
+              }),
             ]}
             testID="tab-quick-add">
             <Ionicons name="add" size={26} color={theme.colors.accentCtaText} />
@@ -160,7 +164,7 @@ export function AdaptiveTabBar({ state, descriptors, navigation }: TabBarProps) 
 
 const styles = StyleSheet.create({
   bar: {
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 2,
   },
   row: {
     height: size.tabbar,
@@ -191,11 +195,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginHorizontal: 8,
-  },
-  quickAddPressed: {
-    opacity: 0.86,
-  },
-  quickAddPressedScale: {
-    transform: [{ scale: 0.97 }],
   },
 });

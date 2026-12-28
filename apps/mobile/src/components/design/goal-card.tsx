@@ -1,10 +1,12 @@
 import { t, useTranslation } from '@/lib/i18n';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { ProgressRail } from './progress-rail';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { cardSurface, tactileStyle } from '@/components/ui/tactile';
 
 export type GoalCardProps = {
   title: string;
@@ -40,6 +42,7 @@ export function GoalCard({
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
   const showRail = ratio != null && ratio >= 0;
   const pct = Math.round((ratio ?? 0) * 100);
 
@@ -91,12 +94,8 @@ export function GoalCard({
 
   const cardStyle = [
     styles.card,
-    {
-      backgroundColor: theme.colors.backgroundElevated,
-      borderRadius: theme.radius.lg,
-      padding: theme.spacing.lg,
-      boxShadow: theme.shadow.sm,
-    },
+    cardSurface(theme),
+    { padding: theme.spacing.lg },
     style,
   ];
 
@@ -107,7 +106,10 @@ export function GoalCard({
         accessibilityRole="button"
         accessibilityLabel={[title, statusLabel, effortLabel].filter(Boolean).join('. ')}
         onPress={onPress}
-        style={({ pressed }) => [cardStyle, pressed && styles.pressed]}>
+        style={({ pressed }) => [
+          cardStyle,
+          tactileStyle({ pressed, edgeColor: theme.colors.separator, depth: theme.edge.card, reducedMotion }),
+        ]}>
         {body}
       </Pressable>
     );
@@ -124,9 +126,6 @@ const styles = StyleSheet.create({
   card: {
     gap: 8,
     alignSelf: 'stretch',
-  },
-  pressed: {
-    opacity: 0.9,
   },
   title: {
     marginTop: -2,

@@ -9,7 +9,9 @@ import {
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
+import { tactileStyle } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
+import { edgeShadow } from '@/theme/spacing';
 
 export type ActionRowTone = 'default' | 'accent' | 'transparent';
 
@@ -54,6 +56,9 @@ export function ActionRow({
       : accent
         ? theme.colors.accentBorder
         : theme.colors.separator,
+    ...(transparent
+      ? {}
+      : { boxShadow: edgeShadow(accent ? theme.colors.accentBorder : theme.colors.separator, theme.edge.card) }),
   };
   const rowStyle = [
     styles.row,
@@ -114,8 +119,14 @@ export function ActionRow({
       testID={testID}
       style={({ pressed }) => [
         rowStyle,
-        pressed && !disabled && styles.pressed,
-        pressed && !disabled && !reducedMotion && styles.pressedScale,
+        transparent
+          ? pressed && !disabled && styles.pressed
+          : tactileStyle({
+              pressed: pressed && !disabled,
+              edgeColor: accent ? theme.colors.accentBorder : theme.colors.separator,
+              depth: theme.edge.card,
+              reducedMotion,
+            }),
       ]}>
       {body}
     </Pressable>
@@ -125,7 +136,7 @@ export function ActionRow({
 const styles = StyleSheet.create({
   row: {
     minHeight: 68,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 2,
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -140,8 +151,5 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.76,
-  },
-  pressedScale: {
-    transform: [{ scale: 0.995 }],
   },
 });

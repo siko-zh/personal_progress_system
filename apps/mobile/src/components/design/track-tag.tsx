@@ -25,7 +25,7 @@ export function TrackTag({ name, color, variant = 'default', testID, style }: Tr
         styles.tag,
         {
           backgroundColor: onAccent ? 'transparent' : tint,
-          borderColor: theme.colors.accentHeroMuted,
+          borderColor: theme.colors.accentHeroText,
           borderWidth: onAccent ? StyleSheet.hairlineWidth : 0,
           borderRadius: theme.radius.full,
         },

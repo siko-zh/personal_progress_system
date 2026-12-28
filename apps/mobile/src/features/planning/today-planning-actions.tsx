@@ -124,7 +124,8 @@ export function TodayPlanningActions({ onLogWork }: { onLogWork: () => void }) {
         </View>
       </View>
       {proposals.length > 0 ? (
-        <PlanProposalCard key={proposals.map((proposal) => proposal.id).join()} proposals={proposals} onClose={() => setProposals([])} />
+        // Today's yellow button is the "Now" card's.
+        <PlanProposalCard key={proposals.map((proposal) => proposal.id).join()} proposals={proposals} applyVariant="secondary" onClose={() => setProposals([])} />
       ) : null}
     </View>
   );
@@ -134,6 +135,8 @@ const styles = StyleSheet.create({
   list: { gap: 10 },
   notice: { gap: 4 },
   buttons: { flexDirection: 'row', gap: 8 },
-  button: { flex: 1 },
-  actionButton: { paddingHorizontal: 10 },
+  // Widths follow the labels, so the longer one keeps its single line at 412.
+  button: { flexGrow: 1, flexShrink: 1 },
+  // Same height for both when a label wraps on narrow screens.
+  actionButton: { flexGrow: 1, paddingHorizontal: 6 },
 });

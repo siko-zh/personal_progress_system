@@ -6,6 +6,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import type { TrackColorKey } from '@/local-data/track-colors';
 import { Chip } from './chip';
@@ -13,6 +14,7 @@ import { ProgressRail } from './progress-rail';
 import { TrackTag } from './track-tag';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { cardSurface, tactileStyle } from '@/components/ui/tactile';
 
 export type HabitRowStatus = 'open' | 'done' | 'minimum' | 'skipped';
 
@@ -57,6 +59,7 @@ export function HabitRow({
   style,
 }: HabitRowProps) {
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
   const settled = status !== 'open';
   const showRail = ratio != null && status !== 'skipped';
   const markColor =
@@ -130,8 +133,8 @@ export function HabitRow({
 
   const rowStyle = [
     styles.row,
+    cardSurface(theme),
     {
-      borderBottomColor: theme.colors.separator,
       opacity: status === 'skipped' ? 0.7 : 1,
     },
     style,
@@ -144,7 +147,10 @@ export function HabitRow({
         accessibilityRole="button"
         accessibilityLabel={[title, goalTitle, progressLabel, statusLabel].filter(Boolean).join('. ')}
         onPress={onPress}
-        style={({ pressed }) => [rowStyle, pressed && styles.pressed]}>
+        style={({ pressed }) => [
+          rowStyle,
+          tactileStyle({ pressed, edgeColor: theme.colors.separator, depth: theme.edge.card, reducedMotion }),
+        ]}>
         {body}
       </Pressable>
     );
@@ -162,10 +168,8 @@ const styles = StyleSheet.create({
     gap: 10,
     alignSelf: 'stretch',
     paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  pressed: {
-    opacity: 0.88,
+    paddingHorizontal: 14,
+    marginVertical: 5,
   },
   top: {
     flexDirection: 'row',

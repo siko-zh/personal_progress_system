@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
+import { keySurface } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
 import { withAppFont } from '@/theme/typography';
 import { hapticSelection } from '@/lib/haptics';
@@ -67,6 +69,7 @@ export function TimeField({
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const reducedMotion = useReducedMotion();
 
   const currentMinutes = parseTimeToMinutes(value);
   const currentHour = currentMinutes === null ? null : Math.floor(currentMinutes / 60);
@@ -144,10 +147,10 @@ export function TimeField({
               {
                 width: btnSize,
                 height: btnSize,
-                backgroundColor: theme.colors.backgroundSecondary,
                 borderRadius: theme.radius.sm,
-                opacity: !editable ? 0.36 : pressed ? 0.72 : 1,
               },
+              keySurface(theme, pressed && editable, reducedMotion),
+              !editable && { opacity: 0.36 },
             ]}>
             <Ionicons name="remove" size={compact ? 15 : 18} color={theme.colors.textPrimary} />
           </Pressable>
@@ -183,10 +186,10 @@ export function TimeField({
               {
                 width: btnSize,
                 height: btnSize,
-                backgroundColor: theme.colors.backgroundSecondary,
                 borderRadius: theme.radius.sm,
-                opacity: !editable ? 0.36 : pressed ? 0.72 : 1,
               },
+              keySurface(theme, pressed && editable, reducedMotion),
+              !editable && { opacity: 0.36 },
             ]}>
             <Ionicons name="add" size={compact ? 15 : 18} color={theme.colors.textPrimary} />
           </Pressable>
@@ -207,12 +210,11 @@ export function TimeField({
                 {
                   width: btnSize,
                   height: btnSize,
-                  backgroundColor: pickerOpen
-                    ? theme.colors.accentSoft
-                    : theme.colors.backgroundSecondary,
                   borderRadius: theme.radius.sm,
-                  opacity: !editable ? 0.36 : pressed ? 0.72 : 1,
                 },
+                keySurface(theme, pressed && editable, reducedMotion),
+                pickerOpen && { backgroundColor: theme.colors.accentSoft },
+                !editable && { opacity: 0.36 },
               ]}>
               <Ionicons
                 name={pickerOpen ? 'chevron-up' : 'time-outline'}
@@ -432,7 +434,7 @@ const styles = StyleSheet.create({
   label: { flexShrink: 1 },
   clearLink: { fontWeight: '600' },
   surface: {
-    borderWidth: 1,
+    borderWidth: 2,
     paddingHorizontal: 10,
     paddingVertical: 8,
     gap: 10,

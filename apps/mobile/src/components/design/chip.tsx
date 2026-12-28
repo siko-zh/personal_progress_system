@@ -6,9 +6,12 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { edgeShadow } from '@/theme/spacing';
+import { tactileStyle } from '@/components/ui/tactile';
 
 export type ChipTone = 'neutral' | 'accent' | 'success' | 'warning' | 'error';
 
@@ -35,6 +38,7 @@ export function Chip({
   style,
 }: ChipProps) {
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
 
   const palette = {
     neutral: {
@@ -78,7 +82,8 @@ export function Chip({
     {
       backgroundColor: palette.bg,
       borderColor: palette.border,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: selected ? 2 : StyleSheet.hairlineWidth,
+      boxShadow: selected ? edgeShadow(palette.border, theme.edge.card) : theme.shadow.none,
       borderRadius: theme.radius.full,
       opacity: disabled ? 0.45 : 1,
     },
@@ -101,7 +106,13 @@ export function Chip({
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [baseStyle, styles.interactive, pressed && styles.pressed]}>
+      style={({ pressed }) => [
+        baseStyle,
+        styles.interactive,
+        selected
+          ? tactileStyle({ pressed, edgeColor: palette.border, depth: theme.edge.card, reducedMotion })
+          : pressed && styles.pressed,
+      ]}>
       {content}
     </Pressable>
   );

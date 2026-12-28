@@ -4,6 +4,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { cardSurface } from '@/components/ui/tactile';
 
 export type AIProposalField = {
   label: string;
@@ -45,13 +46,8 @@ export function AIProposalCard({
       testID={testID}
       style={[
         styles.card,
-        {
-          backgroundColor: theme.colors.backgroundElevated,
-          borderRadius: theme.radius.lg,
-          padding: theme.spacing.lg,
-          boxShadow: theme.shadow.sm,
-          borderColor: theme.colors.accentPrimary,
-        },
+        cardSurface(theme),
+        { padding: theme.spacing.lg },
         style,
       ]}>
       <View style={styles.identity}>
@@ -114,7 +110,6 @@ const styles = StyleSheet.create({
   card: {
     gap: 12,
     alignSelf: 'stretch',
-    borderWidth: StyleSheet.hairlineWidth,
   },
   identity: {
     flexDirection: 'row',

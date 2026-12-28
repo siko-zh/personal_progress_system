@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { cardSurface } from '@/components/ui/tactile';
 import { formatLocalDate, isoWeekdayShort } from '@/lib/date';
 import { countOf, currentLocaleTag, plural, t, useTranslation } from '@/lib/i18n';
 import type { TrackStreak } from '@/local-data/progress/track-streak';
@@ -40,15 +41,11 @@ export function StreakPanel({
   const track = trackColors(theme.colors, color);
   const [showRules, setShowRules] = useState(false);
 
-  const cardSurface = {
-    backgroundColor: theme.colors.backgroundElevated,
-    borderColor: theme.colors.separator,
-    borderRadius: theme.radius.lg,
-  };
+  const surface = cardSurface(theme);
 
   if (!streak.enabled || !streak.currentWeek) {
     return (
-      <View style={[styles.offCard, cardSurface]} testID={testID}>
+      <View style={[styles.offCard, surface]} testID={testID}>
         <ThemedText variant="small" color="textSecondary" style={styles.flexOne}>
           {t('Streak is off')}
         </ThemedText>
@@ -127,7 +124,7 @@ export function StreakPanel({
         </View>
       ) : null}
 
-      <View style={[styles.card, cardSurface]}>
+      <View style={[styles.card, surface]}>
         <View style={styles.head}>
           <View style={styles.countCol}>
             {streak.streakDays > 0 ? (
@@ -214,7 +211,7 @@ export function StreakPanel({
             const label = capitalize(isoWeekdayShort(day.dayOfWeek));
             const cellStyle =
               day.state === 'done'
-                ? { backgroundColor: track.base }
+                ? { backgroundColor: track.fill }
                 : day.state === 'rest'
                   ? { backgroundColor: theme.colors.backgroundSecondary }
                   : day.state === 'today'
@@ -223,13 +220,14 @@ export function StreakPanel({
             return (
               <View key={day.date} style={styles.dayCol}>
                 <View
+                  testID={`${testID}-day-${day.dayOfWeek}`}
                   style={[
                     styles.dayCell,
                     { maxWidth: theme.size.streakDay, borderRadius: theme.radius.full },
                     cellStyle,
                   ]}>
                   {day.state === 'done' ? (
-                    <ThemedText variant="small" style={[styles.checkMark, { color: theme.colors.accentContrast }]}>
+                    <ThemedText variant="small" style={[styles.checkMark, { color: track.on }]}>
                       ✓
                     </ThemedText>
                   ) : null}
@@ -336,13 +334,12 @@ const styles = StyleSheet.create({
   wrapper: { gap: 10 },
   sectionBar: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   rulesBox: { paddingVertical: 10, paddingHorizontal: 12 },
-  card: { borderWidth: StyleSheet.hairlineWidth, paddingVertical: 14, paddingHorizontal: 16, gap: 14 },
+  card: { paddingVertical: 14, paddingHorizontal: 16, gap: 14 },
   offCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: 12,
     paddingHorizontal: 14,
   },

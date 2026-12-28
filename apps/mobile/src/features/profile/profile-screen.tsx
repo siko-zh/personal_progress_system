@@ -12,7 +12,9 @@ import { OptionRow } from '@/components/option-row';
 import { Screen } from '@/components/ui/screen';
 import { SectionLabel } from '@/components/section-label';
 import { ThemedText } from '@/components/themed-text';
+import { cardSurface } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
+import { edgeShadow } from '@/theme/spacing';
 import { hapticSelection } from '@/lib/haptics';
 import { useAiAssistantAvailable } from '@/features/ai/availability';
 import { useGoals } from '@/features/goals/use-goals';
@@ -122,6 +124,7 @@ export function ProfileScreen() {
               backgroundColor: theme.colors.accentFaint,
               borderColor: theme.colors.accentBorder,
               borderRadius: theme.radius.lg,
+              boxShadow: edgeShadow(theme.colors.accentBorder, theme.edge.card),
             },
           ]}>
           <View style={[styles.identityMark, { borderColor: theme.colors.accentPrimary }]} testID="profile-initial">
@@ -176,7 +179,7 @@ export function ProfileScreen() {
 
         <View style={styles.section}>
           <SectionLabel>{locale === 'ru' ? 'Язык' : t("Language")}</SectionLabel>
-          <View style={[styles.settingsGroup, { backgroundColor: theme.colors.backgroundElevated, borderRadius: theme.radius.lg }]}>
+          <View style={[styles.settingsGroup, cardSurface(theme)]}>
             {LANGUAGE_OPTIONS.map((option) => (
               <OptionRow
                 key={option.locale}
@@ -195,7 +198,7 @@ export function ProfileScreen() {
 
         <View style={styles.section}>
           <SectionLabel>{t("Appearance")}</SectionLabel>
-          <View style={[styles.settingsGroup, { backgroundColor: theme.colors.backgroundElevated, borderRadius: theme.radius.lg }]}>
+          <View style={[styles.settingsGroup, cardSurface(theme)]}>
             {THEME_OPTIONS.map((option) => (
               <OptionRow
                 key={option.mode}
@@ -232,7 +235,7 @@ export function ProfileScreen() {
 const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   list: { gap: 32, paddingBottom: 48 },
-  identity: { gap: 16, padding: 20, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  identity: { gap: 16, padding: 20, borderWidth: 2, overflow: 'hidden' },
   identityMark: { width: 56, height: 56, borderRadius: 28, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   identityCopy: { gap: 4 },
   stats: { flexDirection: 'row', gap: 32, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth },

@@ -34,6 +34,8 @@ export type ThemeColors = {
   statusSuccess: string;
   statusWarning: string;
   statusError: string;
+  /** Bottom edge of the destructive button. */
+  statusErrorEdge: string;
   momentumLow: string;
   momentumMedium: string;
   momentumHigh: string;
@@ -114,6 +116,7 @@ export const lightColors: ThemeColors = {
   statusSuccess: '#0B6B37',
   statusWarning: '#8A5200',
   statusError: '#C4283F',
+  statusErrorEdge: '#8C1A2C',
   momentumLow: '#525E79',
   momentumMedium: '#2A66D9',
   momentumHigh: '#1557DC',
@@ -173,6 +176,7 @@ export const darkColors: ThemeColors = {
   statusSuccess: '#6FE09A',
   statusWarning: '#FFC46B',
   statusError: '#FF8A95',
+  statusErrorEdge: '#B84552',
   momentumLow: '#9DAAC6',
   momentumMedium: '#9CC3FF',
   momentumHigh: '#7DB0FF',

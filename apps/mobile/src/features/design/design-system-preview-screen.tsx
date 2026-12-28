@@ -150,7 +150,7 @@ export function DesignSystemPreviewScreen() {
           contributionLines={['+1 completed session', 'Momentum 77 → 81']}
           testID="preview-completion"
         >
-          <Button title="Save result" onPress={() => undefined} />
+          <Button title="Save result" variant="secondary" onPress={() => undefined} />
         </CompletionMoment>
 
         <RecoveryCard
@@ -177,7 +177,7 @@ export function DesignSystemPreviewScreen() {
             { label: 'Schedule', value: 'Mon / Wed / Fri · 19:00–20:00' },
           ]}
           reason="Based on the availability you described."
-          confirmAction={<Button title="Confirm" onPress={() => undefined} />}
+          confirmAction={<Button title="Confirm" variant="secondary" onPress={() => undefined} />}
           editAction={<Button title="Edit" variant="secondary" onPress={() => undefined} />}
           testID="preview-ai-proposal"
         />
@@ -226,7 +226,7 @@ export function DesignSystemPreviewScreen() {
         <EmptyState
           headline="Build what you want to become."
           body="Create your first goal and start turning small actions into visible progress."
-          actions={<Button title="Create goal" onPress={() => undefined} />}
+          actions={<Button title="Create goal" variant="secondary" onPress={() => undefined} />}
           testID="preview-empty"
         />
 

@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { edgeShadow } from '@/theme/spacing';
 import { t, useTranslation } from '@/lib/i18n';
 import { TRACK_COLOR_KEYS, type TrackColorKey } from '@/local-data/track-colors';
 import { trackColors } from '@/theme/track-color';
@@ -40,7 +41,7 @@ export function TrackColorPicker({ value, onChange, trackName, testID = 'track-c
           <View key={rowIndex} style={styles.row}>
             {rowKeys.map((key) => {
               const selected = key === value;
-              const { base } = trackColors(theme.colors, key);
+              const { base, fill, edge, on } = trackColors(theme.colors, key);
               return (
                 <Pressable
                   key={key}
@@ -51,9 +52,9 @@ export function TrackColorPicker({ value, onChange, trackName, testID = 'track-c
                   onPress={() => onChange(key)}
                   style={styles.cell}>
                   <View style={[styles.ring, selected && { borderColor: base, backgroundColor: theme.colors.backgroundElevated }]}>
-                    <View style={[styles.disc, { backgroundColor: base }]}>
+                    <View style={[styles.disc, { backgroundColor: fill, boxShadow: edgeShadow(edge, theme.edge.card) }]}>
                       {selected ? (
-                        <ThemedText variant="small" style={{ color: theme.colors.accentContrast, fontWeight: '700' }}>✓</ThemedText>
+                        <ThemedText variant="small" style={{ color: on, fontWeight: '700' }}>✓</ThemedText>
                       ) : null}
                     </View>
                   </View>

@@ -7,6 +7,7 @@ import { t, useTranslation } from '@/lib/i18n';
 import { ThemedText } from '@/components/themed-text';
 import { TrackBreakdown } from '@/components/design/track-breakdown';
 import { useTheme } from '@/hooks/use-theme';
+import { cardSurface } from '@/components/ui/tactile';
 import { momentumBand } from '@/features/progress/use-momentum';
 import type { TrackMinutes } from '@/features/today/track-minutes';
 
@@ -109,11 +110,16 @@ export function MomentumCard({ score, weekChange, activeDays, details, tracks = 
               <View
                 key={index}
                 testID={`momentum-segment-${index}`}
-                style={[styles.segment, { backgroundColor: theme.colors.progressTrack, borderRadius: theme.radius.xs }]}>
+                style={[styles.segment, { backgroundColor: theme.colors.progressTrack, borderRadius: theme.radius.full }]}>
                 {fill > 0 ? (
                   <View
                     testID={`momentum-segment-fill-${index}`}
-                    style={{ width: `${fill * 100}%`, height: 6, backgroundColor: theme.colors[meterSegmentColor(index)] }}
+                    style={{
+                      width: `${fill * 100}%`,
+                      height: 12,
+                      borderRadius: theme.radius.full,
+                      backgroundColor: theme.colors[meterSegmentColor(index)],
+                    }}
                   />
                 ) : null}
               </View>
@@ -136,15 +142,7 @@ export function MomentumCard({ score, weekChange, activeDays, details, tracks = 
   );
 
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: theme.colors.backgroundElevated,
-          borderColor: theme.colors.separator,
-          borderRadius: theme.radius.lg,
-        },
-      ]}>
+    <View style={[styles.card, cardSurface(theme)]}>
       {details ? (
         <Pressable
           testID={testID}
@@ -172,16 +170,16 @@ export function MomentumCard({ score, weekChange, activeDays, details, tracks = 
 }
 
 const styles = StyleSheet.create({
-  card: { alignSelf: 'stretch', borderWidth: StyleSheet.hairlineWidth, paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
+  card: { alignSelf: 'stretch', paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
   top: { gap: 10 },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   headCopy: { flex: 1, gap: 2 },
   bold: { fontWeight: '600' },
   captionRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 4 },
   meterBlock: { gap: 2 },
-  segments: { flexDirection: 'row', gap: 3, height: 6 },
-  segment: { flex: 1, height: 6, overflow: 'hidden' },
-  ticks: { flexDirection: 'row', gap: 3, height: 14 },
+  segments: { flexDirection: 'row', gap: 4, height: 12 },
+  segment: { flex: 1, height: 12, overflow: 'hidden' },
+  ticks: { flexDirection: 'row', gap: 4, height: 14 },
   tickCell: { flex: 1 },
   tickText: { textAlign: 'right' },
   details: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
