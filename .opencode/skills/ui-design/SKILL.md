@@ -5,7 +5,7 @@ description: Правила UI/UX и дизайн-системы Personal Progre
 
 # UI Design — Personal Progress 2
 
-Спецификация: `docs/product/personal-progress-system-spec.md` (§0.7, §12–§15, §36).
+Спецификация: `docs/product/personal-progress-system-spec.md` (§0.7, §0.8, §12–§15, §36).
 
 ## Философия
 
@@ -21,6 +21,15 @@ UI передаёт: **progress, direction, clarity, calmness**. Компакт�
 raw hex-цвета в экранах (только семантические токены src/theme/)
 эмодзи вместо векторных иконок
 ```
+
+## Яркий стиль (spec §0.8)
+
+Эталон: `docs/product/design/bright-style-demo.html`.
+
+- Объём даёт нижняя грань (`edgeShadow`), а не размытая тень; нажатие опускает элемент.
+- Жёлтый `accentCta*` — только главное действие, не больше одной крупной кнопки на экран.
+- На заливке трека текст только `track*On`; на странице и тинте — `track*`.
+- Анимация показывает результат действия, не блокирует нажатия и учитывает «Уменьшить движение».
 
 ## Главный принцип
 
