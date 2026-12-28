@@ -1,3 +1,4 @@
+import { useMotionReduced } from '@/components/design/motion-preference';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 
 import {
@@ -433,6 +434,27 @@ describe('TodayScreen', () => {
     expect(await data.repositories.tracking.listHabitEntries('habit-count')).toEqual([
       expect.objectContaining({ status: 'DONE', value: 2 }),
     ]);
+  });
+
+  it('celebrates the row of a habit marked here, not one that was already done', async () => {
+    jest.mocked(useMotionReduced).mockReturnValue(false);
+    const data = await seedToday({ habit: false, scheduledTask: false });
+    for (const [id, title] of [['habit-old', 'Stretch'], ['habit-new', 'Read']]) {
+      data.useIds(id);
+      await data.repositories.planning.createHabit({ title, measurementType: 'BOOLEAN', frequencyType: 'DAILY' });
+    }
+    await data.repositories.tracking.upsertHabitEntry({ habitId: 'habit-old', localDate: '2026-09-22', status: 'DONE' });
+
+    const { findByTestId, queryByTestId } = await renderWithClient(<TodayScreen />);
+    const hidden = { includeHiddenElements: true };
+    await findByTestId('plan-row-habit:habit-old');
+    expect(queryByTestId('plan-row-habit:habit-old-burst', hidden)).toBeNull();
+
+    await act(async () => fireEvent.press(await findByTestId('habit-done-habit-new')));
+
+    expect(await findByTestId('plan-row-habit:habit-new-burst', hidden)).toBeTruthy();
+    expect(queryByTestId('plan-row-habit:habit-old-burst', hidden)).toBeNull();
+    jest.mocked(useMotionReduced).mockReturnValue(true);
   });
 
   it('lists multiple habits with states and keeps anytime tasks quiet', async () => {

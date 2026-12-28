@@ -36,4 +36,7 @@ export {
   type AIProposalCardProps,
   type AIProposalField,
 } from './ai-proposal-card';
-export { useAnimatedRailStyle } from './motion';
+export { useAnimatedRailStyle, useGrowStyle, usePopStyle } from './motion';
+export { CountUp, type CountUpProps } from './count-up';
+export { ParticleBurst, type ParticleBurstProps } from './particle-burst';
+export { DayBar, type DayBarProps } from './day-bar';

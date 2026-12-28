@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs, useRouter, type Href } from 'expo-router';
 import { useEffect, useState, type ComponentProps } from 'react';
-import { Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -48,6 +48,8 @@ export function AdaptiveTabBar({ state, descriptors, navigation }: TabBarProps) 
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
   const reducedMotion = useReducedMotion();
+  // At 320 px the side margins give way so that «Статистика» fits whole.
+  const narrow = useWindowDimensions().width < 360;
 
   const renderRoute = (routeName: (typeof PRIMARY_ROUTES)[number]['name']) => {
     const config = PRIMARY_ROUTES.find((item) => item.name === routeName)!;
@@ -102,7 +104,7 @@ export function AdaptiveTabBar({ state, descriptors, navigation }: TabBarProps) 
           variant="micro"
           color={focused ? 'accentPrimary' : 'textSecondary'}
           numberOfLines={1}
-          style={{ fontWeight: focused ? '700' : '500' }}>
+          style={[{ fontWeight: focused ? '700' : '500' }, narrow && styles.narrowLabel]}>
           {label}
         </ThemedText>
       </Pressable>
@@ -128,7 +130,7 @@ export function AdaptiveTabBar({ state, descriptors, navigation }: TabBarProps) 
             paddingRight: insets.right,
           },
         ]}>
-        <View testID="adaptive-tab-bar-row" style={styles.row}>
+        <View testID="adaptive-tab-bar-row" style={[styles.row, narrow && styles.narrowRow]}>
           {renderRoute('index')}
           {renderRoute('statistics')}
           <Pressable
@@ -140,6 +142,7 @@ export function AdaptiveTabBar({ state, descriptors, navigation }: TabBarProps) 
             }}
             style={({ pressed }) => [
               styles.quickAdd,
+              narrow && styles.narrowQuickAdd,
               {
                 backgroundColor: theme.colors.accentCta,
                 borderRadius: theme.radius.full,
@@ -196,4 +199,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginHorizontal: 8,
   },
+  narrowRow: { paddingHorizontal: 2 },
+  narrowQuickAdd: { marginHorizontal: 4 },
+  narrowLabel: { fontSize: 10 },
 });

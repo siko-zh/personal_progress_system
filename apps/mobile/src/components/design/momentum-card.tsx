@@ -1,9 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { t, useTranslation } from '@/lib/i18n';
 
+import { CountUp } from '@/components/design/count-up';
+import { useGrowStyle } from '@/components/design/motion';
 import { ThemedText } from '@/components/themed-text';
 import { TrackBreakdown } from '@/components/design/track-breakdown';
 import { useTheme } from '@/hooks/use-theme';
@@ -36,6 +39,26 @@ export function meterSegmentColor(index: number): 'meterLow' | 'meterMedium' | '
 /** Share (0..1) of segment `index` that the score fills; each segment is 10 points. */
 export function meterSegmentFill(score: number, index: number): number {
   return Math.min(1, Math.max(0, (score - index * 10) / 10));
+}
+
+/** One filled segment; they grow one after another. */
+function SegmentFill({ index, fill }: { index: number; fill: number }) {
+  const theme = useTheme();
+  const grow = useGrowStyle('x', index * 45);
+  return (
+    <Animated.View
+      testID={`momentum-segment-fill-${index}`}
+      style={[
+        {
+          width: `${fill * 100}%`,
+          height: 12,
+          borderRadius: theme.radius.full,
+          backgroundColor: theme.colors[meterSegmentColor(index)],
+        },
+        grow,
+      ]}
+    />
+  );
 }
 
 function weekChangeNumber(change: number): string | null {
@@ -76,7 +99,7 @@ export function MomentumCard({ score, weekChange, activeDays, details, tracks = 
     <>
       <View style={styles.headRow}>
         {dormant ? null : (
-          <ThemedText variant="score" color={bandColor} testID="momentum-score">{clamped}</ThemedText>
+          <CountUp value={clamped} format={String} variant="score" color={bandColor} testID="momentum-score" />
         )}
         <View style={styles.headCopy}>
           <ThemedText variant="body" style={styles.bold}>{state}</ThemedText>
@@ -111,17 +134,7 @@ export function MomentumCard({ score, weekChange, activeDays, details, tracks = 
                 key={index}
                 testID={`momentum-segment-${index}`}
                 style={[styles.segment, { backgroundColor: theme.colors.progressTrack, borderRadius: theme.radius.full }]}>
-                {fill > 0 ? (
-                  <View
-                    testID={`momentum-segment-fill-${index}`}
-                    style={{
-                      width: `${fill * 100}%`,
-                      height: 12,
-                      borderRadius: theme.radius.full,
-                      backgroundColor: theme.colors[meterSegmentColor(index)],
-                    }}
-                  />
-                ) : null}
+                {fill > 0 ? <SegmentFill index={index} fill={fill} /> : null}
               </View>
             );
           })}

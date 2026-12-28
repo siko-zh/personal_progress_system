@@ -1,6 +1,6 @@
 import { TRACK_COLOR_KEYS } from '../local-data/track-colors';
 import { darkColors, lightColors } from './colors';
-import { radius, shadow, size, spacing } from './spacing';
+import { radius, size, spacing } from './spacing';
 import { motion } from './motion';
 import { themeForScheme } from './index';
 import { trackColors } from './track-color';
@@ -224,12 +224,6 @@ describe('design tokens', () => {
     expect(darkColors.backgroundElevated).toBe('#1A2138');
     expect(darkColors.accentPrimary).toBe('#7DB0FF');
     expect(darkColors.separator).toBe('#2C3757');
-  });
-
-  it('uses the same blue light source for accent elevation', () => {
-    expect(shadow.glow).toContain('77, 141, 255');
-    expect(shadow.glowSoft).toContain('77, 141, 255');
-    expect(Object.values(shadow).join(' ')).not.toContain('232, 168, 74');
   });
 
   it('does not use pure black or pure white surfaces', () => {

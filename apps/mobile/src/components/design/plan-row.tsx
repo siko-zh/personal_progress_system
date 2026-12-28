@@ -1,11 +1,14 @@
-import { Pressable, StyleSheet, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { cardSurface, tactileStyle } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
 import type { TrackColorKey } from '@/local-data/track-colors';
 import { trackColors } from '@/theme/track-color';
+import { usePopStyle } from './motion';
+import { ParticleBurst } from './particle-burst';
 import { TrackTag } from './track-tag';
 
 export type PlanRowState = 'open' | 'minimum' | 'done';
@@ -17,12 +20,12 @@ export type PlanRowProps = {
   track?: { name: string; color: TrackColorKey } | null;
   /** Omit for a row that is not tappable (done work). */
   onPress?: () => void;
-  /** Unused since every row became its own card; kept for existing callers. */
-  isLast?: boolean;
   /** Spoken state, e.g. «done»; the label reads time, title, state, track. */
   stateLabel: string;
   /** What a tap does, e.g. «starts focus»; spoken after the label. */
   hint?: string;
+  /** The user has just marked this: a row that mounts already done springs and bursts once. */
+  celebrate?: boolean;
   testID?: string;
 };
 
@@ -49,7 +52,7 @@ function Mark({ state, ring, tint, done }: { state: PlanRowState; ring: string |
 }
 
 /** One item of the day plan: start time, state mark, title and the track tag. */
-export function PlanRow({ time, title, state, track, onPress, stateLabel, hint, testID }: PlanRowProps) {
+export function PlanRow({ time, title, state, track, onPress, stateLabel, hint, celebrate = false, testID }: PlanRowProps) {
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
   const palette = track ? trackColors(theme.colors, track.color) : null;
@@ -59,6 +62,16 @@ export function PlanRow({ time, title, state, track, onPress, stateLabel, hint, 
     on: theme.colors.successOn,
   };
   const isDone = state === 'done';
+  // Holding the pop back for one render makes a celebrated row spring on mount.
+  const [mounted, setMounted] = useState(!celebrate);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  const pop = usePopStyle(isDone && mounted);
+  const celebrating = celebrate && isDone;
+  // Narrow phones give the title the full width and put the track under it.
+  const narrow = useWindowDimensions().width < 360;
   const settled = state !== 'open';
   const label = [time, title, stateLabel, track?.name].filter(Boolean).join(', ');
   return (
@@ -71,6 +84,8 @@ export function PlanRow({ time, title, state, track, onPress, stateLabel, hint, 
       onPress={onPress}
       style={[
         styles.grid,
+        // Above the next row, so it does not cover the particles.
+        celebrating && styles.celebrating,
         { minHeight: theme.size.planRow },
       ]}>
       {({ pressed }) => (
@@ -91,20 +106,31 @@ export function PlanRow({ time, title, state, track, onPress, stateLabel, hint, 
                 reducedMotion,
               }),
             ]}>
-            <Mark
-              state={state}
-              ring={palette?.base ?? null}
-              tint={palette?.tint ?? theme.colors.accentSoft}
-              done={done}
-            />
-            <ThemedText
-              variant="body"
-              color={settled ? 'textSecondary' : 'textPrimary'}
-              numberOfLines={2}
-              style={[styles.title, settled && styles.settledTitle, isDone && { color: done.on }]}>
-              {title}
-            </ThemedText>
-            {track ? <TrackTag name={track.name} color={track.color} style={styles.tag} /> : null}
+            <View style={celebrating && styles.celebrating}>
+              <Animated.View style={pop}>
+                <Mark
+                  state={state}
+                  ring={palette?.base ?? null}
+                  tint={palette?.tint ?? theme.colors.accentSoft}
+                  done={done}
+                />
+              </Animated.View>
+              <ParticleBurst
+                playKey={celebrating ? 1 : 0}
+                colors={[done.on, done.edge, theme.colors.accentHeroText, theme.colors.accentCta]}
+                testID={testID ? `${testID}-burst` : undefined}
+              />
+            </View>
+            <View style={[styles.body, !narrow && styles.bodyWide]}>
+              <ThemedText
+                variant="body"
+                color={settled ? 'textSecondary' : 'textPrimary'}
+                numberOfLines={2}
+                style={[!narrow && styles.title, settled && styles.settledTitle, isDone && { color: done.on }]}>
+                {title}
+              </ThemedText>
+              {track ? <TrackTag name={track.name} color={track.color} style={!narrow && styles.tag} /> : null}
+            </View>
           </View>
         </>
       )}
@@ -115,12 +141,15 @@ export function PlanRow({ time, title, state, track, onPress, stateLabel, hint, 
 const styles = StyleSheet.create({
   // The parent stacks rows without a gap; the margin leaves 10 px for each card's edge.
   grid: { flexDirection: 'row', alignItems: 'stretch', gap: 8, marginVertical: 5 },
+  celebrating: { zIndex: 1 },
   timeCol: { justifyContent: 'center' },
   time: { fontVariant: ['tabular-nums'] },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 10 },
   mark: { width: 28, height: 28, borderRadius: 14, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   glyph: { lineHeight: 14, fontWeight: '700' },
+  body: { flex: 1, minWidth: 0, gap: 2 },
+  bodyWide: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { flex: 1 },
   settledTitle: { fontWeight: '400' },
-  tag: { flexShrink: 1, maxWidth: '40%' },
+  tag: { flexShrink: 1, maxWidth: '40%', alignSelf: 'center' },
 });

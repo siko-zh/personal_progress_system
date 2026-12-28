@@ -96,6 +96,8 @@ export type DashboardTodayDto = {
   plan: PlanItemDto[];
   planDone: number;
   planTotal: number;
+  /** Everything planned for today is done: nothing was missed or skipped. */
+  planComplete: boolean;
   momentum: MomentumBlockDto;
   todayTasks: TaskDto[];
   /** Planned actions whose time passed with no work recorded, newest first. */

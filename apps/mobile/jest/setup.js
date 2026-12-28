@@ -2,6 +2,9 @@
 require('react-native-reanimated').setUpTests();
 require('react-native-gesture-handler/jestSetup');
 
+// Result animations are off in tests (final states at once); motion tests switch them on.
+jest.mock('../src/components/design/motion-preference', () => ({ useMotionReduced: jest.fn(() => true) }));
+
 // Screens read and write the device-local database; tests get real SQLite in memory.
 jest.mock('../src/local-data/native', () => require('../src/local-data/testing/native-mock'));
 

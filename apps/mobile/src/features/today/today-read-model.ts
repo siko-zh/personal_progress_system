@@ -187,12 +187,27 @@ export async function loadTodayDashboard(context: LocalDataContext): Promise<Das
     sessions: todaysSessions,
   });
 
+  const progress = planProgress(plan);
+  // Missed and skipped blocks leave the plan, so «all of it done» has to look for them (spec §0.8).
+  const missedIds = new Set(missedTasks.map((item) => item.task.id));
+  const skippedHabits = new Set(todaysEntries.filter((entry) => entry.status === 'SKIPPED').map((entry) => entry.habitId));
+  const dropped = sources.tasks.some(
+    (task) =>
+      task.scheduledStart !== null &&
+      localDateOf(task.scheduledStart, timezone) === today &&
+      (missedIds.has(task.id) ||
+        task.status === 'SKIPPED' ||
+        (task.status !== 'COMPLETED' && task.habitId !== null && skippedHabits.has(task.habitId))),
+  );
+
   return {
     date: today,
     now: context.clock(),
     timezone,
     plan,
-    ...planProgress(plan),
+    ...progress,
+    // At least one real block: a lone habit marked on an empty plan is not «the day done».
+    planComplete: plan.some((item) => !item.synthetic) && progress.planDone === progress.planTotal && !dropped,
     momentum: {
       score: momentum.today.score,
       weekChange: momentum.weekChange,
