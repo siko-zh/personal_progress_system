@@ -228,14 +228,14 @@ describe('PlanningView calendar modes', () => {
     client.clear();
   });
 
-  it('highlights the currently running block in accentPrimary with a "now" label', async () => {
+  it('highlights the currently running block in the hero blue with a "now" label', async () => {
     const today = localDateToday();
     data.setNow(zonedDateTimeToUtc(today, '10:15', 'Asia/Almaty'));
     const { findByTestId, client, unmount } = await renderPlanningView();
 
     const block = await findByTestId('calendar-block-task-1');
     const style = StyleSheet.flatten(block.props.style);
-    expect(style.backgroundColor).toBe(themeForScheme('light').colors.accentPrimary);
+    expect(style.backgroundColor).toBe(themeForScheme('light').colors.accentHeroSurface);
     expect(within(block).getByText('now')).toBeOnTheScreen();
 
     unmount();

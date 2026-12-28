@@ -55,7 +55,7 @@ export function Button({
     variant === 'primary' || variant === 'danger'
       ? 'accentContrast'
       : variant === 'inverse'
-        ? 'accentHeroButtonText'
+        ? 'accentCtaText'
         : variant === 'quiet'
           ? 'accentPrimary'
           : variant === 'secondary'
@@ -80,7 +80,7 @@ export function Button({
             variant === 'primary'
               ? theme.colors.accentPrimary
               : variant === 'inverse'
-                ? theme.colors.accentHeroButtonSurface
+                ? theme.colors.accentCta
                 : variant === 'danger'
                   ? theme.colors.statusError
                   : bordered

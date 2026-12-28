@@ -9,7 +9,7 @@ import { PageTitle } from '@/components/page-title';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { t, useTranslation } from '@/lib/i18n';
-import { size } from '@/theme/spacing';
+import { edgeShadow, size } from '@/theme/spacing';
 import { hapticCommit, hapticSelection } from '@/lib/haptics';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
@@ -140,15 +140,15 @@ export function AdaptiveTabBar({ state, descriptors, navigation }: TabBarProps) 
             style={({ pressed }) => [
               styles.quickAdd,
               {
-                backgroundColor: theme.colors.accentPrimary,
+                backgroundColor: theme.colors.accentCta,
                 borderRadius: theme.radius.full,
-                boxShadow: theme.shadow.fab,
+                boxShadow: edgeShadow(theme.colors.accentCtaEdge, theme.edge.control),
               },
               pressed && styles.quickAddPressed,
               pressed && !reducedMotion && styles.quickAddPressedScale,
             ]}
             testID="tab-quick-add">
-            <Ionicons name="add" size={26} color={theme.colors.accentContrast} />
+            <Ionicons name="add" size={26} color={theme.colors.accentCtaText} />
           </Pressable>
           {renderRoute('calendar')}
           {renderRoute('progress')}

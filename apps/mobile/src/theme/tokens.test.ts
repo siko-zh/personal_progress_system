@@ -3,6 +3,7 @@ import { darkColors, lightColors } from './colors';
 import { radius, shadow, size, spacing } from './spacing';
 import { motion } from './motion';
 import { themeForScheme } from './index';
+import { trackColors } from './track-color';
 import { typography } from './typography';
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -30,10 +31,15 @@ const REQUIRED_COLOR_KEYS = [
   'momentumHigh',
   'accentContrastMuted',
   'accentHeroSurface',
+  'accentHeroEdge',
   'accentHeroText',
   'accentHeroMuted',
-  'accentHeroButtonSurface',
-  'accentHeroButtonText',
+  'accentCta',
+  'accentCtaText',
+  'accentCtaEdge',
+  'successFill',
+  'successEdge',
+  'successOn',
   'meterLow',
   'meterMedium',
   'meterHigh',
@@ -107,7 +113,7 @@ describe('design tokens', () => {
     expect(typography.section).toMatchObject({ fontSize: 15, fontWeight: '700' });
     expect(typography.section).not.toHaveProperty('letterSpacing');
     expect(typography.body.fontWeight).toBe('500');
-    expect(radius.lg).toBe(12);
+    expect(radius.lg).toBe(18);
     expect(spacing.md2).toBe(20);
     expect(size.tabbar).toBe(64);
   });
@@ -120,6 +126,21 @@ describe('design tokens', () => {
         const base = colors[`track${name}` as keyof typeof colors];
         const tint = colors[`track${name}Tint` as keyof typeof colors];
         expect(contrastRatio(base, tint)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('text on saturated fills and track tints stays readable', () => {
+    for (const colors of [lightColors, darkColors]) {
+      expect(contrastRatio(colors.accentCtaText, colors.accentCta)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(colors.successOn, colors.successFill)).toBeGreaterThanOrEqual(4.5);
+      for (const key of TRACK_COLOR_KEYS) {
+        const { base, tint, fill, on } = trackColors(colors, key);
+        expect(contrastRatio(on, fill)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(base, colors.backgroundElevated)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(base, colors.backgroundPrimary)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(colors.textPrimary, tint)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(colors.textSecondary, tint)).toBeGreaterThanOrEqual(4.5);
       }
     }
   });
@@ -142,7 +163,7 @@ describe('design tokens', () => {
       expect(contrastRatio(colors.accentHeroText, colors.accentHeroSurface)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(colors.accentHeroMuted, colors.accentHeroSurface)).toBeGreaterThanOrEqual(4.5);
       expect(
-        contrastRatio(colors.accentHeroButtonText, colors.accentHeroButtonSurface),
+        contrastRatio(colors.accentCtaText, colors.accentCta),
       ).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(colors.streakFreezeText, colors.streakFreezeTint)).toBeGreaterThanOrEqual(4.5);
       // Eyebrows and quiet (accent) buttons sit on accent-tinted cards.
@@ -195,13 +216,13 @@ describe('design tokens', () => {
     }
   });
 
-  it('matches the dark-first Figma semantic foundation', () => {
-    expect(darkColors.backgroundSunken).toBe('#07090C');
-    expect(darkColors.backgroundPrimary).toBe('#0B0D10');
-    expect(darkColors.backgroundSecondary).toBe('#151922');
-    expect(darkColors.backgroundElevated).toBe('#1B202B');
-    expect(darkColors.accentPrimary).toBe('#4D8DFF');
-    expect(darkColors.separator).toBe('#263044');
+  it('matches the bright-style dark foundation', () => {
+    expect(darkColors.backgroundSunken).toBe('#0B0F1D');
+    expect(darkColors.backgroundPrimary).toBe('#101526');
+    expect(darkColors.backgroundSecondary).toBe('#222B48');
+    expect(darkColors.backgroundElevated).toBe('#1A2138');
+    expect(darkColors.accentPrimary).toBe('#7DB0FF');
+    expect(darkColors.separator).toBe('#2C3757');
   });
 
   it('uses the same blue light source for accent elevation', () => {

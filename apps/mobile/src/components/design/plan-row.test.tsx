@@ -30,7 +30,7 @@ describe('PlanRow', () => {
     );
     const title = await findByText('Read');
     expect(title).not.toHaveStyle({ textDecorationLine: 'line-through' });
-    if (state !== 'open') expect(title).toHaveStyle({ fontWeight: '400' });
+    if (state !== 'open') expect(title).toHaveStyle({ fontFamily: 'Nunito_600SemiBold' });
   });
 
   it('is not tappable without onPress', async () => {

@@ -2,6 +2,8 @@ import { t, useTranslation } from '@/lib/i18n';
 import '@/global.css';
 
 import { useEffect } from 'react';
+import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import { AppState, Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
@@ -17,6 +19,9 @@ import { useAiSettingsStore } from '@/store/ai-settings';
 import { useResolvedScheme, useThemeStore } from '@/store/theme';
 
 const queryClient = new QueryClient();
+
+// Keeps the splash up while the app font loads.
+void SplashScreen.preventAutoHideAsync();
 
 // On native there is no window focus: foregrounding the app is the focus event (web keeps its default).
 if (Platform.OS !== 'web') {
@@ -81,11 +86,25 @@ export default function RootLayout() {
   useTranslation();
   const scheme = useResolvedScheme();
   const restoreTheme = useThemeStore((state) => state.restore);
+  const [fontsLoaded, fontError] = useFonts({
+    Nunito_600SemiBold: require('../../assets/fonts/Nunito_600SemiBold.ttf'),
+    Nunito_700Bold: require('../../assets/fonts/Nunito_700Bold.ttf'),
+    Nunito_800ExtraBold: require('../../assets/fonts/Nunito_800ExtraBold.ttf'),
+    Nunito_900Black: require('../../assets/fonts/Nunito_900Black.ttf'),
+  });
+  // A failed load still opens the app, with the system font.
+  const fontsSettled = fontsLoaded || Boolean(fontError);
 
   useEffect(() => {
     void restoreTheme();
     void useAiSettingsStore.getState().restore();
   }, [restoreTheme]);
+
+  useEffect(() => {
+    if (fontsSettled) SplashScreen.hide();
+  }, [fontsSettled]);
+
+  if (!fontsSettled) return null;
 
   return (
     // Gestures such as dragging a Calendar block need the handler root at the top.

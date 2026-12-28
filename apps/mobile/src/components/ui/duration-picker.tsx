@@ -10,6 +10,7 @@ import {
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { withAppFont } from '@/theme/typography';
 import { hapticSelection } from '@/lib/haptics';
 import { formatMinutes, systemMessage, t, useTranslation } from '@/lib/i18n';
 
@@ -323,10 +324,10 @@ export const DurationPicker = forwardRef<TextInput, DurationPickerProps>(functio
               onBlur={() => setFocused(false)}
               accessibilityLabel={label}
               testID={testID}
-              style={[
+              style={withAppFont([
                 styles.valueInput,
                 { color: theme.colors.textPrimary },
-              ]}
+              ])}
             />
             <ThemedText variant="small" color="textSecondary" style={styles.unit}>
               {t('min')}

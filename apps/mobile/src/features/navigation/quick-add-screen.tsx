@@ -192,11 +192,11 @@ export function QuickAddScreen() {
             style={[
               styles.focusIconBox,
               {
-                backgroundColor: theme.colors.accentHeroButtonSurface,
+                backgroundColor: theme.colors.accentCta,
                 borderRadius: theme.radius.md,
               },
             ]}>
-            <Ionicons name="play" size={18} color={theme.colors.accentHeroButtonText} />
+            <Ionicons name="play" size={18} color={theme.colors.accentCtaText} />
           </View>
           <View style={styles.rowCopy}>
             <ThemedText variant="body" color="accentHeroText" style={styles.semibold}>

@@ -44,9 +44,9 @@ describe('Button', () => {
   });
 
   it.each([
-    ['lg', 44, 10],
-    ['md', 40, 8],
-    ['sm', 32, 8],
+    ['lg', 48, 14],
+    ['md', 40, 10],
+    ['sm', 32, 10],
   ] as const)('size %s is %i px high with radius %i', async (size, minHeight, borderRadius) => {
     const { getByRole } = await render(<Button title="Go" size={size} onPress={() => {}} />);
 
@@ -61,7 +61,7 @@ describe('Button', () => {
       </>,
     );
 
-    expect(getByRole('button', { name: 'Big' })).toHaveStyle({ minHeight: 44 });
+    expect(getByRole('button', { name: 'Big' })).toHaveStyle({ minHeight: 48 });
     expect(getByRole('button', { name: 'Small' }).props.hitSlop).toBe(6);
   });
 
@@ -74,7 +74,7 @@ describe('Button', () => {
       </>,
     );
 
-    expect(getByRole('button', { name: 'Inverse' })).toHaveStyle({ backgroundColor: '#FFFFFF' });
+    expect(getByRole('button', { name: 'Inverse' })).toHaveStyle({ backgroundColor: '#FFD02E' });
     expect(getByRole('button', { name: 'Quiet' })).toHaveStyle({ borderWidth: StyleSheet.hairlineWidth });
     expect(getByRole('button', { name: 'Ghost' })).toHaveStyle({ backgroundColor: 'transparent', borderWidth: 0 });
   });

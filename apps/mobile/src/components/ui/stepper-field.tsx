@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { withAppFont } from '@/theme/typography';
 import { hapticSelection } from '@/lib/haptics';
 import { systemMessage, t, useTranslation } from '@/lib/i18n';
 
@@ -127,11 +128,11 @@ export const StepperField = forwardRef<TextInput, StepperFieldProps>(function St
               onBlur={() => setFocused(false)}
               accessibilityLabel={label}
               testID={testID}
-              style={[
+              style={withAppFont([
                 styles.input,
                 compact && styles.inputCompact,
                 { color: theme.colors.textPrimary },
-              ]}
+              ])}
             />
             {unit ? (
               <ThemedText variant="caption" color="textTertiary" style={styles.unit}>

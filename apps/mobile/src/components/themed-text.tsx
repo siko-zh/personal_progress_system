@@ -2,7 +2,7 @@ import { Text, type TextProps } from 'react-native';
 
 import { useTheme } from '@/hooks/use-theme';
 import type { ThemeColors } from '@/theme/colors';
-import type { TextVariant } from '@/theme/typography';
+import { withAppFont, type TextVariant } from '@/theme/typography';
 
 export type ThemedTextProps = TextProps & {
   variant?: TextVariant;
@@ -14,11 +14,11 @@ export function ThemedText({ style, variant = 'body', color, ...rest }: ThemedTe
 
   return (
     <Text
-      style={[
+      style={withAppFont([
         theme.typography[variant],
         { color: theme.colors[color ?? 'textPrimary'] },
         style,
-      ]}
+      ])}
       {...rest}
     />
   );

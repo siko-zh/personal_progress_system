@@ -5,6 +5,7 @@ import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { useSheetScroll } from '@/components/ui/sheet';
 import { useTheme } from '@/hooks/use-theme';
+import { withAppFont } from '@/theme/typography';
 
 export type TextFieldProps = {
   label?: string;
@@ -92,7 +93,7 @@ export function TextField({
           sheet?.reveal(containerRef.current);
         }}
         onBlur={() => setFocused(false)}
-        style={[
+        style={withAppFont([
           theme.typography.body,
           styles.inputWeight,
           styles.input,
@@ -106,7 +107,7 @@ export function TextField({
             paddingHorizontal: theme.spacing.md,
             opacity: editable ? 1 : 0.5,
           },
-        ]}
+        ])}
       />
       {error ? (
         <ThemedText

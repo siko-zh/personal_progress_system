@@ -12,10 +12,10 @@ export const spacing = {
 export type Spacing = typeof spacing;
 
 export const radius = {
-  xs: 3,
-  sm: 8,
-  md: 10,
-  lg: 12,
+  xs: 4,
+  sm: 10,
+  md: 14,
+  lg: 18,
   full: 9999,
 } as const;
 
@@ -23,7 +23,7 @@ export type Radius = typeof radius;
 
 /** Control and layout sizes. Under 44 px visually: give hitSlop so the touch area stays 44. */
 export const size = {
-  controlLg: 44,
+  controlLg: 48,
   controlMd: 40,
   controlSm: 32,
   planRow: 48,
@@ -32,15 +32,19 @@ export const size = {
   tabbar: 64,
 } as const;
 
+/** Thickness of the darker bottom edge that gives surfaces their volume. */
+export const edge = { card: 3, control: 4 } as const;
+
+export function edgeShadow(color: string, depth: number): string {
+  return `0 ${depth}px 0 0 ${color}`;
+}
+
 /** CSS boxShadow strings — RN 0.76+. Depth is for floating surfaces only. */
 export const shadow = {
   none: 'none',
   sm: '0 1px 2px rgba(0, 0, 0, 0.10)',
   md: '0 4px 14px rgba(0, 0, 0, 0.16)',
   lg: '0 10px 28px rgba(0, 0, 0, 0.22)',
-  /** The + button. */
-  // shortcut: one light-only shadow for both themes, switch to '0 4px 16px rgba(77, 141, 255, 0.35)' in dark when the + button gets a dark variant.
-  fab: '0 4px 12px rgba(38, 92, 199, 0.30)',
   /** Sheets and menus floating over the page. */
   sheet: '0 10px 28px rgba(0, 0, 0, 0.22)',
   /** Blue light source — hero objects only (Momentum, Current action). */

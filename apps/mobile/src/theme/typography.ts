@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Platform, StyleSheet, type StyleProp, type TextStyle } from 'react-native';
 
 export const fontFamily = Platform.select({
   ios: {
@@ -20,6 +20,25 @@ export const fontFamily = Platform.select({
     mono: 'ui-monospace, monospace',
   },
 });
+
+/**
+ * Nunito is lighter than the system font, so every step goes one weight bolder.
+ * One file is one family: a fontWeight on top would make Android add synthetic bold.
+ */
+export const fontForWeight = {
+  '400': 'Nunito_600SemiBold',
+  '500': 'Nunito_700Bold',
+  '600': 'Nunito_800ExtraBold',
+  '700': 'Nunito_900Black',
+} as const;
+
+/** Swaps a style's fontWeight for the matching Nunito family; monospace text is left alone. */
+export function withAppFont(style: StyleProp<TextStyle>): TextStyle {
+  const flat: TextStyle = StyleSheet.flatten(style) ?? {};
+  if (flat.fontFamily === fontFamily.mono) return flat;
+  const { fontWeight, ...rest } = flat;
+  return { ...rest, fontFamily: fontForWeight[fontWeight as keyof typeof fontForWeight] ?? fontForWeight['400'] };
+}
 
 export type TextVariant =
   | 'score'

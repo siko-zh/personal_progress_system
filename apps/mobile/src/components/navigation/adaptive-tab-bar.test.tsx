@@ -96,6 +96,6 @@ describe('AdaptiveTabBar', () => {
     expect(queryByTestId('tab-pill-index')).toBeNull();
     expect(getByTestId('tab-statistics').props.accessibilityState).toEqual({ selected: true });
     expect(getByTestId('tab-index').props.accessibilityState).toEqual({ selected: false });
-    expect(getByTestId('tab-quick-add')).toHaveStyle({ width: 44, height: 44 });
+    expect(getByTestId('tab-quick-add')).toHaveStyle({ width: 48, height: 48 });
   });
 });

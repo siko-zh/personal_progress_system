@@ -80,7 +80,7 @@ export function NowCard({
           loading={action.loading}
           onPress={action.onPress}
           testID={action.testID}
-          icon={action.play ? <Ionicons name="play" size={14} color={colors.accentHeroButtonText} /> : undefined}
+          icon={action.play ? <Ionicons name="play" size={14} color={colors.accentCtaText} /> : undefined}
           style={styles.button}
         />
         {secondaryAction ? (
