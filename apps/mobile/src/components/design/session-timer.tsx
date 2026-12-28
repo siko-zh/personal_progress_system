@@ -1,8 +1,15 @@
 import { t, useTranslation } from '@/lib/i18n';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, {
+  Easing,
+  ReduceMotion,
+  useAnimatedProps,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import Svg, { Circle } from 'react-native-svg';
 
-import { ProgressRail } from './progress-rail';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { cardSurface } from '@/components/ui/tactile';
@@ -25,7 +32,57 @@ export type SessionTimerProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-const RING_SEGMENTS = 36;
+const RING_SIZE = 220;
+const RING_WIDTH = 14;
+const RING_RADIUS = (RING_SIZE - RING_WIDTH) / 2;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+/** Thick dial; a timer without a plan shows only the calm track. */
+function TimerRing({ ratio, testID }: { ratio: number | null; testID?: string }) {
+  const theme = useTheme();
+  const target = ratio ?? 0;
+  const progress = useSharedValue(target);
+  useEffect(() => {
+    progress.set(
+      withTiming(target, { duration: 900, easing: Easing.linear, reduceMotion: ReduceMotion.System }),
+    );
+  }, [target, progress]);
+  const animatedProps = useAnimatedProps(() => ({
+    strokeDashoffset: RING_LENGTH * (1 - progress.get()),
+  }));
+  const circle = { cx: RING_SIZE / 2, cy: RING_SIZE / 2, r: RING_RADIUS, strokeWidth: RING_WIDTH, fill: 'none' };
+
+  return (
+    <View
+      testID={testID}
+      style={styles.ring}
+      {...(ratio == null
+        ? {}
+        : {
+            accessible: true,
+            accessibilityRole: 'progressbar' as const,
+            accessibilityLabel: t('Progress'),
+            accessibilityValue: { min: 0, max: 100, now: Math.round(ratio * 100) },
+          })}>
+      <Svg width={RING_SIZE} height={RING_SIZE}>
+        <Circle {...circle} stroke={theme.colors.progressTrack} />
+        {target > 0 ? (
+          <AnimatedCircle
+            {...circle}
+            stroke={target >= 1 ? theme.colors.successFill : theme.colors.accentPrimary}
+            strokeLinecap="round"
+            strokeDasharray={RING_LENGTH}
+            animatedProps={animatedProps}
+            rotation={-90}
+            origin={`${RING_SIZE / 2}, ${RING_SIZE / 2}`}
+          />
+        ) : null}
+      </Svg>
+    </View>
+  );
+}
 
 /**
  * Focused session state — immersive, not a stopwatch widget.
@@ -48,8 +105,6 @@ export function SessionTimer({
   useTranslation();
   const theme = useTheme();
   const clamped = ratio == null ? null : Math.min(1, Math.max(0, ratio));
-  const over = clamped != null && clamped >= 1;
-  const filled = clamped == null ? 0 : Math.round(clamped * RING_SEGMENTS);
 
   return (
     <View
@@ -62,7 +117,7 @@ export function SessionTimer({
       ]}>
       <View style={styles.context}>
         <ThemedText variant="micro" color="accentPrimary">{eyebrow ?? t("In session")}</ThemedText>
-        <ThemedText variant="title" numberOfLines={2} testID={testID ? `${testID}-title` : undefined}>
+        <ThemedText variant="title" numberOfLines={2} style={styles.centerText} testID={testID ? `${testID}-title` : undefined}>
           {targetTitle}
         </ThemedText>
         {goalTitle ? (
@@ -75,30 +130,7 @@ export function SessionTimer({
       </View>
 
       <View style={styles.dialWrap}>
-        <View style={[styles.dialGlow, { backgroundColor: theme.colors.accentSoft }]} />
-        {clamped != null ? (
-          <View style={styles.ring} testID={testID ? `${testID}-ring` : undefined}>
-            {Array.from({ length: RING_SEGMENTS }, (_, i) => {
-              const on = i < filled;
-              const angle = (i / RING_SEGMENTS) * 360;
-              return (
-                <View
-                  key={i}
-                  style={[
-                    styles.tick,
-                    {
-                      backgroundColor: on
-                        ? theme.colors.accentPrimary
-                        : theme.colors.progressTrack,
-                      opacity: on ? 1 : 0.35,
-                      transform: [{ rotate: `${angle}deg` }, { translateY: -96 }],
-                    },
-                  ]}
-                />
-              );
-            })}
-          </View>
-        ) : null}
+        <TimerRing ratio={clamped} testID={testID ? `${testID}-ring` : undefined} />
 
         <View style={styles.clockBlock}>
           <ThemedText
@@ -121,15 +153,6 @@ export function SessionTimer({
         </View>
       </View>
 
-      {clamped != null ? (
-        <ProgressRail
-          ratio={clamped}
-          color={over ? 'momentumHigh' : 'accentPrimary'}
-          height={10}
-          testID={testID ? `${testID}-rail` : undefined}
-        />
-      ) : null}
-
       {actions ? <View style={styles.actions}>{actions}</View> : null}
     </View>
   );
@@ -141,6 +164,7 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     alignItems: 'stretch',
   },
+  centerText: { textAlign: 'center' },
   context: {
     gap: 4,
     alignItems: 'center',
@@ -161,23 +185,8 @@ const styles = StyleSheet.create({
   },
   ring: {
     position: 'absolute',
-    width: 220,
-    height: 220,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dialGlow: {
-    position: 'absolute',
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    opacity: 0.32,
-  },
-  tick: {
-    position: 'absolute',
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+    width: RING_SIZE,
+    height: RING_SIZE,
   },
   clockBlock: {
     gap: 4,
@@ -185,7 +194,9 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   clock: {
-    letterSpacing: 0.5,
+    fontSize: 36,
+    lineHeight: 42,
+    fontVariant: ['tabular-nums'],
   },
   actions: {
     gap: 8,

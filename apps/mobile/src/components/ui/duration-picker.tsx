@@ -382,16 +382,13 @@ export const DurationPicker = forwardRef<TextInput, DurationPickerProps>(functio
                   testID={testID ? `${testID}-preset-${preset}` : undefined}
                   style={({ pressed }) => [
                     styles.presetChip,
-                    {
-                      backgroundColor: active
-                        ? theme.colors.accentSoft
-                        : theme.colors.backgroundSecondary,
-                      borderColor: active
-                        ? theme.colors.accentPrimary
-                        : 'transparent',
-                      borderRadius: theme.radius.full,
-                      opacity: !editable ? 0.45 : pressed ? 0.78 : 1,
+                    keySurface(theme, pressed && editable, reducedMotion),
+                    { borderRadius: theme.radius.full },
+                    active && {
+                      backgroundColor: theme.colors.accentSoft,
+                      borderColor: theme.colors.accentPrimary,
                     },
+                    !editable && { opacity: 0.45 },
                   ]}>
                   <ThemedText
                     variant="caption"
@@ -520,9 +517,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
+    paddingBottom: 3,
   },
   presetChip: {
-    borderWidth: 1,
     paddingHorizontal: 10,
     paddingVertical: 5,
     minHeight: 30,

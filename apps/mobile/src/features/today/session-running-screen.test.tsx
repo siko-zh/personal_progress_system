@@ -4,6 +4,7 @@ import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import type { TestLocalData } from '@/local-data/testing/test-local-data';
 import { useLocaleStore } from '@/store/locale';
 import { renderWithClient } from '@/testing/render';
+import { themeForScheme } from '@/theme';
 import { SessionRunningScreen } from './session-running-screen';
 
 const mockPush = jest.fn();
@@ -115,6 +116,21 @@ describe('SessionRunningScreen', () => {
       pausedAt: null,
       currentPhase: 'SHORT_BREAK',
     }));
+  });
+
+  it('makes Resume the main action when a finished phase is paused', async () => {
+    const data = await seedHabit(minutesAgo(26));
+    const { tracking } = data.repositories;
+    const session = await tracking.startSession({ habitId: 'habit-1', mode: 'POMODORO' });
+    data.setNow(new Date().toISOString());
+    await tracking.pauseSession(session.id);
+
+    const { findByTestId } = await renderWithClient(<SessionRunningScreen />);
+    const { accentCta } = themeForScheme('light').colors;
+
+    expect(await findByTestId('session-resume')).toHaveStyle({ backgroundColor: accentCta });
+    expect(await findByTestId('session-next-phase')).not.toHaveStyle({ backgroundColor: accentCta });
+    expect(await findByTestId('session-next-phase')).toBeDisabled();
   });
 
   it('can skip an active Pomodoro break', async () => {

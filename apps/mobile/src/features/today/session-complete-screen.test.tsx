@@ -1,5 +1,6 @@
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 
+import * as analytics from '@/features/analytics/analytics-read-model';
 import { setupTestLocalData } from '@/local-data/testing/native-mock';
 import type { TestLocalData } from '@/local-data/testing/test-local-data';
 import { useLocaleStore } from '@/store/locale';
@@ -75,7 +76,7 @@ describe('SessionCompleteScreen', () => {
   it('completes with a result, closes the task and shows the contribution moment', async () => {
     const data = await seedRunningSession();
 
-    const { findByText, findByTestId } = await renderWithClient(<SessionCompleteScreen />);
+    const { findByText, findByTestId, queryByTestId } = await renderWithClient(<SessionCompleteScreen />);
 
     fireEvent.changeText(await findByTestId('session-result'), 'JWT implemented');
     fireEvent.press(await findByTestId('session-complete-task'));
@@ -86,6 +87,12 @@ describe('SessionCompleteScreen', () => {
     expect(await findByText('Study Spring Boot')).toBeOnTheScreen();
     expect(await findByText('Junior Java Backend Developer')).toBeOnTheScreen();
     expect(await findByText('+52 min contributed')).toBeOnTheScreen();
+    // This week's figures come from the report refreshed by the save.
+    expect(await findByTestId('session-saved-moment-week-minutes')).toHaveTextContent('52 min');
+    expect(await findByTestId('session-saved-moment-week-sessions')).toHaveTextContent('1');
+    expect(queryByTestId('session-saved-moment-session')).toBeNull();
+    // 22 September 2026 is a Tuesday.
+    expect(await findByTestId('session-saved-moment-day-2-active')).toBeOnTheScreen();
     expect(mockBack).not.toHaveBeenCalled();
 
     const { tracking, planning } = data.repositories;
@@ -104,6 +111,24 @@ describe('SessionCompleteScreen', () => {
     // Back would land on the now empty timer screen; Today is the destination.
     expect(mockDismissTo).toHaveBeenCalledWith('/');
     expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('keeps the fresh weekly report on screen while it refetches', async () => {
+    await seedRunningSession();
+    const { client, findByTestId, getByTestId } = await renderWithClient(<SessionCompleteScreen />);
+
+    fireEvent.press(await findByTestId('session-save'));
+    await findByTestId('session-saved-moment-week');
+
+    const pending = jest.spyOn(analytics, 'loadWeeklyReport').mockReturnValue(new Promise(() => {}));
+    await act(async () => {
+      void client.refetchQueries({ queryKey: ['analytics', 'weekly'] });
+    });
+    await waitFor(() => expect(pending).toHaveBeenCalled());
+
+    expect(client.isFetching({ queryKey: ['analytics', 'weekly'] })).toBe(1);
+    expect(getByTestId('session-saved-moment-week')).toBeOnTheScreen();
+    pending.mockRestore();
   });
 
   it('discards the session only after explicit confirmation', async () => {

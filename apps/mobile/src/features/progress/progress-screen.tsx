@@ -2,11 +2,13 @@ import { t, useTranslation, errorMessage, countOf, currentLocaleTag, formatMinut
 import { Ionicons } from '@expo/vector-icons';
 import { Fragment, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 
 import { ContributionGraph } from '@/components/contribution-graph';
 import { EmptyState, SectionHeader, StreakBadge, TrackTag } from '@/components/design';
+import { CountUp } from '@/components/design/count-up';
+import { useGrowStyle } from '@/components/design/motion';
 import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ErrorView } from '@/components/ui/states';
@@ -36,6 +38,26 @@ const RANGES: { label: string; value: HistoryRangeParam; heading: string }[] = [
 ];
 
 const CHART_WEEKS = 13;
+
+function WeekBar({ height, color, delayMs }: { height: number; color: string; delayMs: number }) {
+  const theme = useTheme();
+  const grow = useGrowStyle('y', delayMs);
+  return (
+    <Animated.View
+      style={[styles.rhythmBar, { height, backgroundColor: color, borderRadius: theme.radius.xs }, grow]}
+    />
+  );
+}
+
+function TrackBar({ percent, color }: { percent: number; color: string }) {
+  const theme = useTheme();
+  const grow = useGrowStyle('x');
+  return (
+    <Animated.View
+      style={[styles.railFill, { width: `${percent}%`, backgroundColor: color, borderRadius: theme.radius.full }, grow]}
+    />
+  );
+}
 
 function WeeklyEffortBars({ days }: { days: HeatmapDayDto[] }) {
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
@@ -89,21 +111,17 @@ function WeeklyEffortBars({ days }: { days: HeatmapDayDto[] }) {
           const latest = index === recent.length - 1;
           const height = week.minutes > 0 ? Math.max(6, Math.round((week.minutes / max) * 74)) : 4;
           return (
-            <View
+            <WeekBar
               key={week.startDate}
-              style={[
-                styles.rhythmBar,
-                {
-                  height,
-                  backgroundColor:
-                    week.minutes === 0
-                      ? theme.colors.progressTrack
-                      : latest
-                        ? theme.colors.accentPrimary
-                        : theme.colors.meterLow,
-                  borderRadius: theme.radius.xs,
-                },
-              ]}
+              height={height}
+              delayMs={index * 40}
+              color={
+                week.minutes === 0
+                  ? theme.colors.progressTrack
+                  : latest
+                    ? theme.colors.accentPrimary
+                    : theme.colors.meterLow
+              }
             />
           );
         })}
@@ -140,7 +158,7 @@ function GoalProgressRow({
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const theme = useTheme();
-  const color = trackColors(theme.colors, item.goal.color).base;
+  const color = trackColors(theme.colors, item.goal.color).fill;
   const share = totalGoalMinutes > 0 ? item.workMinutes / totalGoalMinutes : 0;
   const percent = Math.round(share * 100);
   const details = [
@@ -184,12 +202,7 @@ function GoalProgressRow({
         testID={`goal-rail-${item.goal.id}`}
         style={[styles.rail, { backgroundColor: theme.colors.progressTrack, borderRadius: theme.radius.full }]}>
         {share > 0 ? (
-          <View
-            style={[
-              styles.railFill,
-              { width: `${Math.min(100, Math.max(4, percent))}%`, backgroundColor: color, borderRadius: theme.radius.full },
-            ]}
-          />
+          <TrackBar percent={Math.min(100, Math.max(4, percent))} color={color} />
         ) : null}
       </View>
       <ThemedText variant="caption" color="textSecondary">
@@ -346,9 +359,12 @@ export function ProgressScreen() {
               <ThemedText variant="caption" color="textSecondary" style={styles.semibold}>
                 {t(selectedRange.heading)}
               </ThemedText>
-              <ThemedText variant="metric" testID="total-effort">
-                {formatMinutes(historyData.workMinutes)}
-              </ThemedText>
+              <CountUp
+                variant="metric"
+                testID="total-effort"
+                value={historyData.workMinutes}
+                format={formatMinutes}
+              />
               {historyData.activeDays > 0 ? (
                 <ThemedText variant="caption" color="textSecondary" testID="progress-summary">
                   {t("avg {{0}} per day · {{1}}", formatMinutes(avgActiveDayMinutes), countOf(historyData.activeDays, 'activeDay'))}
@@ -480,8 +496,8 @@ const styles = StyleSheet.create({
   trackDot: { width: 10, height: 10, borderRadius: 5 },
   trackName: { flex: 1, fontWeight: '600' },
   trackEffortRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
-  rail: { height: 4, overflow: 'hidden' },
-  railFill: { height: 4 },
+  rail: { height: 10, overflow: 'hidden' },
+  railFill: { height: 10 },
   milestone: { gap: 4, alignItems: 'flex-start' },
   milestoneMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   linkCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 16 },

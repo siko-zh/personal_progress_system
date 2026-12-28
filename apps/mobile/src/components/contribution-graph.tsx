@@ -2,6 +2,7 @@ import { formatLocalDate, isoWeekdayShort, monthShort } from '@/lib/date';
 import { formatMinutes, t, useTranslation } from '@/lib/i18n';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { EmptyView } from '@/components/ui/states';
 import { ThemedText } from '@/components/themed-text';
@@ -12,6 +13,8 @@ import type { HeatmapDayDto } from '@/features/progress/use-history';
 const CELL_SIZE = 16;
 const CELL_GAP = 4;
 const LABEL_HEIGHT = 16;
+const WAVE_COLUMNS = 20;
+const WAVE_STEP_MS = 30;
 const WEEKDAY_LABEL_WIDTH = 24;
 /** Rows labelled like a paper calendar margin: Monday, Wednesday, Friday. */
 const LABELLED_ROWS = new Set([0, 2, 4]);
@@ -151,7 +154,11 @@ export function ContributionGraph({
           testID="heatmap-scroll">
           <View style={styles.weeks}>
             {weeks.map((week, weekIndex) => (
-              <View key={weekIndex} style={styles.week}>
+              // One fade per column; the wave starts near the weeks visible after auto-scroll.
+              <Animated.View
+                key={weekIndex}
+                entering={FadeIn.delay(Math.max(0, weekIndex - (weeks.length - WAVE_COLUMNS)) * WAVE_STEP_MS)}
+                style={styles.week}>
                 <View style={styles.monthCell}>
                   {monthLabels[weekIndex] && weekIndex >= firstFullyVisibleWeek ? (
                     // No numberOfLines: on web it caps the width at the 16 px week column and cuts «сент.» to «с…».
@@ -188,7 +195,7 @@ export function ContributionGraph({
                     />
                   ),
                 )}
-              </View>
+              </Animated.View>
             ))}
           </View>
         </ScrollView>

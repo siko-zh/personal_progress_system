@@ -2,21 +2,26 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import { Fragment } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { Screen } from '@/components/ui/screen';
 import { ThemedText } from '@/components/themed-text';
 import { useAiAssistantAvailable } from '@/features/ai/availability';
 import { loggedMinutesDefault } from '@/features/profile/session-defaults';
 import { useProfile } from '@/features/profile/use-profile';
-import { cardSurface } from '@/components/ui/tactile';
+import { cardSurface, tactileStyle } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticCommit } from '@/lib/haptics';
 import { formatMinutes, t, useTranslation } from '@/lib/i18n';
+import type { TrackColorKey } from '@/local-data/track-colors';
+import { edgeShadow } from '@/theme/spacing';
+import { trackColors } from '@/theme/track-color';
 
 type QuickActionItem = {
   title: string;
   detail: string;
   icon: keyof typeof Ionicons.glyphMap;
+  color: TrackColorKey;
   onPress: () => void;
   testID: string;
 };
@@ -34,7 +39,9 @@ function QuickGroup({ label, items }: { label: string; items: QuickActionItem[] 
           styles.groupCard,
           cardSurface(theme),
         ]}>
-        {items.map((item, index) => (
+        {items.map((item, index) => {
+          const color = trackColors(theme.colors, item.color);
+          return (
           <Fragment key={item.testID}>
             {index > 0 ? <View style={[styles.divider, { backgroundColor: theme.colors.separator }]} /> : null}
             <Pressable
@@ -48,11 +55,13 @@ function QuickGroup({ label, items }: { label: string; items: QuickActionItem[] 
                 style={[
                   styles.iconBox,
                   {
-                    backgroundColor: theme.colors.backgroundSecondary,
-                    borderRadius: theme.radius.sm,
+                    backgroundColor: color.fill,
+                    borderRadius: theme.radius.md,
+                    boxShadow: edgeShadow(color.edge, theme.edge.card),
                   },
-                ]}>
-                <Ionicons name={item.icon} size={18} color={theme.colors.accentPrimary} />
+                ]}
+                testID={`${item.testID}-icon`}>
+                <Ionicons name={item.icon} size={22} color={color.on} />
               </View>
               <View style={styles.rowCopy}>
                 <ThemedText variant="body">{item.title}</ThemedText>
@@ -63,7 +72,8 @@ function QuickGroup({ label, items }: { label: string; items: QuickActionItem[] 
               <Ionicons name="chevron-forward" size={16} color={theme.colors.textTertiary} />
             </Pressable>
           </Fragment>
-        ))}
+          );
+        })}
       </View>
     </View>
   );
@@ -74,6 +84,7 @@ export function QuickAddScreen() {
   const aiAvailable = useAiAssistantAvailable();
   useTranslation();
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
   const router = useRouter();
   const profile = useProfile();
   const defaultFocusMinutes = loggedMinutesDefault(profile.data);
@@ -88,6 +99,7 @@ export function QuickAddScreen() {
       title: t('Log work'),
       detail: t('Done without a timer'),
       icon: 'create-outline',
+      color: 'rose',
       onPress: () => act(() => router.push('/log' as Href)),
       testID: 'quick-log-work',
     },
@@ -97,6 +109,7 @@ export function QuickAddScreen() {
             title: t('Assistant'),
             detail: t('Ask in your own words: a habit, free time, a plan'),
             icon: 'sparkles-outline' as const,
+            color: 'violet' as const,
             onPress: () => act(() => router.push('/assistant' as Href)),
             testID: 'quick-assistant',
           },
@@ -109,6 +122,7 @@ export function QuickAddScreen() {
       title: t('A habit'),
       detail: t('Repeats, has a minimum'),
       icon: 'checkmark-circle-outline',
+      color: 'teal',
       onPress: () => act(() => router.push('/habits/new' as Href)),
       testID: 'quick-add-habit',
     },
@@ -116,6 +130,7 @@ export function QuickAddScreen() {
       title: t('A task'),
       detail: t('One-off, can take a time slot'),
       icon: 'checkbox-outline',
+      color: 'orange',
       onPress: () => act(() => router.push('/tasks/new' as Href)),
       testID: 'quick-add-task',
     },
@@ -123,6 +138,7 @@ export function QuickAddScreen() {
       title: t('A track'),
       detail: t('A new focus area with its own color'),
       icon: 'flag-outline',
+      color: 'green',
       onPress: () => act(() => router.push('/goals/new' as Href)),
       testID: 'quick-add-track',
     },
@@ -133,6 +149,7 @@ export function QuickAddScreen() {
       title: t('A focus session'),
       detail: t('Pick a day and time'),
       icon: 'calendar-outline',
+      color: 'amber',
       onPress: () => act(() => router.dismissTo('/calendar' as Href)),
       testID: 'quick-schedule-focus',
     },
@@ -140,6 +157,7 @@ export function QuickAddScreen() {
       title: t('Busy time'),
       detail: t('Classes, work, commute'),
       icon: 'remove-circle-outline',
+      color: 'slate',
       onPress: () => act(() => router.push('/planner/commitment')),
       testID: 'quick-add-event',
     },
@@ -147,6 +165,7 @@ export function QuickAddScreen() {
       title: t('Week schedule'),
       detail: t('Free and busy hours by day'),
       icon: 'grid-outline',
+      color: 'brown',
       onPress: () => act(() => router.push('/schedule')),
       testID: 'quick-ask-pps',
     },
@@ -183,7 +202,7 @@ export function QuickAddScreen() {
               backgroundColor: theme.colors.accentHeroSurface,
               borderRadius: theme.radius.lg,
             },
-            pressed && styles.pressed,
+            tactileStyle({ pressed, edgeColor: theme.colors.accentHeroEdge, depth: theme.edge.control, reducedMotion }),
           ]}>
           <View
             style={[
@@ -191,9 +210,10 @@ export function QuickAddScreen() {
               {
                 backgroundColor: theme.colors.accentCta,
                 borderRadius: theme.radius.md,
+                boxShadow: edgeShadow(theme.colors.accentCtaEdge, theme.edge.card),
               },
             ]}>
-            <Ionicons name="play" size={18} color={theme.colors.accentCtaText} />
+            <Ionicons name="play" size={20} color={theme.colors.accentCtaText} />
           </View>
           <View style={styles.rowCopy}>
             <ThemedText variant="body" color="accentHeroText" style={styles.semibold}>
@@ -220,13 +240,13 @@ const styles = StyleSheet.create({
   closeBtn: { minHeight: 32, paddingHorizontal: 8, justifyContent: 'center' },
   semibold: { fontWeight: '600' },
   focusHero: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8, paddingHorizontal: 14 },
-  focusIconBox: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  focusIconBox: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   group: { gap: 6 },
   groupLabel: { fontWeight: '600' },
   groupCard: { paddingHorizontal: 14 },
   divider: { height: StyleSheet.hairlineWidth },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 6 },
-  iconBox: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8 },
+  iconBox: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   rowCopy: { flex: 1, gap: 1 },
   pressed: { opacity: 0.78 },
 });

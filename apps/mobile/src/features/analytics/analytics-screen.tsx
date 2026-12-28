@@ -1,14 +1,17 @@
 import { t, useTranslation, enumLabel, systemMessage, errorMessage, currentLocaleTag, plural, countOf, formatMinutes } from '@/lib/i18n';
 import { Ionicons } from '@expo/vector-icons';
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import Animated from 'react-native-reanimated';
 
 import { Button } from '@/components/ui/button';
 import { ErrorView } from '@/components/ui/states';
 import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Screen } from '@/components/ui/screen';
 import { SectionHeader, StreakBadge } from '@/components/design';
+import { CountUp } from '@/components/design/count-up';
+import { useGrowStyle } from '@/components/design/motion';
 import { ThemedText } from '@/components/themed-text';
 import { cardSurface } from '@/components/ui/tactile';
 import { useTheme } from '@/hooks/use-theme';
@@ -56,6 +59,25 @@ function lastWorkLine(track: WeeklyTrackDto, today: string, historyDays: number)
   if (days <= 0) return t('Last worked today');
   if (days === 1) return t('Last worked yesterday');
   return t('Last worked {{0}} ago', countOf(days, 'day'));
+}
+
+const BAR_HEIGHT = 64;
+const BAR_GAP = 3;
+const BAR_MIN = 4;
+
+function DayBarStack({ delayMs, children }: { delayMs: number; children: ReactNode }) {
+  const grow = useGrowStyle('y', delayMs);
+  return <Animated.View style={[styles.dayBarStack, grow]}>{children}</Animated.View>;
+}
+
+function TrackBar({ ratio, color }: { ratio: number; color: string }) {
+  const theme = useTheme();
+  const grow = useGrowStyle('x');
+  return (
+    <View style={[styles.trackRail, { backgroundColor: theme.colors.progressTrack, borderRadius: theme.radius.full }]}>
+      <Animated.View style={[styles.trackRailFill, { width: `${ratio}%`, backgroundColor: color, borderRadius: theme.radius.full }, grow]} />
+    </View>
+  );
 }
 
 export function AnalyticsScreen() {
@@ -205,7 +227,11 @@ export function AnalyticsScreen() {
                 <ThemedText variant="caption" color="textSecondary" style={styles.semibold}>
                   {t("Focused this week")}
                 </ThemedText>
-                <ThemedText variant="metric">{formatMinutes(report.totals.workMinutes)}</ThemedText>
+                <CountUp
+                  variant="metric"
+                  value={report.totals.workMinutes}
+                  format={formatMinutes}
+                />
                 {workDeltaMinutes !== null && workDeltaMinutes !== 0 ? (
                   <ThemedText variant="caption" color="textSecondary" testID="stats-week-delta">
                     <ThemedText
@@ -219,29 +245,43 @@ export function AnalyticsScreen() {
                 ) : null}
               </View>
 
-              <View style={styles.weekBars} testID="stats-daily-bars" accessible={false}>
-                {report.dailyTrackMinutes.map((day) => {
+              <View key={report.from} style={styles.weekBars} testID="stats-daily-bars" accessible={false}>
+                {report.dailyTrackMinutes.map((day, dayIndex) => {
                   const isToday = day.date === report.today;
                   const weekday = capitalize(isoWeekdayShort(isoDayOfWeek(day.date)));
                   return (
                     <View key={day.date} style={styles.dayBarCol}>
-                      <View style={styles.dayBarStack}>
+                      <DayBarStack delayMs={dayIndex * 50}>
                         {day.totalMinutes === 0 ? (
                           <View style={[styles.dayBarEmpty, { backgroundColor: theme.colors.progressTrack }]} />
                         ) : (
-                          day.segments.map((segment, index) => (
-                            <View
-                              key={`${day.date}-${index}`}
-                              style={{
-                                height: Math.max(4, Math.round((segment.minutes / maxDayMinutes) * 60)),
-                                backgroundColor: segment.color
-                                  ? trackColors(theme.colors, segment.color).base
-                                  : theme.colors.accentPrimary,
-                              }}
-                            />
-                          ))
+                          // Flex shares the day's height, so the gaps never push the top segment out.
+                          <View
+                            style={{
+                              gap: BAR_GAP,
+                              height: Math.max(
+                                day.segments.length * (BAR_MIN + BAR_GAP) - BAR_GAP,
+                                Math.round((day.totalMinutes / maxDayMinutes) * BAR_HEIGHT),
+                              ),
+                            }}>
+                            {day.segments.map((segment, index) => (
+                              <View
+                                key={`${day.date}-${index}`}
+                                testID={`stats-bar-${day.date}-${index}`}
+                                style={{
+                                  flexGrow: segment.minutes,
+                                  flexBasis: 0,
+                                  minHeight: BAR_MIN,
+                                  borderRadius: 6,
+                                  backgroundColor: segment.color
+                                    ? trackColors(theme.colors, segment.color).fill
+                                    : theme.colors.accentPrimary,
+                                }}
+                              />
+                            ))}
+                          </View>
                         )}
-                      </View>
+                      </DayBarStack>
                       <ThemedText variant="micro" color={isToday ? 'accentPrimary' : 'textTertiary'}>
                         {weekday}
                       </ThemedText>
@@ -290,7 +330,7 @@ export function AnalyticsScreen() {
                   {report.rhythm.scheduledBlocks > 0 ? (
                     <View style={styles.blocksBar} accessible={false}>
                       {report.rhythm.completedBlocks > 0 ? (
-                        <View style={[styles.blocksSegment, { flex: report.rhythm.completedBlocks, backgroundColor: theme.colors.statusSuccess }]} />
+                        <View style={[styles.blocksSegment, { flex: report.rhythm.completedBlocks, backgroundColor: theme.colors.successFill }]} />
                       ) : null}
                       {report.rhythm.missedBlocks > 0 ? (
                         <View style={[styles.blocksSegment, { flex: report.rhythm.missedBlocks, backgroundColor: theme.colors.textTertiary }]} />
@@ -302,7 +342,7 @@ export function AnalyticsScreen() {
                   ) : null}
                   <View style={styles.legendRow}>
                     <View style={styles.legendItem}>
-                      <View style={[styles.legendSwatch, { backgroundColor: theme.colors.statusSuccess }]} />
+                      <View style={[styles.legendSwatch, { backgroundColor: theme.colors.successFill }]} />
                       <ThemedText variant="caption" color="textSecondary">{t("{{0}} done", report.rhythm.completedBlocks)}</ThemedText>
                     </View>
                     <View style={styles.legendItem}>
@@ -321,14 +361,20 @@ export function AnalyticsScreen() {
             <View style={styles.section}>
               <SectionHeader title={t("Weekly output")} />
               <View style={styles.outputGrid}>
-                {[
-                  { value: report.totals.sessions, label: plural(report.totals.sessions, 'session') },
-                  { value: report.totals.tasksCompleted, label: plural(report.totals.tasksCompleted, 'task') },
-                  { value: report.totals.habitsLogged, label: plural(report.totals.habitsLogged, 'checkIn') },
-                  { value: report.totals.results, label: plural(report.totals.results, 'result') },
-                ].map((stat, index) => (
+                {([
+                  { color: 'trackTeal', value: report.totals.sessions, label: plural(report.totals.sessions, 'session') },
+                  { color: 'trackViolet', value: report.totals.tasksCompleted, label: plural(report.totals.tasksCompleted, 'task') },
+                  { color: 'trackAmber', value: report.totals.habitsLogged, label: plural(report.totals.habitsLogged, 'checkIn') },
+                  { color: 'trackRose', value: report.totals.results, label: plural(report.totals.results, 'result') },
+                ] as const).map((stat, index) => (
                   <View key={index} style={[styles.outputCard, compactOutput && styles.outputCardCompact, cardSurface(theme)]}>
-                    <ThemedText variant="title" style={styles.outputNum}>{stat.value}</ThemedText>
+                    <CountUp
+                      variant="title"
+                      color={stat.color}
+                      style={styles.outputNum}
+                      value={stat.value}
+                      format={String}
+                    />
                     <ThemedText variant="caption" color="textSecondary" numberOfLines={1}>
                       {stat.label}
                     </ThemedText>
@@ -355,7 +401,7 @@ export function AnalyticsScreen() {
                 <SectionHeader title={t("Tracks this week")} meta={formatMinutes(report.totals.workMinutes)} />
                 <View style={[styles.card, cardSurface(theme)]}>
                   {report.byTrack.map((track, index) => {
-                    const color = trackColors(theme.colors, track.color).base;
+                    const color = trackColors(theme.colors, track.color).fill;
                     const ratio = Math.min(100, Math.round((track.workMinutes / totalTrackBarBase) * 100));
                     const meta = [
                       track.sessions > 0
@@ -379,9 +425,7 @@ export function AnalyticsScreen() {
                             </ThemedText>
                           </View>
                           {track.workMinutes > 0 ? (
-                            <View style={[styles.rail, { backgroundColor: theme.colors.progressTrack, borderRadius: theme.radius.full }]}>
-                              <View style={[styles.railFill, { width: `${ratio}%`, backgroundColor: color, borderRadius: theme.radius.full }]} />
-                            </View>
+                            <TrackBar ratio={ratio} color={color} />
                           ) : null}
                           <View style={styles.trackMetaRow}>
                             <ThemedText variant="caption" color="textSecondary" style={styles.trackMetaText}>
@@ -421,9 +465,10 @@ export function AnalyticsScreen() {
                 <SectionHeader title={t("Where your rhythm is strongest")} />
                 <View style={styles.insightGrid}>
                   {report.bestDay ? (
-                    <View style={[styles.insightCard, cardSurface(theme)]}>
+                    <View style={[styles.insightCard, compactOutput && styles.insightCardCompact, cardSurface(theme)]}>
                       <ThemedText variant="caption" color="textSecondary" style={styles.semibold}>{t("Strongest day")}</ThemedText>
-                      <ThemedText variant="headline">{weekdayName(report.bestDay.date)}</ThemedText>
+                      {/* «Понедельник» has to fit half of a 320 px screen. */}
+                      <ThemedText variant="headline" style={compactOutput && styles.insightDayCompact}>{weekdayName(report.bestDay.date)}</ThemedText>
                       <ThemedText variant="caption" color="textSecondary">
                         {formatMinutes(report.bestDay.workMinutes)} {t("focused")}
                       </ThemedText>
@@ -584,7 +629,7 @@ const styles = StyleSheet.create({
   heroHead: { gap: 2 },
   weekBars: { flexDirection: 'row', gap: 8 },
   dayBarCol: { flex: 1, alignItems: 'center', gap: 4 },
-  dayBarStack: { width: '100%', height: 64, justifyContent: 'flex-end', gap: 2, borderRadius: 4, overflow: 'hidden' },
+  dayBarStack: { width: '100%', height: BAR_HEIGHT, justifyContent: 'flex-end', overflow: 'hidden' },
   dayBarEmpty: { height: 4, borderRadius: 2 },
   rhythmRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   rhythmActiveRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -606,10 +651,14 @@ const styles = StyleSheet.create({
   trackMetaText: { flex: 1 },
   trackDot: { width: 10, height: 10, borderRadius: 5 },
   trackName: { flex: 1, fontWeight: '600' },
+  trackRail: { height: 10, overflow: 'hidden' },
+  trackRailFill: { height: 10 },
   rail: { height: 4, overflow: 'hidden' },
   railFill: { height: 4 },
   insightGrid: { flexDirection: 'row', gap: 8 },
   insightCard: { flex: 1, padding: 12, gap: 2 },
+  insightCardCompact: { paddingHorizontal: 10 },
+  insightDayCompact: { fontSize: 15 },
   tipRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   tipDot: { width: 6, height: 6, borderRadius: 3, marginTop: 7 },
   tipText: { flex: 1 },

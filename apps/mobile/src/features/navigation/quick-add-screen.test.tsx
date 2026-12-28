@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
+import { themeForScheme } from '@/theme';
 import { QuickAddScreen } from './quick-add-screen';
 
 const mockPush = jest.fn();
@@ -59,6 +60,19 @@ describe('QuickAddScreen', () => {
     expect(mockPush).toHaveBeenCalledWith('/schedule');
     expect(mockPush).toHaveBeenCalledWith('/log');
     expect(mockBack).toHaveBeenCalled();
+    await unmount();
+    client.clear();
+  });
+
+  it('gives an item its palette square and keeps it pressable', async () => {
+    const { getByTestId, unmount, client } = await renderScreen();
+
+    expect(getByTestId('quick-add-habit-icon')).toHaveStyle({
+      backgroundColor: themeForScheme('light').colors.trackTealFill,
+    });
+    await fireEvent.press(getByTestId('quick-add-habit-icon'));
+
+    expect(mockPush).toHaveBeenCalledWith('/habits/new');
     await unmount();
     client.clear();
   });

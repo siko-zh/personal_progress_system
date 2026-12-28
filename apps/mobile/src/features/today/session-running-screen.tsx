@@ -1,6 +1,6 @@
 import { t, useTranslation, errorMessage } from '@/lib/i18n';
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { SessionTimer } from '@/components/design';
@@ -123,8 +123,9 @@ function RunningSession({
   const commandPending = pause.isPending || resume.isPending || nextPhase.isPending;
 
   return (
-    <View
-      style={[styles.focusField, { backgroundColor: theme.colors.backgroundSunken }]}
+    <ScrollView
+      style={[styles.focusScroll, { backgroundColor: theme.colors.backgroundSunken }]}
+      contentContainerStyle={styles.focusField}
       testID="session-running">
       <View style={styles.focusHeader}>
         <ThemedText variant="micro" color="accentPrimary">{t("Focus session")}</ThemedText>
@@ -163,8 +164,8 @@ function RunningSession({
           <>
             <Button
               title={paused ? t('Resume') : t('Pause')}
-              // When a phase is over, moving on is the main action.
-              variant={mode === 'POMODORO' && remaining === 0 ? 'secondary' : 'primary'}
+              // When a phase is over, moving on is the main action; a paused timer only resumes.
+              variant={!paused && mode === 'POMODORO' && remaining === 0 ? 'secondary' : 'primary'}
               onPress={() =>
                 paused ? resume.mutate(session.id) : pause.mutate(session.id)
               }
@@ -176,7 +177,7 @@ function RunningSession({
             {mode === 'POMODORO' && phase !== 'FOCUS' ? (
               <Button
                 title={remaining === 0 ? t('Start next focus') : t('Skip break')}
-                variant={remaining === 0 ? 'primary' : 'secondary'}
+                variant={remaining === 0 && !paused ? 'primary' : 'secondary'}
                 onPress={() => nextPhase.mutate(session.id)}
                 loading={nextPhase.isPending}
                 disabled={paused || pause.isPending || resume.isPending}
@@ -187,6 +188,7 @@ function RunningSession({
             {mode === 'POMODORO' && phase === 'FOCUS' && remaining === 0 ? (
               <Button
                 title={t('Start break')}
+                variant={paused ? 'secondary' : 'primary'}
                 onPress={() => nextPhase.mutate(session.id)}
                 loading={nextPhase.isPending}
                 disabled={paused || pause.isPending || resume.isPending}
@@ -227,7 +229,7 @@ function RunningSession({
           </>
         }
       />
-    </View>
+    </ScrollView>
   );
 }
 
@@ -237,8 +239,9 @@ const styles = StyleSheet.create({
     gap: 12,
     justifyContent: 'center',
   },
-  focusField: { flex: 1, justifyContent: 'space-between', gap: 24, padding: 16, borderRadius: 24 },
-  focusHeader: { gap: 4, alignItems: 'center', paddingTop: 8 },
+  focusScroll: { flex: 1, borderRadius: 24 },
+  focusField: { flexGrow: 1, justifyContent: 'center', gap: 16, padding: 16 },
+  focusHeader: { gap: 4, alignItems: 'center' },
   stretch: {
     alignSelf: 'stretch',
   },

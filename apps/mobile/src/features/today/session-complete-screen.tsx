@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { DurationPicker } from '@/components/ui/duration-picker';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
+import { useWeeklyReport } from '@/features/analytics/use-analytics';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticSuccess } from '@/lib/haptics';
 import { edgeShadow, spacing } from '@/theme/spacing';
@@ -70,6 +71,7 @@ export function SessionCompleteScreen() {
   const completeSession = useCompleteSession();
   const dashboard = useTodayDashboard();
   const abandonSession = useAbandonSession();
+  const weekly = useWeeklyReport(0);
   const [serverError, setServerError] = useState<string | null>(null);
   const [saved, setSaved] = useState<WorkSessionDto | null>(null);
   const [completeTask, setCompleteTask] = useState(false);
@@ -131,10 +133,24 @@ export function SessionCompleteScreen() {
     const savedDuration = formatDuration(saved.durationMinutes);
     // Where the habit stands today after this work: "26 / 60 min", "Done".
     const dayHabit = saved.habitId ? dashboard.data?.todayHabits.find((habit) => habit.id === saved.habitId) : undefined;
+    // A report from before the save lacks this session; later background refetches keep the fresh one.
+    const report = weekly.dataUpdatedAt >= completeSession.submittedAt ? weekly.data : undefined;
     return (
       <Screen>
         <CompletionMoment
           durationLabel={savedDuration}
+          durationMinutes={saved.durationMinutes}
+          formatDuration={formatDuration}
+          week={
+            report
+              ? {
+                  workMinutes: report.totals.workMinutes,
+                  sessions: report.totals.sessions,
+                  activeDays: report.rhythm.activeDays,
+                  activeDayFlags: report.rhythm.activeDayFlags,
+                }
+              : undefined
+          }
           targetTitle={savedTarget}
           goalTitle={goalTitle}
           resultNote={saved.resultNote}

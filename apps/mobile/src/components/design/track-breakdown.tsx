@@ -1,5 +1,7 @@
 import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { useGrowStyle } from '@/components/design/motion';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { formatMinutes, t, useTranslation } from '@/lib/i18n';
@@ -16,6 +18,7 @@ export function TrackBreakdown({ tracks, testID }: TrackBreakdownProps) {
   "use no memo"; // Duration labels follow the current language.
   useTranslation();
   const theme = useTheme();
+  const grow = useGrowStyle('x');
   const total = tracks.reduce((sum, track) => sum + track.minutes, 0);
   if (total <= 0) return null;
 
@@ -27,7 +30,7 @@ export function TrackBreakdown({ tracks, testID }: TrackBreakdownProps) {
           {t('{{0}} planned', formatMinutes(total))}
         </ThemedText>
       </View>
-      <View style={styles.bar} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <Animated.View style={[styles.bar, grow]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {tracks.map((track, index) => (
           <View
             key={track.key}
@@ -40,7 +43,7 @@ export function TrackBreakdown({ tracks, testID }: TrackBreakdownProps) {
             }}
           />
         ))}
-      </View>
+      </Animated.View>
       <View style={styles.legend}>
         {tracks.map((track) => (
           <View key={track.key} style={styles.legendItem}>

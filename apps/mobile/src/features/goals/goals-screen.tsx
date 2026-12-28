@@ -1,12 +1,13 @@
 import { t, useTranslation, errorMessage, currentLocaleTag, plural, formatMinutes } from '@/lib/i18n';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { EmptyState, StreakBadge, StreakPanel } from '@/components/design';
+import { CountUp } from '@/components/design/count-up';
 import { ErrorView } from '@/components/ui/states';
 import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Screen } from '@/components/ui/screen';
@@ -210,6 +211,7 @@ function GoalCard({
   useTranslation();
   const theme = useTheme();
   const router = useRouter();
+  const narrow = useWindowDimensions().width < 360;
   const track = trackColors(theme.colors, goal.color);
   const [editing, setEditing] = useState(false);
   const [confirmingArchive, setConfirmingArchive] = useState(false);
@@ -240,11 +242,13 @@ function GoalCard({
             style={[
               styles.destinationMark,
               {
-                backgroundColor: track.tint,
-                borderColor: track.base,
+                backgroundColor: track.fill,
+                boxShadow: edgeShadow(track.edge, theme.edge.card),
+                borderRadius: theme.radius.md,
               },
-            ]}>
-            <Ionicons name="flag-outline" size={22} color={track.base} />
+            ]}
+            testID={`goal-mark-${goal.id}`}>
+            <Ionicons name="flag" size={22} color={track.on} />
           </View>
           <View style={styles.taskInfo}>
             <ThemedText variant="title" numberOfLines={2}>{goal.title}</ThemedText>
@@ -266,9 +270,13 @@ function GoalCard({
       {workMinutes > 0 || sessions > 0 || completedTasks > 0 ? (
         <View style={[styles.evidence, { borderTopColor: theme.colors.separator }]}>
           <View style={styles.evidencePrimary}>
-            <ThemedText variant="metric" style={{ color: track.base }}>
-              {formatMinutes(workMinutes)}
-            </ThemedText>
+            <CountUp
+              value={workMinutes}
+              format={formatMinutes}
+              variant={narrow ? 'headline' : 'metric'}
+              numberOfLines={1}
+              style={{ color: track.base }}
+            />
             <ThemedText variant="caption" color="textTertiary">{t("accumulated · 3 months")}</ThemedText>
           </View>
           <View style={styles.evidenceStat}>
@@ -531,8 +539,6 @@ const styles = StyleSheet.create({
   destinationMark: {
     width: 48,
     height: 48,
-    borderRadius: 24,
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },

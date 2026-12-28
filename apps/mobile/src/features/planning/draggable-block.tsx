@@ -33,6 +33,7 @@ export function DraggableBlock({
   startMinutes,
   endMinutes,
   style,
+  textColor,
   accessibilityLabel,
   children,
   onOpen,
@@ -44,6 +45,8 @@ export function DraggableBlock({
   startMinutes: number;
   endMinutes: number;
   style: StyleProp<ViewStyle>;
+  /** Readable on the block's fill; used by the drag preview. */
+  textColor: string;
   accessibilityLabel: string;
   children: ReactNode;
   onOpen: () => void;
@@ -116,8 +119,8 @@ export function DraggableBlock({
         testID={`calendar-block-${taskId}`}>
         {preview !== null ? (
           <>
-            <ThemedText variant="small" numberOfLines={1}>{title}</ThemedText>
-            <ThemedText variant="caption" color="accentPrimary" style={styles.preview} testID={`calendar-drag-preview-${taskId}`}>
+            <ThemedText variant="small" numberOfLines={1} style={{ color: textColor }}>{title}</ThemedText>
+            <ThemedText variant="caption" style={[styles.preview, { color: textColor }]} testID={`calendar-drag-preview-${taskId}`}>
               {timeOfDay(startMinutes + preview)}–{timeOfDay(endMinutes + preview)}
             </ThemedText>
           </>

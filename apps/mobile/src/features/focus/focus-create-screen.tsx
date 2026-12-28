@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { OptionRow } from '@/components/option-row';
 import { SectionLabel } from '@/components/section-label';
@@ -11,6 +12,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SheetScreen } from '@/components/ui/sheet';
 import { StepperField } from '@/components/ui/stepper-field';
 import { TextField } from '@/components/ui/text-field';
+import { keySurface } from '@/components/ui/tactile';
 import { ErrorView, LoadingView } from '@/components/ui/states';
 import { useStartSession, type FocusSessionMode } from '@/features/today/use-today';
 import { habitTargetMeta } from '@/features/habits/target-label';
@@ -76,6 +78,7 @@ function FocusCreateForm({
   "use no memo"; // Copy follows the current locale.
   useTranslation();
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
   const router = useRouter();
   const tasks = useAllTasks();
   const habits = useAllHabits();
@@ -249,13 +252,11 @@ function FocusCreateForm({
                   testID={`pomodoro-preset-${preset.key}`}
                   style={({ pressed }) => [
                     styles.presetCard,
-                    {
-                      backgroundColor: active
-                        ? theme.colors.accentSoft
-                        : theme.colors.backgroundElevated,
-                      borderColor: active ? theme.colors.accentPrimary : theme.colors.separator,
-                      borderRadius: theme.radius.md,
-                      opacity: pressed ? 0.78 : 1,
+                    keySurface(theme, pressed, reducedMotion),
+                    { borderRadius: theme.radius.md },
+                    active && {
+                      backgroundColor: theme.colors.accentSoft,
+                      borderColor: theme.colors.accentPrimary,
                     },
                   ]}>
                   <ThemedText
@@ -376,7 +377,6 @@ const styles = StyleSheet.create({
   presetRow: { flexDirection: 'row', gap: 8 },
   presetCard: {
     flex: 1,
-    borderWidth: 1,
     paddingVertical: 8,
     paddingHorizontal: 8,
     alignItems: 'center',

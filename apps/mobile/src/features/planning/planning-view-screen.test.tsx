@@ -175,7 +175,7 @@ describe('PlanningView calendar modes', () => {
     client.clear();
   });
 
-  it('shows a track block as a tint with the track name, and tags unscheduled work of a track', async () => {
+  it('shows a track block as a fill with its edge and readable text, and tags unscheduled work of a track', async () => {
     const planning = data.repositories.planning;
     data.useIds('goal-1', 'habit-1', 'task-2');
     await planning.createGoal({ title: 'Diploma', color: 'violet' });
@@ -187,7 +187,10 @@ describe('PlanningView calendar modes', () => {
     const block = await findByTestId('calendar-block-task-1');
     const style = StyleSheet.flatten(block.props.style);
     expect(style.borderLeftWidth).toBeUndefined();
-    expect(style.backgroundColor).toBe(trackColors(themeForScheme('light').colors, 'violet').tint);
+    const violet = trackColors(themeForScheme('light').colors, 'violet');
+    expect(style.backgroundColor).toBe(violet.fill);
+    expect(style.borderBottomColor).toBe(violet.edge);
+    expect(within(block).getByText('Short focus block')).toHaveStyle({ color: violet.on });
     expect(block).toHaveProp('accessibilityLabel', expect.stringContaining('Short focus block, Diploma, '));
     expect(within(block).getByText('Diploma')).toBeOnTheScreen();
     expect(within(block).getByText('Short focus block')).toBeOnTheScreen();

@@ -1,5 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+  ZoomIn,
+} from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
@@ -9,6 +20,7 @@ import { countOf, currentLocaleTag, plural, t, useTranslation } from '@/lib/i18n
 import type { TrackStreak } from '@/local-data/progress/track-streak';
 import type { TrackColorKey } from '@/local-data/track-colors';
 import { trackColors } from '@/theme/track-color';
+import { CountUp } from './count-up';
 import { FlameIcon, SnowflakeIcon } from './streak-icons';
 
 export type StreakPanelProps = {
@@ -26,6 +38,35 @@ function capitalize(word: string): string {
 function formatStartedDate(isoDate: string): string {
   const formatted = formatLocalDate(isoDate, { month: 'short' });
   return currentLocaleTag() === 'ru-RU' ? formatted.toLowerCase() : formatted;
+}
+
+/** The flame grows 5% and back every 1.6 s; still under Reduced Motion. */
+function BreathingFlame({ testID }: { testID: string }) {
+  const reducedMotion = useReducedMotion();
+  const scale = useSharedValue(1);
+  useEffect(() => {
+    if (reducedMotion) return;
+    scale.set(
+      withRepeat(
+        withTiming(1.05, { duration: 800, easing: Easing.inOut(Easing.ease) }),
+        -1,
+        true,
+        undefined,
+        ReduceMotion.System,
+      ),
+    );
+    return () => {
+      cancelAnimation(scale);
+      scale.set(1);
+    };
+  }, [reducedMotion, scale]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+
+  return (
+    <Animated.View style={style}>
+      <FlameIcon size={44} testID={testID} />
+    </Animated.View>
+  );
 }
 
 /** Full streak block on a track page: count, record, freezes, weekly norm, Mon–Sun strip, last 8 weeks (PP2). */
@@ -129,10 +170,15 @@ export function StreakPanel({
           <View style={styles.countCol}>
             {streak.streakDays > 0 ? (
               <View style={styles.countRow}>
-                <FlameIcon size={24} />
-                <ThemedText variant="metric" style={styles.tabular} testID={`${testID}-days`}>
-                  {streak.streakDays}
-                </ThemedText>
+                <BreathingFlame testID={`${testID}-flame`} />
+                <CountUp
+                  value={streak.streakDays}
+                  from={1}
+                  format={String}
+                  variant="score"
+                  style={[styles.count, styles.tabular]}
+                  testID={`${testID}-days`}
+                />
                 <ThemedText variant="section" style={styles.daysLabel}>
                   {t('{{0}} in a row', plural(streak.streakDays, 'day'))}
                 </ThemedText>
@@ -196,7 +242,7 @@ export function StreakPanel({
                   style={[
                     styles.pip,
                     {
-                      backgroundColor: filled ? track.base : theme.colors.progressTrack,
+                      backgroundColor: filled ? track.fill : theme.colors.progressTrack,
                       borderRadius: theme.radius.xs,
                     },
                   ]}
@@ -207,7 +253,7 @@ export function StreakPanel({
         </View>
 
         <View style={styles.weekStrip} testID={`${testID}-week-strip`}>
-          {week.days.map((day) => {
+          {week.days.map((day, index) => {
             const label = capitalize(isoWeekdayShort(day.dayOfWeek));
             const cellStyle =
               day.state === 'done'
@@ -219,7 +265,12 @@ export function StreakPanel({
                     : { borderWidth: 1.5, borderColor: theme.colors.progressTrack };
             return (
               <View key={day.date} style={styles.dayCol}>
-                <View
+                <Animated.View
+                  entering={
+                    day.state === 'done'
+                      ? ZoomIn.delay(index * 90).springify().reduceMotion(ReduceMotion.System)
+                      : undefined
+                  }
                   testID={`${testID}-day-${day.dayOfWeek}`}
                   style={[
                     styles.dayCell,
@@ -231,7 +282,7 @@ export function StreakPanel({
                       ✓
                     </ThemedText>
                   ) : null}
-                </View>
+                </Animated.View>
                 <ThemedText
                   variant="micro"
                   color={day.isToday ? 'accentPrimary' : 'textTertiary'}
@@ -349,6 +400,7 @@ const styles = StyleSheet.create({
   countCol: { flex: 1, minWidth: 0, gap: 2 },
   countRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   daysLabel: { fontWeight: '600' },
+  count: { fontSize: 44, lineHeight: 50 },
   freezesCol: { alignItems: 'flex-end', gap: 4 },
   freezeSlots: { flexDirection: 'row', gap: 6 },
   freezeSlot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

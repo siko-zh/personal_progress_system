@@ -1,4 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
+
+import { Button } from '@/components/ui/button';
 import { StyleSheet, Text } from 'react-native';
 
 import {
@@ -143,10 +145,11 @@ describe('design primitives', () => {
     expect(await findByText('00:37:24')).toBeOnTheScreen();
     expect(await findByText('Planned · 60 min')).toBeOnTheScreen();
     expect(await findByText('Builds toward Junior Java Backend Developer')).toBeOnTheScreen();
-    expect(await findByTestId('timer-rail')).toBeOnTheScreen();
+    expect(await findByTestId('timer-ring')).toHaveProp('accessibilityValue', { min: 0, max: 100, now: 60 });
+    expect(await findByTestId('timer-ring')).toHaveProp('accessibilityLabel', 'Progress');
   });
 
-  it('CompletionMoment communicates contribution without confetti', async () => {
+  it('CompletionMoment shows the duration, track and contribution', async () => {
     const { findByText, findByTestId } = await render(
       <CompletionMoment
         durationLabel="37 min"
@@ -160,6 +163,19 @@ describe('design primitives', () => {
     expect(await findByText('Track')).toBeOnTheScreen();
     expect(await findByText('Momentum 77 → 81')).toBeOnTheScreen();
     expect(await findByTestId('done')).toBeOnTheScreen();
+  });
+
+  it('CompletionMoment keeps the action usable without a weekly report', async () => {
+    const onDone = jest.fn();
+    const { getByTestId, queryByTestId } = await render(
+      <CompletionMoment durationLabel="37 min" targetTitle="Study" testID="done">
+        <Button title="Back" onPress={onDone} testID="done-button" />
+      </CompletionMoment>,
+    );
+    fireEvent.press(getByTestId('done-button'));
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(queryByTestId('done-week')).toBeNull();
+    expect(queryByTestId('done-days')).toBeNull();
   });
 
   it('RecoveryCard lowers pressure and keeps history safe', async () => {

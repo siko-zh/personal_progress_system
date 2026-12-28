@@ -3,6 +3,7 @@ import { act, fireEvent } from '@testing-library/react-native';
 import { failLocalData, setupTestLocalData } from '@/local-data/testing/native-mock';
 import type { TestLocalData } from '@/local-data/testing/test-local-data';
 import { useLocaleStore } from '@/store/locale';
+import { themeForScheme } from '@/theme';
 import { renderWithClient } from '@/testing/render';
 import { loadWeeklyReport } from './analytics-read-model';
 import { AnalyticsScreen } from './analytics-screen';
@@ -104,6 +105,31 @@ describe('AnalyticsScreen', () => {
     expect(await findByText('Sep 14 – Sep 20')).toBeOnTheScreen();
     expect(await findByTestId('stats-week-hero')).toHaveTextContent(/4h 30m/);
     expect(await findByTestId('stats-next-week')).not.toBeDisabled();
+  });
+
+  it('paints a day bar with the track fill colour', async () => {
+    const data = await setupTestLocalData({ now: NOW });
+    data.useIds('goal-java', 'habit-java');
+    await data.repositories.planning.createGoal({ title: 'Java', color: 'amber' });
+    await data.repositories.planning.createHabit({
+      title: 'Spring',
+      goalId: 'goal-java',
+      measurementType: 'TIME',
+      frequencyType: 'DAILY',
+      normalTarget: 60,
+      targetUnit: 'MINUTES',
+    });
+    await data.repositories.tracking.createManualSession({
+      habitId: 'habit-java',
+      startedAt: '2026-09-21T08:00:00.000Z',
+      durationMinutes: 60,
+    });
+
+    const { findByTestId } = await renderWithClient(<AnalyticsScreen />);
+
+    expect(await findByTestId('stats-bar-2026-09-21-0', { includeHiddenElements: true })).toHaveStyle({
+      backgroundColor: themeForScheme('light').colors.trackAmberFill,
+    });
   });
 
   it('gives every weekly track its palette colour', async () => {

@@ -1,7 +1,7 @@
 import { countOf, errorMessage, formatMinutes, useTranslation } from '@/lib/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { Fragment, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useRouter, type Href } from 'expo-router';
 
@@ -154,6 +154,7 @@ function timelineItems(day: CalendarDayDto, timezone: string, tracks: Record<str
 }
 
 const NOW_LINE_HEIGHT = 18;
+const BLOCK_EDGE = 3;
 
 /**
  * Where on the pressed view the press landed. Native press events carry
@@ -178,6 +179,10 @@ function DaySummaryStrip({
   const theme = useTheme();
   const locale = useLocaleStore((state) => state.locale);
   const copy = getPlanningCopy(locale);
+  // Three cells on a narrow phone: «10 ч 45 мин» has to fit on one line.
+  const compact = useWindowDimensions().width < 360;
+  const cell = [styles.summaryCell, compact && styles.summaryCellCompact];
+  const value = [styles.tabular, compact && styles.summaryValueCompact];
 
   return (
     <View
@@ -186,21 +191,21 @@ function DaySummaryStrip({
         styles.summaryCard,
         cardSurface(theme),
       ]}>
-      <View style={styles.summaryCell} testID="calendar-summary-free">
+      <View style={cell} testID="calendar-summary-free">
         <ThemedText variant="caption" color="textSecondary">{copy.freeSummary}</ThemedText>
-        <ThemedText variant="section" color={free > 0 ? 'statusSuccess' : 'textSecondary'} style={styles.tabular}>
+        <ThemedText variant="section" color={free > 0 ? 'statusSuccess' : 'textSecondary'} numberOfLines={1} adjustsFontSizeToFit style={value}>
           {formatMinutes(free)}
         </ThemedText>
       </View>
-      <View style={[styles.summaryCell, styles.summaryDivider, { borderLeftColor: theme.colors.separator }]} testID="calendar-summary-busy">
+      <View style={[...cell, styles.summaryDivider, { borderLeftColor: theme.colors.separator }]} testID="calendar-summary-busy">
         <ThemedText variant="caption" color="textSecondary">{copy.busySummary}</ThemedText>
-        <ThemedText variant="section" style={styles.tabular}>
+        <ThemedText variant="section" numberOfLines={1} adjustsFontSizeToFit style={value}>
           {formatMinutes(busy)}
         </ThemedText>
       </View>
-      <View style={[styles.summaryCell, styles.summaryDivider, { borderLeftColor: theme.colors.separator }]} testID="calendar-summary-planned">
+      <View style={[...cell, styles.summaryDivider, { borderLeftColor: theme.colors.separator }]} testID="calendar-summary-planned">
         <ThemedText variant="caption" color="textSecondary">{copy.plannedSummary}</ThemedText>
-        <ThemedText variant="section" style={styles.tabular}>
+        <ThemedText variant="section" numberOfLines={1} adjustsFontSizeToFit style={value}>
           {formatMinutes(planned)}
         </ThemedText>
       </View>
@@ -406,6 +411,8 @@ function VerticalDayTimeline({
                     top,
                     height,
                     backgroundColor: theme.colors.backgroundSecondary,
+                    borderBottomColor: theme.colors.separator,
+                    borderBottomWidth: BLOCK_EDGE,
                     borderRadius: theme.radius.sm,
                     zIndex: 2,
                   },
@@ -426,20 +433,29 @@ function VerticalDayTimeline({
           if (!item.taskId) return null;
           const taskId = item.taskId;
           const label = `${item.title}${track ? `, ${track.title}` : ''}, ${rangeLabel}`;
+          // The edge is a bottom border so it stays inside the time-based height.
+          const face = isCurrent
+            ? { fill: theme.colors.accentHeroSurface, edge: theme.colors.accentHeroEdge, on: theme.colors.accentHeroText }
+            : track
+              ? { fill: track.fill, edge: track.edge, on: track.on }
+              : { fill: theme.colors.accentSoft, edge: theme.colors.accentBorder, on: theme.colors.textPrimary };
+          const onFill = { color: face.on };
           const blockStyle = [
             styles.calendarBlock,
             {
               top,
               height,
-              backgroundColor: isCurrent
-                ? theme.colors.accentHeroSurface
-                : track
-                  ? track.tint
-                  : theme.colors.accentSoft,
+              backgroundColor: face.fill,
+              borderBottomColor: face.edge,
+              borderBottomWidth: BLOCK_EDGE,
               borderRadius: theme.radius.sm,
               zIndex: 3,
             },
           ];
+
+          // Two title lines only where they fit above the edge, with or without the note below.
+          const showOutside = !isCurrent && item.outsideFreeTime && height >= 52;
+          const titleLines = height >= (showOutside ? 58 : 44) ? 2 : 1;
 
           return (
             <DraggableBlock
@@ -449,32 +465,29 @@ function VerticalDayTimeline({
               startMinutes={start}
               endMinutes={end}
               style={blockStyle}
+              textColor={face.on}
               accessibilityLabel={label}
               onOpen={() => router.push({ pathname: '/planner/schedule', params: { taskId, date: day.date } } as unknown as Href)}
               onMove={(startTime) => moveTo(taskId, startTime)}>
               <View style={styles.blockRow}>
                 {isCompleted ? (
-                  <ThemedText variant="small" color="statusSuccess" style={styles.blockMark}>✓</ThemedText>
+                  <ThemedText variant="small" style={[styles.blockMark, onFill]}>✓</ThemedText>
                 ) : null}
-                <ThemedText
-                  variant="small"
-                  color={isCurrent ? 'accentHeroText' : 'textPrimary'}
-                  numberOfLines={1}
-                  style={styles.blockTitle}>
+                <ThemedText variant="small" numberOfLines={titleLines} style={[styles.blockTitle, onFill]}>
                   {item.title}
                 </ThemedText>
                 {isCurrent ? (
-                  <ThemedText variant="caption" color="accentHeroText" numberOfLines={1} style={styles.blockTrack}>
+                  <ThemedText variant="caption" numberOfLines={1} style={[styles.blockTrack, onFill]}>
                     {copy.nowTag}
                   </ThemedText>
                 ) : track ? (
-                  <ThemedText variant="caption" numberOfLines={1} style={[styles.blockTrack, { color: track.base }]}>
+                  <ThemedText variant="caption" numberOfLines={1} style={[styles.blockTrack, onFill]}>
                     {track.title}
                   </ThemedText>
                 ) : null}
               </View>
-              {!isCurrent && item.outsideFreeTime && height >= 52 ? (
-                <ThemedText variant="caption" color="textSecondary" numberOfLines={1}>
+              {showOutside ? (
+                <ThemedText variant="caption" numberOfLines={1} style={onFill}>
                   {copy.outsideFreeTime}
                 </ThemedText>
               ) : null}
@@ -613,7 +626,7 @@ function WeekOverview({
                               {
                                 flex: segment.minutes,
                                 backgroundColor: segment.color
-                                  ? trackColors(theme.colors, segment.color).base
+                                  ? trackColors(theme.colors, segment.color).fill
                                   : theme.colors.accentPrimary,
                               },
                             ]}
@@ -626,9 +639,9 @@ function WeekOverview({
                     )}
                   </View>
                   <View style={styles.weekMetaRow}>
-                    <ThemedText variant="caption" color="textSecondary">{statusLine}</ThemedText>
+                    <ThemedText variant="caption" color="textSecondary" style={styles.weekStatus}>{statusLine}</ThemedText>
                     {summary.free > 0 && day.date >= today ? (
-                      <ThemedText variant="caption" color="statusSuccess" style={styles.semibold}>
+                      <ThemedText variant="caption" color="statusSuccess" numberOfLines={1} style={[styles.semibold, styles.weekFree]}>
                         {copy.freeInline(formatMinutes(summary.free))}
                       </ThemedText>
                     ) : null}
@@ -645,7 +658,7 @@ function WeekOverview({
             <ThemedText variant="caption" color="textSecondary">{copy.legendBusy}</ThemedText>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.legendSwatch, { backgroundColor: theme.colors.trackTeal }]} />
+            <View style={[styles.legendSwatch, { backgroundColor: theme.colors.trackTealFill }]} />
             <ThemedText variant="caption" color="textSecondary">{copy.legendPlanned}</ThemedText>
           </View>
           <View style={styles.legendItem}>
@@ -697,7 +710,8 @@ export function PlanningView() {
 
   const unscheduledItems = [
     ...data.unscheduledHabits.map((habit) => {
-      const amount = habitAmountLabel(habit);
+      // A duration never splits from its unit at the end of a line.
+      const amount = habitAmountLabel(habit)?.replace(/ /g, '\u00a0');
       return {
         key: `habit-${habit.id}`,
         title: amount ? `${habit.title} · ${amount}` : habit.title,
@@ -708,7 +722,7 @@ export function PlanningView() {
     }),
     ...data.unscheduledTasks.map((task) => ({
       key: `task-${task.id}`,
-      title: task.estimatedMinutes != null ? `${task.title} · ${formatMinutes(task.estimatedMinutes)}` : task.title,
+      title: task.estimatedMinutes != null ? `${task.title} · ${formatMinutes(task.estimatedMinutes).replace(/ /g, '\u00a0')}` : task.title,
       goalId: task.goalId,
       onSchedule: () =>
         router.push({ pathname: '/planner/schedule', params: { taskId: task.id, date: day.date } } as unknown as Href),
@@ -884,7 +898,9 @@ const styles = StyleSheet.create({
   dayCircle: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   dayNumber: { fontWeight: '600', fontVariant: ['tabular-nums'] },
   summaryCard: { flexDirection: 'row', overflow: 'hidden' },
-  summaryCell: { flex: 1, paddingVertical: 10, paddingHorizontal: 12, gap: 2 },
+  summaryCell: { flex: 1, paddingVertical: 10, paddingHorizontal: 8, gap: 2 },
+  summaryCellCompact: { paddingHorizontal: 6 },
+  summaryValueCompact: { fontSize: 13 },
   summaryDivider: { borderLeftWidth: StyleSheet.hairlineWidth },
   tabular: { fontVariant: ['tabular-nums'] },
   card: { paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
@@ -916,7 +932,9 @@ const styles = StyleSheet.create({
   weekBarCol: { flex: 1, gap: 6 },
   weekBar: { flexDirection: 'row', gap: 2, height: 8, borderRadius: 4, overflow: 'hidden' },
   weekSegment: { height: 8 },
-  weekMetaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  weekMetaRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 8 },
+  weekStatus: { flexShrink: 1 },
+  weekFree: { flexShrink: 0 },
   weekLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendSwatch: { width: 8, height: 8, borderRadius: 2 },

@@ -125,7 +125,7 @@ export const ru: Record<string, string> = {
   'Every session, habit and result fills this map — a missed day never erases the rest.': 'Каждая сессия, привычка и результат заполняют эту карту. Пропуск не стирает сделанное.',
   'Intensity: Momentum (0–100)': 'Насыщенность: темп (0–100)', 'Momentum': 'Темп', 'Focused': 'Работа',
   'Tasks': 'Задачи', 'Habits': 'Привычки', 'AI': 'ИИ', 'Proposal · you confirm': 'Предложение · решение за вами',
-  'Why this?': 'Почему так?', 'Session complete': 'Сессия завершена',
+  'Why this?': 'Почему так?', 'Session complete': 'Сессия завершена', 'Sessions this week': 'Сессий за неделю',
   'This effort is now part of your history.': 'Эта работа теперь в истории вашего прогресса.', 'Result recorded': 'Результат сохранён',
   'What matters now': 'Что важно сейчас', 'Builds toward': 'Вклад в трек', 'TRACK': 'ТРЕК', 'Built through': 'Шаги в треке',
   'Strong pace': 'Высокий темп', 'Steady pace': 'Устойчивый темп',

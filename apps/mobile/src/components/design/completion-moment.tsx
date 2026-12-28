@@ -1,27 +1,54 @@
-import { t, useTranslation } from '@/lib/i18n';
+import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { FadeInDown, ReduceMotion, ZoomIn } from 'react-native-reanimated';
 
+import { CountUp } from './count-up';
+import { ParticleBurst } from './particle-burst';
 import { ProgressRail } from './progress-rail';
 import { ThemedText } from '@/components/themed-text';
-import { useTheme } from '@/hooks/use-theme';
 import { cardSurface } from '@/components/ui/tactile';
+import { useTheme } from '@/hooks/use-theme';
+import { isoWeekdayShort } from '@/lib/date';
+import { t, useTranslation } from '@/lib/i18n';
+import { TRACK_COLOR_KEYS } from '@/local-data/track-colors';
+import { edgeShadow } from '@/theme/spacing';
+import { trackColors } from '@/theme/track-color';
+
+export type CompletionWeek = {
+  workMinutes: number;
+  sessions: number;
+  activeDays: number;
+  /** Monday–Sunday. */
+  activeDayFlags: boolean[];
+};
 
 export type CompletionMomentProps = {
   durationLabel: string;
+  /** Saved minutes; with `formatDuration` the numbers count up. */
+  durationMinutes?: number | null;
+  formatDuration?: (minutes: number) => string;
+  week?: CompletionWeek;
   targetTitle: string;
   goalTitle?: string | null;
   resultNote?: string | null;
   contributionLines?: string[];
   goalRatio?: number | null;
+  /** Actions, pinned under the scrolling content. */
   children?: ReactNode;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 };
 
-/** Quiet satisfaction: the completed action visibly lands in a larger direction. */
+const enter = (step: number) =>
+  FadeInDown.delay(step * 130).springify().reduceMotion(ReduceMotion.System);
+
+/** The finished session lands: medal, one salute, then what it added to the week. */
 export function CompletionMoment({
   durationLabel,
+  durationMinutes,
+  formatDuration,
+  week,
   targetTitle,
   goalTitle,
   resultNote,
@@ -34,92 +61,185 @@ export function CompletionMoment({
   "use no memo"; // Formatting helpers read the current language; do not cache their output.
   useTranslation();
   const theme = useTheme();
+  const salute = [
+    ...TRACK_COLOR_KEYS.map((key) => trackColors(theme.colors, key).fill),
+    theme.colors.accentCta,
+  ];
+  const counted = durationMinutes != null && formatDuration != null;
+  const stats =
+    week && counted
+      ? [
+          { key: 'week-minutes', label: t('Focused this week'), value: week.workMinutes, format: formatDuration },
+          { key: 'week-sessions', label: t('Sessions this week'), value: week.sessions, format: String },
+        ]
+      : null;
 
   return (
-    <View
-      testID={testID}
-      style={[
-        styles.field,
-        cardSurface(theme),
-        style,
-      ]}>
-      <View
-        style={[
-          styles.ambient,
-          { backgroundColor: theme.colors.accentSoft, borderColor: theme.colors.accentBorder },
-        ]}
-      />
-
-      <View style={styles.hero}>
-        <View style={[styles.checkRing, { borderColor: theme.colors.accentPrimary }]}>
-          <View style={[styles.checkCore, { backgroundColor: theme.colors.accentSoft }]}>
-            <ThemedText variant="title" color="accentPrimary">✓</ThemedText>
-          </View>
-        </View>
-        <ThemedText variant="micro" color="accentPrimary">{t("Session complete")}</ThemedText>
-        <ThemedText
-          variant="score"
-          color="accentPrimary"
-          testID={testID ? `${testID}-duration` : undefined}>
-          {durationLabel}
-        </ThemedText>
-        <ThemedText variant="title" numberOfLines={2} style={styles.centerText}>
-          {targetTitle}
-        </ThemedText>
-      </View>
-
-      <View style={styles.pathBlock}>
-        <View style={styles.pathRow}>
-          <View style={[styles.pathNode, { backgroundColor: theme.colors.accentPrimary }]} />
-          <View style={[styles.pathLine, { backgroundColor: theme.colors.accentBorder }]} />
-          <View style={[styles.pathDestination, { borderColor: theme.colors.accentPrimary }]} />
-        </View>
-        <View style={styles.pathCopy}>
-          <ThemedText variant="caption" color="textTertiary">{t("Track")}</ThemedText>
-          {goalTitle ? (
-            <ThemedText variant="headline" numberOfLines={2}>{goalTitle}</ThemedText>
-          ) : (
-            <ThemedText variant="small" color="textSecondary">{t("This effort is now part of your history.")}</ThemedText>
-          )}
-          {goalRatio != null ? (
-            <ProgressRail
-              ratio={goalRatio}
-              color="accentPrimary"
-              height={10}
-              testID={testID ? `${testID}-goal-rail` : undefined}
+    <View testID={testID} style={[styles.field, style]}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        <Animated.View
+          entering={enter(0)}
+          style={[
+            styles.hero,
+            {
+              backgroundColor: theme.colors.accentHeroSurface,
+              borderRadius: theme.radius.lg,
+              boxShadow: edgeShadow(theme.colors.accentHeroEdge, theme.edge.control),
+            },
+          ]}>
+            <Animated.View
+              entering={ZoomIn.delay(130).springify().damping(9).reduceMotion(ReduceMotion.System)}
+              style={[
+                styles.medal,
+                {
+                  backgroundColor: theme.colors.accentCta,
+                  borderBottomColor: theme.colors.accentCtaEdge,
+                },
+              ]}>
+              <Ionicons name="checkmark" size={60} color={theme.colors.accentCtaText} />
+            </Animated.View>
+          <ThemedText variant="label" color="accentHeroMuted">{t("Session complete")}</ThemedText>
+          <ThemedText variant="title" color="accentHeroText" numberOfLines={2} style={styles.centerText}>
+            {targetTitle}
+          </ThemedText>
+          {counted ? (
+            <CountUp
+              value={durationMinutes}
+              format={formatDuration}
+              variant="score"
+              color="accentHeroText"
+              style={styles.duration}
+              testID={testID ? `${testID}-duration` : undefined}
             />
+          ) : (
+            <ThemedText
+              variant="score"
+              color="accentHeroText"
+              style={styles.duration}
+              testID={testID ? `${testID}-duration` : undefined}>
+              {durationLabel}
+            </ThemedText>
+          )}
+          <View style={styles.path}>
+            <ThemedText variant="caption" color="accentHeroMuted">{t("Track")}</ThemedText>
+            {goalTitle ? (
+              <ThemedText variant="headline" color="accentHeroText" numberOfLines={2} style={styles.centerText}>
+                {goalTitle}
+              </ThemedText>
+            ) : (
+              <ThemedText variant="small" color="accentHeroMuted" style={styles.centerText}>
+                {t("This effort is now part of your history.")}
+              </ThemedText>
+            )}
+            {goalRatio != null ? (
+              <ProgressRail
+                ratio={goalRatio}
+                fillColor={theme.colors.accentCta}
+                trackColor={theme.colors.accentHeroEdge}
+                height={10}
+                testID={testID ? `${testID}-goal-rail` : undefined}
+              />
+            ) : null}
+            {contributionLines.map((line) => (
+              <ThemedText key={line} variant="body" color="accentHeroText" style={styles.centerText}>
+                {line}
+              </ThemedText>
+            ))}
+          </View>
+          {resultNote ? (
+            <View style={[styles.result, { borderTopColor: theme.colors.accentHeroEdge }]}>
+              <ThemedText variant="caption" color="accentHeroMuted">{t("Result recorded")}</ThemedText>
+              <ThemedText variant="body" color="accentHeroText" style={styles.centerText}>
+                {resultNote}
+              </ThemedText>
+            </View>
           ) : null}
-          {contributionLines.map((line) => (
-            <ThemedText key={line} variant="body" color="accentPrimary">{line}</ThemedText>
-          ))}
-        </View>
-      </View>
+        </Animated.View>
 
-      {resultNote ? (
-        <View style={[styles.result, { borderTopColor: theme.colors.separator }]}>
-          <ThemedText variant="caption" color="textTertiary">{t("Result recorded")}</ThemedText>
-          <ThemedText variant="body" color="textSecondary">{resultNote}</ThemedText>
-        </View>
-      ) : null}
+        {week && stats ? (
+          <>
+            <Animated.View
+              entering={enter(1)}
+              style={styles.stats}
+              testID={testID ? `${testID}-week` : undefined}>
+              {stats.map((stat) => (
+                <View key={stat.key} style={[styles.stat, cardSurface(theme)]}>
+                  <CountUp
+                    value={stat.value}
+                    format={stat.format}
+                    variant="headline"
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={styles.centerText}
+                    testID={testID ? `${testID}-${stat.key}` : undefined}
+                  />
+                  <ThemedText variant="caption" color="textSecondary" style={styles.centerText}>
+                    {stat.label}
+                  </ThemedText>
+                </View>
+              ))}
+            </Animated.View>
+            <Animated.View
+              entering={enter(2)}
+              accessible
+              accessibilityLabel={t('{{0}} of 7 active days', week.activeDays)}
+              style={styles.days}
+              testID={testID ? `${testID}-days` : undefined}>
+              {week.activeDayFlags.map((active, index) => (
+                <Animated.View
+                  key={index}
+                  entering={
+                    active
+                      ? ZoomIn.delay(400 + index * 90).springify().reduceMotion(ReduceMotion.System)
+                      : undefined
+                  }
+                  testID={testID ? `${testID}-day-${index + 1}${active ? '-active' : ''}` : undefined}
+                  style={[
+                    styles.day,
+                    { backgroundColor: active ? theme.colors.accentCta : theme.colors.backgroundSecondary },
+                  ]}>
+                  <ThemedText variant="micro" color={active ? 'accentCtaText' : 'textSecondary'}>
+                    {isoWeekdayShort(index + 1)}
+                  </ThemedText>
+                </Animated.View>
+              ))}
+            </Animated.View>
+          </>
+        ) : null}
+      </ScrollView>
 
       {children ? <View style={styles.actions}>{children}</View> : null}
+
+      {/* Outside the ScrollView so nothing clips it; centred on the upper third. */}
+      <View style={styles.burst}>
+        <ParticleBurst playKey={1} colors={salute} count={28} radius={180} />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  field: { flex: 1, gap: 24, padding: 24, overflow: 'hidden' },
-  ambient: { position: 'absolute', width: 280, height: 280, borderRadius: 140, top: -170, alignSelf: 'center', borderWidth: 1, opacity: 0.42, pointerEvents: 'none' },
-  hero: { alignItems: 'center', gap: 8, paddingTop: 24 },
-  checkRing: { width: 76, height: 76, borderRadius: 38, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  checkCore: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-  centerText: { textAlign: 'center', maxWidth: 280 },
-  pathBlock: { flexDirection: 'row', gap: 16, paddingHorizontal: 8 },
-  pathRow: { width: 16, alignItems: 'center', paddingVertical: 5 },
-  pathNode: { width: 10, height: 10, borderRadius: 5 },
-  pathLine: { width: 2, flex: 1, minHeight: 48 },
-  pathDestination: { width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
-  pathCopy: { flex: 1, gap: 6 },
-  result: { gap: 4, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth },
-  actions: { alignSelf: 'stretch', marginTop: 'auto' },
+  field: { flex: 1, gap: 12 },
+  scroll: { flexGrow: 1, flexShrink: 1 },
+  content: { flexGrow: 1, justifyContent: 'center', gap: 16, paddingBottom: 8 },
+  hero: { alignItems: 'center', gap: 8, padding: 24 },
+  medal: {
+    width: 108,
+    height: 108,
+    borderRadius: 54,
+    borderBottomWidth: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  burst: { position: 'absolute', top: 0, right: 0, left: 0, height: '66%', pointerEvents: 'none' },
+  centerText: { textAlign: 'center' },
+  duration: { fontSize: 44, lineHeight: 50, textAlign: 'center' },
+  path: { alignSelf: 'stretch', alignItems: 'center', gap: 6 },
+  result: { alignSelf: 'stretch', alignItems: 'center', gap: 4, paddingTop: 12, borderTopWidth: 2 },
+  stats: { flexDirection: 'row', gap: 8 },
+  stat: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 6 },
+  days: { flexDirection: 'row', justifyContent: 'space-between', gap: 4 },
+  day: { flex: 1, maxWidth: 40, aspectRatio: 1, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  actions: { alignSelf: 'stretch', paddingTop: 4 },
 });
