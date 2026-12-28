@@ -1,119 +1,156 @@
-import { FlexWidget, SvgWidget, TextWidget, type ColorProp } from 'react-native-android-widget';
+'use no memo';
+// The widget library calls these as plain functions outside React: compiled memo hooks would throw.
+
+import { FlexWidget, SvgWidget } from 'react-native-android-widget';
 
 import { t } from '@/lib/i18n';
 import { darkColors, lightColors, type ThemeColors } from '@/theme/colors';
 import { trackColors } from '@/theme/track-color';
-import type { TodayWidgetModel, TodayWidgetStatus } from './today-widget-model';
+import type { TodayWidgetItem, TodayWidgetModel } from './today-widget-model';
+import { color, DEFAULT_SIZE, Label, WidgetFrame, type WidgetSize } from './widget-frame';
 import { WIDGET_URIS } from './widget-routes';
-import { flameSvg, playSvg, plusSvg } from './widget-svg';
+import { dayBarSvg, flameSvg, markSvg, playSvg, plusSvg } from './widget-svg';
 
 // Loaded only where the widget's native module exists (see ./index.ts).
 
-const GLYPHS: Record<TodayWidgetStatus, string> = {
-  open: '○',
-  missed: '!',
-  done: '✓',
-  minimum: '◐',
-  skipped: '–',
-};
+const ROW_HEIGHT = 24;
+const ROW_GAP = 4;
+/** Below this width the streak reminder needs two lines. */
+const ONE_LINE_HINT_WIDTH = 420;
 
-function color(value: string): ColorProp {
-  return value as ColorProp;
+/** Whole rows (at least one) under the frame, header and day bar. */
+export function todayRows(height: number): number {
+  return Math.max(1, Math.floor((height - 75) / (ROW_HEIGHT + ROW_GAP)));
 }
 
-function glyphColor(status: TodayWidgetStatus, colors: ThemeColors): ColorProp {
-  switch (status) {
-    case 'done':
-    case 'minimum':
-      return color(colors.statusSuccess);
-    case 'missed':
-      return color(colors.statusWarning);
-    case 'skipped':
-      return color(colors.textTertiary);
-    default:
-      return color(colors.accentPrimary);
-  }
+/** How many rows the streak reminder costs at this width. */
+export function todayHintRows(width: number): number {
+  return width < ONE_LINE_HINT_WIDTH ? 2 : 1;
+}
+
+function ItemRow({ item, colors }: { item: TodayWidgetItem; colors: ThemeColors }) {
+  const palette = item.trackColor ? trackColors(colors, item.trackColor) : null;
+  const done = item.status === 'done';
+  const fill = palette?.fill ?? colors.successFill;
+  const on = palette?.on ?? colors.successOn;
+  const ring =
+    item.status === 'skipped'
+      ? colors.textTertiary
+      : (palette?.base ?? (item.status === 'missed' ? colors.statusWarning : colors.accentPrimary));
+  const titleTone = done ? on : item.status === 'skipped' ? colors.textSecondary : colors.textPrimary;
+
+  return (
+    <FlexWidget
+      style={{
+        width: 'match_parent',
+        height: ROW_HEIGHT,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 6,
+        flexGap: 8,
+        ...(done
+          ? {
+              backgroundColor: color(fill),
+              borderRadius: 10,
+              borderBottomWidth: 3,
+              borderColor: color(palette?.edge ?? colors.successEdge),
+            }
+          : {}),
+      }}>
+      <SvgWidget
+        svg={
+          item.status === 'done'
+            ? markSvg('done', on, fill)
+            : markSvg(item.status, ring, palette?.tint ?? colors.accentSoft)
+        }
+        style={{ width: 18, height: 18 }}
+      />
+      <FlexWidget style={{ flex: 1, width: 0 }}>
+        <Label text={item.title} size={13} tone={titleTone} />
+      </FlexWidget>
+      {item.detail ? (
+        <Label text={item.detail} size={12} tone={done ? on : colors.textSecondary} font="semi" />
+      ) : null}
+    </FlexWidget>
+  );
 }
 
 /**
- * "Today" 4×2 (PP2): date, Momentum pill, quick Log button, active session banner,
- * quiet streak-at-risk reminder, and prioritized actions with track color dots.
+ * "Today" 4×2: header with count and yellow "+", the day bar with a Momentum
+ * caption, then the running session, a quiet streak reminder and action rows.
  */
-export function TodayWidget({ model, colors }: { model: TodayWidgetModel; colors: ThemeColors }) {
+export function TodayWidget({
+  model,
+  colors,
+  size = DEFAULT_SIZE,
+}: {
+  model: TodayWidgetModel;
+  colors: ThemeColors;
+  size?: WidgetSize;
+}) {
+  const onboarding = !model.momentumLabel;
+  // Frame and padding take 28 dp, the Momentum caption about 78.
+  const barWidth = Math.max(40, size.width - 28 - 78);
+  const count = model.more > 0 ? `${model.countLabel} · +${model.more}` : model.countLabel;
+  // A small empty day gives the bar's line to the "nothing planned" text.
+  const showEmpty = model.empty && !(model.activeSessionLabel && size.height < 155);
+  const showBar = !onboarding && !(showEmpty && size.height < 130);
+  const hintLines = todayHintRows(size.width);
+
   return (
-    <FlexWidget
-      clickAction="OPEN_APP"
-      style={{
-        height: 'match_parent',
-        width: 'match_parent',
-        flexDirection: 'column',
-        backgroundColor: color(colors.backgroundElevated),
-        borderRadius: 22,
-        borderWidth: 1,
-        borderColor: color(colors.separator),
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-        flexGap: 5,
-      }}>
+    <WidgetFrame colors={colors} style={{ paddingTop: 7, paddingBottom: 6, flexGap: ROW_GAP }}>
       <FlexWidget
-        style={{
-          width: 'match_parent',
-          flexDirection: 'row',
-          alignItems: 'center',
-          flexGap: 6,
-        }}>
-        <FlexWidget style={{ flex: 1 }}>
-          <TextWidget
-            text={model.title}
-            maxLines={1}
-            truncate="END"
-            style={{ fontSize: 14, fontWeight: '700', color: color(colors.textPrimary) }}
+        style={{ width: 'match_parent', height: 32, flexDirection: 'row', alignItems: 'center', flexGap: 8 }}>
+        <FlexWidget style={{ flex: 1, width: 0 }}>
+          <Label
+            text={size.width < 340 ? t('Today') : model.title}
+            size={16}
+            tone={colors.textPrimary}
+            font="black"
           />
         </FlexWidget>
-        {model.momentumLabel ? (
-          <FlexWidget
-            clickAction="OPEN_URI"
-            clickActionData={{ uri: WIDGET_URIS.progress }}
-            accessibilityLabel={model.momentumLabel}
-            style={{
-              backgroundColor: color(colors.accentFaint),
-              borderRadius: 10,
-              paddingHorizontal: 8,
-              paddingVertical: 3,
-            }}>
-            <TextWidget
-              text={model.momentumLabel}
-              maxLines={1}
-              style={{ fontSize: 12, fontWeight: '600', color: color(colors.accentPrimary) }}
-            />
-          </FlexWidget>
-        ) : null}
-        {model.momentumLabel ? (
+        {onboarding ? null : <Label text={count} size={13} tone={colors.textSecondary} font="heavy" />}
+        {onboarding ? null : (
           <FlexWidget
             clickAction="OPEN_URI"
             clickActionData={{ uri: WIDGET_URIS.log }}
             accessibilityLabel={t('Log work')}
             style={{
-              width: 24,
-              height: 24,
-              borderRadius: 12,
-              backgroundColor: color(colors.backgroundSecondary),
+              width: 30,
+              height: 32,
+              borderRadius: 15,
+              borderBottomWidth: 3,
+              borderColor: color(colors.accentCtaEdge),
+              backgroundColor: color(colors.accentCta),
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-            <SvgWidget
-              svg={plusSvg(colors.accentPrimary, 13)}
-              style={{ width: 13, height: 13 }}
-            />
+            <SvgWidget svg={plusSvg(colors.accentCtaText, 16)} style={{ width: 16, height: 16 }} />
           </FlexWidget>
-        ) : null}
+        )}
       </FlexWidget>
 
-      <TextWidget
-        text={model.doneLabel}
-        maxLines={1}
-        style={{ fontSize: 12, color: color(colors.textSecondary) }}
-      />
+      {onboarding ? (
+        <Label text={model.doneLabel} size={13} tone={colors.textSecondary} lines={2} />
+      ) : null}
+
+      {showBar ? (
+        <FlexWidget
+          clickAction="OPEN_URI"
+          clickActionData={{ uri: WIDGET_URIS.progress }}
+          accessibilityLabel={`${model.doneLabel}, ${model.momentumLabel}`}
+          style={{ width: 'match_parent', height: 19, flexDirection: 'row', alignItems: 'center' }}>
+          <FlexWidget style={{ flex: 1, width: 0 }}>
+            {model.dayTotal > 0 ? (
+              <SvgWidget
+                svg={dayBarSvg(model.dayDone / model.dayTotal, model.dayComplete, colors, barWidth, 8)}
+                style={{ width: barWidth, height: 8 }}
+              />
+            ) : null}
+          </FlexWidget>
+          <Label text={model.momentumLabel} size={12} tone={colors.textSecondary} />
+        </FlexWidget>
+      ) : null}
 
       {model.activeSessionLabel ? (
         <FlexWidget
@@ -122,25 +159,19 @@ export function TodayWidget({ model, colors }: { model: TodayWidgetModel; colors
           accessibilityLabel={model.activeSessionLabel}
           style={{
             width: 'match_parent',
+            height: ROW_HEIGHT,
             flexDirection: 'row',
             alignItems: 'center',
-            backgroundColor: color(colors.accentSoft),
+            backgroundColor: color(colors.accentHeroSurface),
             borderRadius: 10,
+            borderBottomWidth: 3,
+            borderColor: color(colors.accentHeroEdge),
             paddingHorizontal: 8,
-            paddingVertical: 4,
-            flexGap: 6,
+            flexGap: 8,
           }}>
-          <SvgWidget
-            svg={playSvg(colors.accentPrimary, 10)}
-            style={{ width: 10, height: 10 }}
-          />
-          <FlexWidget style={{ flex: 1 }}>
-            <TextWidget
-              text={model.activeSessionLabel}
-              maxLines={1}
-              truncate="END"
-              style={{ fontSize: 12, fontWeight: '600', color: color(colors.accentPrimary) }}
-            />
+          <SvgWidget svg={playSvg(colors.accentHeroText, 12)} style={{ width: 12, height: 12 }} />
+          <FlexWidget style={{ flex: 1, width: 0 }}>
+            <Label text={model.activeSessionLabel} size={13} tone={colors.accentHeroText} font="heavy" />
           </FlexWidget>
         </FlexWidget>
       ) : null}
@@ -149,93 +180,31 @@ export function TodayWidget({ model, colors }: { model: TodayWidgetModel; colors
         <FlexWidget
           style={{
             width: 'match_parent',
+            height: 19 * hintLines,
             flexDirection: 'row',
             alignItems: 'center',
             flexGap: 5,
           }}>
           <SvgWidget svg={flameSvg(colors, 13)} style={{ width: 13, height: 13 }} />
-          <FlexWidget style={{ flex: 1 }}>
-            <TextWidget
-              text={model.streakHint}
-              maxLines={1}
-              truncate="END"
-              style={{ fontSize: 11, color: color(colors.textSecondary) }}
-            />
+          <FlexWidget style={{ flex: 1, width: 0 }}>
+            <Label text={model.streakHint} size={12} tone={colors.textSecondary} font="semi" lines={hintLines} />
           </FlexWidget>
         </FlexWidget>
       ) : null}
 
-      {model.empty ? (
-        <TextWidget
-          text={model.empty}
-          maxLines={2}
-          style={{ fontSize: 13, color: color(colors.textSecondary) }}
-        />
-      ) : (
-        model.items.map((item) => (
-          <FlexWidget
-            key={item.key}
-            style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
-            <TextWidget
-              text={GLYPHS[item.status]}
-              style={{
-                width: 16,
-                fontSize: 13,
-                fontWeight: '700',
-                color: glyphColor(item.status, colors),
-              }}
-            />
-            {item.trackColor ? (
-              <FlexWidget
-                style={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: 4,
-                  marginRight: 6,
-                  backgroundColor: color(trackColors(colors, item.trackColor).base),
-                }}
-              />
-            ) : null}
-            <FlexWidget style={{ flex: 1 }}>
-              <TextWidget
-                text={item.title}
-                maxLines={1}
-                truncate="END"
-                style={{
-                  fontSize: 13,
-                  color: color(
-                    item.status === 'open' || item.status === 'missed'
-                      ? colors.textPrimary
-                      : colors.textSecondary,
-                  ),
-                }}
-              />
-            </FlexWidget>
-            {item.detail ? (
-              <TextWidget
-                text={item.detail}
-                maxLines={1}
-                style={{ marginLeft: 8, fontSize: 12, color: color(colors.textTertiary) }}
-              />
-            ) : null}
-          </FlexWidget>
-        ))
-      )}
+      {showEmpty && model.empty ? <Label text={model.empty} size={13} tone={colors.textSecondary} lines={2} /> : null}
 
-      {model.more > 0 ? (
-        <TextWidget
-          text={`+${model.more}`}
-          style={{ fontSize: 12, color: color(colors.textTertiary) }}
-        />
-      ) : null}
-    </FlexWidget>
+      {model.items.map((item) => (
+        <ItemRow key={item.key} item={item} colors={colors} />
+      ))}
+    </WidgetFrame>
   );
 }
 
 /** Both themes, so the launcher picks the one that matches the system. */
-export function renderTodayWidget(model: TodayWidgetModel) {
+export function renderTodayWidget(model: TodayWidgetModel, size: WidgetSize = DEFAULT_SIZE) {
   return {
-    light: <TodayWidget model={model} colors={lightColors} />,
-    dark: <TodayWidget model={model} colors={darkColors} />,
+    light: <TodayWidget model={model} colors={lightColors} size={size} />,
+    dark: <TodayWidget model={model} colors={darkColors} size={size} />,
   };
 }

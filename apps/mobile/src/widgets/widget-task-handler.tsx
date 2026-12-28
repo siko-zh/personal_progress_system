@@ -1,3 +1,6 @@
+'use no memo';
+// The widget library calls widgets as plain functions outside React: keep the compiler out.
+
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 
 import { loadHeatmap } from '@/features/progress/progress-read-model';
@@ -7,7 +10,7 @@ import { withLocalData } from '@/local-data/access';
 import { localToday } from '@/local-data/progress/evidence';
 import { loadTrackStreaks } from '@/local-data/progress/track-streak';
 import { useLocaleStore } from '@/store/locale';
-import { renderHabitsWidget } from './habits-widget';
+import { habitRows, renderHabitsWidget } from './habits-widget';
 import { habitsOnboardingModel, habitsWidgetModel } from './habits-widget-model';
 import { renderHeatmapWidget } from './heatmap-widget';
 import {
@@ -15,13 +18,14 @@ import {
   heatmapWidgetModel,
   heatmapWidgetStartDate,
 } from './heatmap-widget-model';
-import { refreshWidgets } from './index';
+import { logWidgetError, refreshWidgets } from './index';
 import { renderMomentumWidget } from './momentum-widget';
 import { momentumOnboardingModel, momentumWidgetModel } from './momentum-widget-model';
 import { renderNowWidget } from './now-widget';
 import { nowOnboardingModel, nowWidgetModel } from './now-widget-model';
-import { renderTodayWidget } from './today-widget';
+import { renderTodayWidget, todayHintRows, todayRows } from './today-widget';
 import { todayWidgetModel, type TodayWidgetModel } from './today-widget-model';
+import { DEFAULT_SIZE, renderFallbackWidget, type WidgetSize } from './widget-frame';
 import {
   ALL_WIDGET_NAMES,
   HABITS_WIDGET,
@@ -50,7 +54,7 @@ function isWidgetName(name: string): name is WidgetName {
 }
 
 /** Today's widget from the local database; before onboarding it asks to open the app. */
-export async function buildTodayWidget() {
+export async function buildTodayWidget(size: WidgetSize = DEFAULT_SIZE) {
   const model = await withLocalData(async (context): Promise<TodayWidgetModel> => {
     const workspace = await context.repositories.workspace.get();
     if (!workspace || !workspace.onboardingCompletedAt) {
@@ -58,6 +62,10 @@ export async function buildTodayWidget() {
         title: t('Today'),
         momentumLabel: '',
         doneLabel: t('Open Personal Progress to start.'),
+        countLabel: '',
+        dayDone: 0,
+        dayTotal: 0,
+        dayComplete: false,
         activeSessionLabel: null,
         streakHint: null,
         items: [],
@@ -71,13 +79,19 @@ export async function buildTodayWidget() {
       loadTodayDashboard(context),
       loadTrackStreaks(context),
     ]);
-    return todayWidgetModel(dashboard, workspace.timezone, undefined, streaks);
+    return todayWidgetModel(
+      dashboard,
+      workspace.timezone,
+      todayRows(size.height),
+      streaks,
+      todayHintRows(size.width),
+    );
   });
-  return renderTodayWidget(model);
+  return renderTodayWidget(model, size);
 }
 
 /** Momentum & Streaks 2×2 widget. */
-export async function buildMomentumWidget() {
+export async function buildMomentumWidget(size: WidgetSize = DEFAULT_SIZE) {
   const model = await withLocalData(async (context) => {
     const workspace = await context.repositories.workspace.get();
     if (!workspace || !workspace.onboardingCompletedAt) {
@@ -90,11 +104,11 @@ export async function buildMomentumWidget() {
     ]);
     return momentumWidgetModel(dashboard, streaks);
   });
-  return renderMomentumWidget(model);
+  return renderMomentumWidget(model, size);
 }
 
 /** Now / Quick Start 4×1 widget. */
-export async function buildNowWidget() {
+export async function buildNowWidget(size: WidgetSize = DEFAULT_SIZE) {
   const model = await withLocalData(async (context) => {
     const workspace = await context.repositories.workspace.get();
     if (!workspace || !workspace.onboardingCompletedAt) {
@@ -104,11 +118,11 @@ export async function buildNowWidget() {
     const dashboard = await loadTodayDashboard(context);
     return nowWidgetModel(dashboard);
   });
-  return renderNowWidget(model);
+  return renderNowWidget(model, size);
 }
 
 /** Interactive Habits Today 4×2 widget. */
-export async function buildHabitsWidget() {
+export async function buildHabitsWidget(size: WidgetSize = DEFAULT_SIZE) {
   const model = await withLocalData(async (context) => {
     const workspace = await context.repositories.workspace.get();
     if (!workspace || !workspace.onboardingCompletedAt) {
@@ -116,13 +130,13 @@ export async function buildHabitsWidget() {
     }
     useLocaleStore.setState({ locale: workspace.locale });
     const dashboard = await loadTodayDashboard(context);
-    return habitsWidgetModel(dashboard);
+    return habitsWidgetModel(dashboard, habitRows(size.height) * 2);
   });
   return renderHabitsWidget(model);
 }
 
-/** 13-week Activity Heatmap 4×2 widget. */
-export async function buildHeatmapWidget() {
+/** 18-week Activity Heatmap 4×2 widget. */
+export async function buildHeatmapWidget(size: WidgetSize = DEFAULT_SIZE) {
   const model = await withLocalData(async (context) => {
     const workspace = await context.repositories.workspace.get();
     if (!workspace || !workspace.onboardingCompletedAt) {
@@ -137,22 +151,24 @@ export async function buildHeatmapWidget() {
     });
     return heatmapWidgetModel(heatmap, today);
   });
-  return renderHeatmapWidget(model);
+  return renderHeatmapWidget(model, size);
 }
 
 /** Builds light + dark widget elements for any registered PPS widget name. */
-export function buildWidget(name: WidgetName) {
+export function buildWidget(name: WidgetName, size?: { width: number; height: number }) {
+  // Some launchers report zero before the widget is measured.
+  const fit: WidgetSize = size && size.width > 0 && size.height > 0 ? size : DEFAULT_SIZE;
   switch (name) {
     case TODAY_WIDGET:
-      return buildTodayWidget();
+      return buildTodayWidget(fit);
     case MOMENTUM_WIDGET:
-      return buildMomentumWidget();
+      return buildMomentumWidget(fit);
     case NOW_WIDGET:
-      return buildNowWidget();
+      return buildNowWidget(fit);
     case HABITS_WIDGET:
-      return buildHabitsWidget();
+      return buildHabitsWidget(fit);
     case HEATMAP_WIDGET:
-      return buildHeatmapWidget();
+      return buildHeatmapWidget(fit);
   }
 }
 
@@ -197,6 +213,17 @@ async function toggleHabitFromWidget(
   });
 }
 
+/** Draws one widget; a failure shows a plain card instead of a transparent hole. */
+async function drawWidget(name: WidgetName, props: WidgetTaskHandlerProps): Promise<void> {
+  try {
+    // renderWidget builds the tree synchronously, so it is covered too.
+    props.renderWidget(await buildWidget(name, props.widgetInfo));
+  } catch (error) {
+    logWidgetError(name, error);
+    props.renderWidget(renderFallbackWidget());
+  }
+}
+
 /** Draws widgets on add/update/resize and handles background habit toggle taps. */
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<void> {
   const widgetName = props.widgetInfo.widgetName;
@@ -206,15 +233,20 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<
       case 'WIDGET_ADDED':
       case 'WIDGET_UPDATE':
       case 'WIDGET_RESIZED':
-        props.renderWidget(await buildWidget(widgetName));
+        await drawWidget(widgetName, props);
         break;
       case 'WIDGET_CLICK':
         if (widgetName === HABITS_WIDGET && props.clickAction === TOGGLE_HABIT_ACTION) {
-          const changed = await toggleHabitFromWidget(
-            props.clickActionData?.habitId,
-            props.clickActionData?.localDate,
-          );
-          props.renderWidget(await buildHabitsWidget());
+          let changed = false;
+          try {
+            changed = await toggleHabitFromWidget(
+              props.clickActionData?.habitId,
+              props.clickActionData?.localDate,
+            );
+          } catch (error) {
+            logWidgetError(widgetName, error);
+          }
+          await drawWidget(widgetName, props);
           if (changed) {
             await refreshWidgets(HABITS_WIDGET);
           }
@@ -223,7 +255,8 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<
       default:
         break;
     }
-  } catch {
-    // Avoid unhandled rejections inside Android widget background tasks.
+  } catch (error) {
+    // No unhandled rejections inside Android widget background tasks.
+    logWidgetError(widgetName, error);
   }
 }

@@ -1,9 +1,15 @@
 import type { ReactNode } from 'react';
-import { fireEvent } from '@testing-library/react-native';
-import { RootNavigator } from '@/app/_layout';
+import { fireEvent, render } from '@testing-library/react-native';
+import { AppState } from 'react-native';
+import RootLayout, { RootNavigator } from '@/app/_layout';
+import { refreshWidgets } from '@/widgets';
 import { setupTestLocalData, failLocalData, restoreLocalData } from '@/local-data/testing/native-mock';
 import { renderWithClient } from '@/testing/render';
 import { useLocaleStore } from '@/store/locale';
+
+jest.mock('@/widgets', () => ({ refreshWidgets: jest.fn(async () => {}) }));
+// Fonts still loading: RootLayout renders nothing but its effects run.
+jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), useFonts: () => [false, null] }));
 
 jest.mock('expo-router', () => {
   const React = jest.requireActual('react');
@@ -13,6 +19,9 @@ jest.mock('expo-router', () => {
   Stack.Screen = function StackScreen({ name }: { name: string }) { return React.createElement(Text, null, name); };
   return { Stack, ThemeProvider: View, DarkTheme: {}, DefaultTheme: {} };
 });
+
+// Registered when _layout was imported; later tests add copies through react-query.
+const onImport = jest.mocked(AppState.addEventListener).mock.calls.filter(([type]) => type === 'change');
 
 describe('local launch gate', () => {
   beforeEach(() => { useLocaleStore.setState({ locale: 'en' }); });
@@ -34,6 +43,20 @@ describe('local launch gate', () => {
     expect(screen.queryByText('onboarding')).toBeNull();
     expect(useLocaleStore.getState().locale).toBe('ru');
     expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it('redraws the home-screen widgets on launch and on every return to the app', async () => {
+    jest.mocked(refreshWidgets).mockClear();
+
+    await render(<RootLayout />);
+    expect(refreshWidgets).toHaveBeenCalledTimes(1);
+
+    expect(onImport).toHaveLength(1);
+    const [, listener] = onImport[0];
+    listener('background');
+    expect(refreshWidgets).toHaveBeenCalledTimes(1);
+    listener('active');
+    expect(refreshWidgets).toHaveBeenCalledTimes(2);
   });
 
   it('allows retry after an open failure without creating a different workspace', async () => {

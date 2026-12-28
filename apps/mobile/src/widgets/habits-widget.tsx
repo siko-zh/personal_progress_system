@@ -1,23 +1,38 @@
-import { FlexWidget, SvgWidget, TextWidget, type ColorProp } from 'react-native-android-widget';
+'use no memo';
+// The widget library calls these as plain functions outside React: compiled memo hooks would throw.
+
+import { FlexWidget, SvgWidget } from 'react-native-android-widget';
 
 import { darkColors, lightColors, type ThemeColors } from '@/theme/colors';
 import { trackColors } from '@/theme/track-color';
 import type { HabitsWidgetItem, HabitsWidgetModel } from './habits-widget-model';
+import { color, Label, WidgetFrame } from './widget-frame';
 import { TOGGLE_HABIT_ACTION } from './widget-routes';
-import { checkSvg, playSvg } from './widget-svg';
+import { markSvg, playRingSvg } from './widget-svg';
 
 // Loaded only where the widget's native module exists (see ./index.ts).
 
-function color(value: string): ColorProp {
-  return value as ColorProp;
+const ROW_GAP = 6;
+
+/** Whole rows of tiles (at least one); a tile needs 48 dp. */
+export function habitRows(height: number): number {
+  return Math.max(1, Math.floor((height - 46 + ROW_GAP) / (48 + ROW_GAP)));
 }
 
 function HabitTileWidget({ item, colors }: { item: HabitsWidgetItem; colors: ThemeColors }) {
   const palette = item.trackColor ? trackColors(colors, item.trackColor) : null;
-  const accent = palette ? palette.base : colors.accentPrimary;
-  const surface = palette ? palette.tint : colors.backgroundSecondary;
-  const settled = item.status === 'done' || item.status === 'minimum';
-  const borderColor = settled ? accent : palette ? palette.tint : colors.separator;
+  // A minimum counts, but must not look like the full habit: half mark on the open tile.
+  const settled = item.status === 'done';
+  const skipped = item.status === 'skipped';
+  const fill = palette?.fill ?? colors.successFill;
+  const on = palette?.on ?? colors.successOn;
+  const ring = skipped ? colors.textTertiary : (palette?.base ?? colors.accentPrimary);
+  const surface = settled ? fill : (palette?.tint ?? colors.backgroundElevated);
+  const frame = settled
+    ? (palette?.edge ?? colors.successEdge)
+    : skipped
+      ? colors.separator
+      : (palette?.base ?? colors.separator);
 
   const clickProps = item.toggleable
     ? {
@@ -35,83 +50,46 @@ function HabitTileWidget({ item, colors }: { item: HabitsWidgetItem; colors: The
       accessibilityLabel={`${item.title}, ${item.detail}`}
       style={{
         flex: 1,
+        width: 0,
         height: 'match_parent',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
+        flexDirection: 'row',
+        alignItems: 'center',
         backgroundColor: color(surface),
         borderRadius: 14,
-        borderWidth: 1,
-        borderColor: color(borderColor),
-        paddingHorizontal: 10,
-        paddingVertical: 8,
+        borderWidth: settled ? 0 : 2,
+        borderBottomWidth: 4,
+        borderColor: color(frame),
+        paddingHorizontal: 6,
         flexGap: 4,
       }}>
-      <FlexWidget
-        style={{
-          width: 'match_parent',
-          flexDirection: 'row',
-          alignItems: 'center',
-          flexGap: 6,
-        }}>
-        <FlexWidget style={{ flex: 1 }}>
-          <TextWidget
-            text={item.title}
-            maxLines={1}
-            truncate="END"
-            style={{
-              fontSize: 12,
-              fontWeight: '700',
-              color: color(item.status === 'skipped' ? colors.textSecondary : colors.textPrimary),
-            }}
-          />
-        </FlexWidget>
-        {settled ? (
-          <FlexWidget
-            style={{
-              width: 18,
-              height: 18,
-              borderRadius: 9,
-              backgroundColor: color(accent),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <SvgWidget
-              svg={checkSvg(colors.accentContrast, 11)}
-              style={{ width: 11, height: 11 }}
-            />
-          </FlexWidget>
-        ) : item.toggleable ? (
-          <FlexWidget
-            style={{
-              width: 18,
-              height: 18,
-              borderRadius: 9,
-              borderWidth: 1.5,
-              borderColor: color(accent),
-            }}
-          />
-        ) : (
-          <SvgWidget svg={playSvg(accent, 11)} style={{ width: 11, height: 11 }} />
-        )}
+      <FlexWidget style={{ flex: 1, width: 0, flexDirection: 'column' }}>
+        <Label
+          text={item.title}
+          size={13}
+          tone={settled ? on : skipped ? colors.textSecondary : colors.textPrimary}
+          font="heavy"
+        />
+        <Label text={item.detail} size={12} tone={settled ? on : colors.textSecondary} font="semi" lines={2} />
       </FlexWidget>
-
-      <TextWidget
-        text={item.detail}
-        maxLines={1}
-        truncate="END"
-        style={{
-          fontSize: 11,
-          fontWeight: settled ? '600' : '400',
-          color: color(settled ? accent : colors.textSecondary),
-        }}
+      <SvgWidget
+        svg={
+          settled
+            ? markSvg('done', on, fill)
+            : item.status === 'minimum'
+              ? markSvg('minimum', ring, palette?.tint ?? colors.accentSoft)
+              : item.toggleable || skipped
+              ? markSvg(skipped ? 'skipped' : 'open', ring, colors.backgroundElevated)
+              : playRingSvg(ring)
+        }
+        style={{ width: 22, height: 22 }}
       />
     </FlexWidget>
   );
 }
 
 /**
- * "Habits Today" 4×2 (PP2): 2×2 grid of track-tinted habit tiles with 1-tap
- * background check-in for boolean/result habits and Focus launch for timed ones.
+ * "Habits Today" 4×2: rows of two track-coloured tiles with 1-tap background
+ * check-in for boolean/result habits and Focus launch for timed ones.
  */
 export function HabitsWidget({
   model,
@@ -120,87 +98,54 @@ export function HabitsWidget({
   model: HabitsWidgetModel;
   colors: ThemeColors;
 }) {
-  const firstRow = model.items.slice(0, 2);
-  const secondRow = model.items.slice(2, 4);
+  const rows: HabitsWidgetItem[][] = [];
+  for (let index = 0; index < model.items.length; index += 2) {
+    rows.push(model.items.slice(index, index + 2));
+  }
+  const message = model.onboardingPrompt ?? model.empty;
 
   return (
-    <FlexWidget
-      clickAction="OPEN_APP"
-      style={{
-        height: 'match_parent',
-        width: 'match_parent',
-        flexDirection: 'column',
-        backgroundColor: color(colors.backgroundElevated),
-        borderRadius: 22,
-        borderWidth: 1,
-        borderColor: color(colors.separator),
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        flexGap: 6,
-      }}>
+    <WidgetFrame colors={colors} style={{ paddingHorizontal: 10, paddingVertical: 5, flexGap: 5 }}>
       <FlexWidget
         style={{
           width: 'match_parent',
+          height: 24,
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: 2,
           flexGap: 6,
         }}>
-        <FlexWidget style={{ flex: 1 }}>
-          <TextWidget
-            text={model.title}
-            maxLines={1}
-            style={{ fontSize: 13, fontWeight: '700', color: color(colors.textPrimary) }}
-          />
+        <FlexWidget style={{ flex: 1, width: 0 }}>
+          <Label text={model.title} size={15} tone={colors.textPrimary} font="black" />
         </FlexWidget>
         {model.progressLabel ? (
-          <TextWidget
+          <Label
             text={model.more > 0 ? `${model.progressLabel} · +${model.more}` : model.progressLabel}
-            maxLines={1}
-            style={{ fontSize: 12, fontWeight: '600', color: color(colors.textSecondary) }}
+            size={13}
+            tone={colors.textSecondary}
+            font="heavy"
           />
         ) : null}
       </FlexWidget>
 
-      {model.onboardingPrompt ? (
-        <TextWidget
-          text={model.onboardingPrompt}
-          maxLines={2}
-          style={{
-            paddingHorizontal: 2,
-            fontSize: 12,
-            color: color(colors.textSecondary),
-          }}
-        />
-      ) : model.empty ? (
-        <TextWidget
-          text={model.empty}
-          maxLines={2}
-          style={{
-            paddingHorizontal: 2,
-            fontSize: 12,
-            color: color(colors.textSecondary),
-          }}
-        />
+      {message ? (
+        <Label text={message} size={13} tone={colors.textSecondary} lines={2} />
       ) : (
-        <FlexWidget style={{ flex: 1, width: 'match_parent', flexDirection: 'column', flexGap: 6 }}>
-          <FlexWidget style={{ flex: 1, width: 'match_parent', flexDirection: 'row', flexGap: 6 }}>
-            {firstRow.map((item) => (
-              <HabitTileWidget key={item.id} item={item} colors={colors} />
-            ))}
-            {firstRow.length === 1 ? <FlexWidget style={{ flex: 1 }} /> : null}
-          </FlexWidget>
-          {secondRow.length > 0 ? (
-            <FlexWidget style={{ flex: 1, width: 'match_parent', flexDirection: 'row', flexGap: 6 }}>
-              {secondRow.map((item) => (
+        <FlexWidget
+          style={{ flex: 1, height: 0, width: 'match_parent', flexDirection: 'column', flexGap: ROW_GAP }}>
+          {rows.map((row) => (
+            <FlexWidget
+              key={row[0].id}
+              style={{ flex: 1, height: 0, width: 'match_parent', flexDirection: 'row', flexGap: ROW_GAP }}>
+              {row.map((item) => (
                 <HabitTileWidget key={item.id} item={item} colors={colors} />
               ))}
-              {secondRow.length === 1 ? <FlexWidget style={{ flex: 1 }} /> : null}
+              {row.length === 1 ? <FlexWidget style={{ flex: 1, width: 0 }} /> : null}
             </FlexWidget>
-          ) : null}
+          ))}
         </FlexWidget>
       )}
-    </FlexWidget>
+    </WidgetFrame>
   );
 }
 

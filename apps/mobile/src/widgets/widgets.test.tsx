@@ -27,7 +27,6 @@ import {
   WIDGET_URIS,
 } from './widget-routes';
 import {
-  checkSvg,
   flameSvg,
   heatmapGridSvg,
   momentumMeterSvg,
@@ -392,6 +391,8 @@ describe('PP2 Android widgets suite', () => {
     it('renders { light, dark } for every registered widget and protects un-onboarded state', async () => {
       useLocaleStore.setState({ locale: 'ru' });
       await setupTestLocalData({ now: NOW, onboarded: false });
+      // The fallback card would pass the shape checks below; a logged failure must not.
+      const log = jest.spyOn(console, 'error');
 
       for (const name of ALL_WIDGET_NAMES) {
         const renderWidget = jest.fn();
@@ -434,6 +435,8 @@ describe('PP2 Android widgets suite', () => {
           dark: expect.anything(),
         });
       }
+      expect(log).not.toHaveBeenCalled();
+      log.mockRestore();
     });
 
     it('produces clean inline SVG strings with zero emoji for both light and dark themes', () => {
@@ -443,7 +446,6 @@ describe('PP2 Android widgets suite', () => {
           snowflakeSvg(palette, 14),
           playSvg(palette.accentPrimary, 12),
           plusSvg(palette.accentContrast, 14),
-          checkSvg(palette.accentContrast, 11),
           momentumMeterSvg(74, palette, 148, 7),
           heatmapGridSvg([0, 1, 2, 3, null, 0, 1], 1, palette, 100, 100),
         ];

@@ -17,6 +17,7 @@ import { localLaunchDestination } from '@/features/profile/personalization';
 import { useLocaleStore } from '@/store/locale';
 import { useAiSettingsStore } from '@/store/ai-settings';
 import { useResolvedScheme, useThemeStore } from '@/store/theme';
+import { refreshWidgets } from '@/widgets';
 
 const queryClient = new QueryClient();
 
@@ -26,7 +27,11 @@ void SplashScreen.preventAutoHideAsync();
 // On native there is no window focus: foregrounding the app is the focus event (web keeps its default).
 if (Platform.OS !== 'web') {
   focusManager.setEventListener((handleFocus) => {
-    const sub = AppState.addEventListener('change', (state) => handleFocus(state === 'active'));
+    const sub = AppState.addEventListener('change', (state) => {
+      handleFocus(state === 'active');
+      // Home-screen widgets may be stale or showing the "open the app" card.
+      if (state === 'active') void refreshWidgets();
+    });
     return () => sub.remove();
   });
 }
@@ -99,6 +104,10 @@ export default function RootLayout() {
     void restoreTheme();
     void useAiSettingsStore.getState().restore();
   }, [restoreTheme]);
+
+  useEffect(() => {
+    void refreshWidgets();
+  }, []);
 
   useEffect(() => {
     if (fontsSettled) SplashScreen.hide();

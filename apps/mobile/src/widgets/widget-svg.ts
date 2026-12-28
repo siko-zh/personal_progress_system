@@ -50,11 +50,58 @@ export function plusSvg(strokeColor: string, size = 14): string {
   );
 }
 
-/** Crisp checkmark for completed habits. */
-export function checkSvg(strokeColor: string, size = 12): string {
+/**
+ * State mark of a row or tile: a ring, a half-filled minimum, a skip dash, or
+ * for `done` a disc of `stroke` with a check in `fill`.
+ */
+export function markSvg(
+  kind: 'open' | 'missed' | 'minimum' | 'skipped' | 'done',
+  stroke: string,
+  fill: string,
+): string {
+  let body: string;
+  if (kind === 'done') {
+    body =
+      `<circle cx="12" cy="12" r="12" fill="${stroke}"/>` +
+      `<path d="M6 12.5l4 4L18 8" stroke="${fill}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+  } else {
+    body = `<circle cx="12" cy="12" r="10" fill="${kind === 'minimum' ? fill : 'none'}" stroke="${stroke}" stroke-width="3"/>`;
+    if (kind === 'minimum') body += `<path d="M12 6a6 6 0 0 0 0 12z" fill="${stroke}"/>`;
+    if (kind === 'skipped') {
+      body += `<path d="M8 12h8" stroke="${stroke}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
+    }
+  }
+  return `<svg xmlns="${XMLNS}" width="24" height="24" viewBox="0 0 24 24">${body}</svg>`;
+}
+
+/** A ring with a play triangle: the tile opens Focus instead of checking in. */
+export function playRingSvg(stroke: string): string {
   return (
-    `<svg xmlns="${XMLNS}" width="${size}" height="${size}" viewBox="0 0 24 24">` +
-    `<path d="M5 12.5l4.5 4.5L19 7.5" stroke="${strokeColor}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>` +
+    `<svg xmlns="${XMLNS}" width="24" height="24" viewBox="0 0 24 24">` +
+    `<circle cx="12" cy="12" r="10.5" fill="none" stroke="${stroke}" stroke-width="3"/>` +
+    `<path d="M9.5 7.5l7 4.5-7 4.5z" fill="${stroke}"/>` +
+    '</svg>'
+  );
+}
+
+/** The app's day bar: green, golden only when the day's plan is complete. */
+export function dayBarSvg(
+  ratio: number,
+  complete: boolean,
+  colors: ThemeColors,
+  width: number,
+  height: number,
+): string {
+  const filled = Math.min(1, Math.max(0, ratio)) * width;
+  const bar = (w: number, h: number, fill: string) =>
+    `<rect x="0" y="0" width="${w.toFixed(2)}" height="${h}" rx="${h / 2}" fill="${fill}"/>`;
+  return (
+    `<svg xmlns="${XMLNS}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
+    bar(width, height, colors.progressTrack) +
+    (filled > 0
+      ? bar(Math.max(height, filled), height, complete ? colors.accentCtaEdge : colors.successEdge) +
+        bar(Math.max(height, filled), height - 2, complete ? colors.accentCta : colors.successFill)
+      : '') +
     '</svg>'
   );
 }
@@ -73,7 +120,7 @@ export function momentumMeterSvg(
   const segments = 10;
   const gap = 3;
   const segWidth = (width - gap * (segments - 1)) / segments;
-  const radius = Math.min(2, height / 2);
+  const radius = height / 2;
   const rects: string[] = [];
 
   for (let index = 0; index < segments; index += 1) {
@@ -117,12 +164,7 @@ export function heatmapGridSvg(
   const gap = 3;
   const cellW = (width - gap * (columns - 1)) / columns;
   const cellH = (height - gap * (rows - 1)) / rows;
-  const cell = Math.min(cellW, cellH);
-  const totalW = columns * cell + (columns - 1) * gap;
-  const totalH = rows * cell + (rows - 1) * gap;
-  const offsetX = (width - totalW) / 2;
-  const offsetY = (height - totalH) / 2;
-  const radius = Math.min(3, cell * 0.28);
+  const radius = Math.min(4, Math.min(cellW, cellH) * 0.3);
 
   const colorFor = (level: Exclude<HeatmapLevel, null>): string => {
     if (level === 0) return colors.heatmapEmpty;
@@ -136,10 +178,10 @@ export function heatmapGridSvg(
     for (let row = 0; row < rows; row += 1) {
       const level = cells[col * rows + row] ?? null;
       if (level === null) continue;
-      const x = offsetX + col * (cell + gap);
-      const y = offsetY + row * (cell + gap);
+      const x = col * (cellW + gap);
+      const y = row * (cellH + gap);
       rects.push(
-        `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${cell.toFixed(2)}" height="${cell.toFixed(2)}" rx="${radius.toFixed(2)}" fill="${colorFor(level)}"/>`,
+        `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${cellW.toFixed(2)}" height="${cellH.toFixed(2)}" rx="${radius.toFixed(2)}" fill="${colorFor(level)}"/>`,
       );
     }
   }

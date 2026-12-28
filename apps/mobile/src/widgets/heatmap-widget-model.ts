@@ -45,7 +45,7 @@ function levelOf(value: number): Exclude<HeatmapLevel, null> {
 }
 
 /**
- * Aligns the last 13 Mon–Sun weeks into a crisp 13×7 Momentum contribution grid
+ * Aligns the last `weeks` (18) Mon–Sun weeks into a `weeks`×7 Momentum contribution grid
  * matching `ContributionGraph` thresholds, plus active days and total focus time.
  */
 export function heatmapWidgetModel(

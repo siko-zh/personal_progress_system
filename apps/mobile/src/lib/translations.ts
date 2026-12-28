@@ -339,7 +339,7 @@ export const ru: Record<string, string> = {
   'This time overlaps busy time or another plan': 'Это время занято или пересекается с другим планом',
   'The action would end after midnight': 'Действие закончится после полуночи — выберите время пораньше',
   // Home-screen widget (WID001)
-  '{{0}} of {{1}} done': 'Сделано {{0}} из {{1}}', 'Nothing planned for today yet.': 'На сегодня пока ничего не запланировано.',
+  '{{0}} of {{1}} done': 'Сделано {{0}} из {{1}}', 'Open the app to update the widget': 'Откройте приложение, чтобы обновить виджет', 'Nothing planned for today yet.': 'На сегодня пока ничего не запланировано.',
   'Open Personal Progress to start.': 'Откройте Personal Progress, чтобы начать.',
   // Own AI key (AIK001)
   'AI assistant': 'ИИ-помощник', 'On · your own key': 'Включён · ваш ключ', 'Off · add your API key to turn it on': 'Выключен · добавьте API-ключ, чтобы включить',

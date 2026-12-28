@@ -26,6 +26,12 @@ export type TodayWidgetModel = {
   title: string;
   momentumLabel: string;
   doneLabel: string;
+  /** Compact «N of M» for the header; empty before onboarding. */
+  countLabel: string;
+  /** The bar counts the same actions as `countLabel`. */
+  dayDone: number;
+  dayTotal: number;
+  dayComplete: boolean;
   /** Running or paused focus session label when one is active. */
   activeSessionLabel: string | null;
   /** One quiet streak-at-risk reminder line (spec §5.4.1 п. 8, never red). */
@@ -51,8 +57,11 @@ function buildStreakRiskLine(
   const atRisk = selectAtRiskTrackStreaks(dashboard.activeGoals, streaks);
   if (atRisk.length === 0) return null;
   const first = atRisk[0];
+  // A long track name must not push the point of the reminder out of the widget.
+  const letters = Array.from(first.title);
+  const name = letters.length > 20 ? `${letters.slice(0, 19).join('').trimEnd()}…` : first.title;
   if (atRisk.length > 1) {
-    return `${first.title} ${t('and {{0}} more: weekly norm at risk', countOf(atRisk.length - 1, 'track'))}`;
+    return `${name} ${t('and {{0}} more: weekly norm at risk', countOf(atRisk.length - 1, 'track'))}`;
   }
   const { daysLeft, remainingNeeded, canSaveWithWork } = first.currentWeek;
   const hasFreeze = first.streak.freezesHeld > 0;
@@ -77,7 +86,7 @@ function buildStreakRiskLine(
       countOf(remainingNeeded, 'time'),
     );
   }
-  return `${first.title}: ${body}`;
+  return `${name}: ${body}`;
 }
 
 function buildActiveSessionLabel(dashboard: DashboardTodayDto): string | null {
@@ -104,6 +113,7 @@ export function todayWidgetModel(
   timezone: string,
   rows: number = TODAY_WIDGET_ROWS,
   streaks?: Record<string, TrackStreak> | ReadonlyMap<string, TrackStreak>,
+  hintRows: number = 1,
 ): TodayWidgetModel {
   const missedIds = new Set(dashboard.missedTasks.map((item) => item.task.id));
   const habitById = new Map(dashboard.todayHabits.map((habit) => [habit.id, habit]));
@@ -223,15 +233,21 @@ export function todayWidgetModel(
 
   const activeSessionLabel = buildActiveSessionLabel(dashboard);
   const streakHint = buildStreakRiskLine(dashboard, streaks);
-  const extraRows = (activeSessionLabel ? 1 : 0) + (streakHint ? 1 : 0);
-  const visibleRows = Math.max(2, rows - extraRows);
+  // The session and the reminder take rows; the reminder goes first when space is short.
+  const sessionRows = activeSessionLabel ? 1 : 0;
+  const shownHint = rows - sessionRows > hintRows ? streakHint : null;
+  const visibleRows = Math.max(1 - sessionRows, rows - sessionRows - (shownHint ? hintRows : 0));
 
   return {
     title: `${t('Today')} · ${formatLocalDate(dashboard.date, { weekday: 'short', month: 'short' })}`,
     momentumLabel: `${t('Momentum')} ${dashboard.momentum.score}`,
     doneLabel: t('{{0}} of {{1}} done', done, total),
+    countLabel: t('{{0}} of {{1}}', done, total),
+    dayDone: done,
+    dayTotal: total,
+    dayComplete: dashboard.planComplete && done === total,
     activeSessionLabel,
-    streakHint,
+    streakHint: shownHint,
     items: items.slice(0, visibleRows),
     more: Math.max(0, items.length - visibleRows),
     empty: items.length === 0 ? t('Nothing planned for today yet.') : null,

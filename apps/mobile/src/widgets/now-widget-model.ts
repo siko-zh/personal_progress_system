@@ -1,5 +1,4 @@
 import { chooseNow } from '@/features/today/day-plan';
-import { habitProgressLabel } from '@/features/today/habit-progress';
 import type { DashboardTodayDto, PlanItemDto, TodayHabitDto } from '@/features/today/types';
 import { formatMinutes, t } from '@/lib/i18n';
 import type { TrackColorKey } from '@/local-data/track-colors';
@@ -9,7 +8,6 @@ import { WIDGET_URIS } from './widget-routes';
 export type NowWidgetModel = {
   eyebrow: string;
   title: string;
-  meta: string | null;
   trackColor: TrackColorKey | null;
   actionLabel: string;
   actionUri: string | null;
@@ -23,7 +21,6 @@ export function nowOnboardingModel(): NowWidgetModel {
   return {
     eyebrow: t('Now'),
     title: t('Open Personal Progress to start.'),
-    meta: null,
     trackColor: null,
     actionLabel: t('Start'),
     actionUri: null,
@@ -93,7 +90,6 @@ export function nowWidgetModel(
     return {
       eyebrow: session.pausedAt ? t('Paused') : t('In progress'),
       title: session.title ?? session.habitTitle ?? session.taskTitle ?? t('Focus session'),
-      meta: track?.title ?? session.goalTitle ?? null,
       trackColor: track?.color ?? null,
       actionLabel: t('Open timer'),
       actionUri: WIDGET_URIS.session,
@@ -107,7 +103,6 @@ export function nowWidgetModel(
     return {
       eyebrow: t('Now · until {{0}}', choice.item.endLabel),
       title: choice.item.title,
-      meta: choice.item.trackTitle,
       trackColor: choice.item.trackColor,
       actionLabel: t('Focus'),
       actionUri: focusUriForPlanItem(choice.item, habitById),
@@ -121,7 +116,6 @@ export function nowWidgetModel(
     return {
       eyebrow: `${t('In {{0}}', formatMinutes(choice.minutes))} · ${choice.item.startLabel}`,
       title: choice.item.title,
-      meta: choice.item.trackTitle,
       trackColor: choice.item.trackColor,
       actionLabel: t('Focus'),
       actionUri: focusUriForPlanItem(choice.item, habitById),
@@ -136,7 +130,6 @@ export function nowWidgetModel(
     return {
       eyebrow: t('Anytime'),
       title: choice.task.title,
-      meta: track?.title ?? null,
       trackColor: track?.color ?? null,
       actionLabel: t('Focus'),
       actionUri: WIDGET_URIS.focusForTask(choice.task.id),
@@ -151,7 +144,6 @@ export function nowWidgetModel(
     return {
       eyebrow: choice.habit.goalTitle ?? t('Habit'),
       title: choice.habit.title,
-      meta: habitProgressLabel(choice.habit),
       trackColor: choice.habit.goalColor,
       actionLabel: isBoolean ? t('Start') : t('Focus'),
       actionUri: isBoolean
@@ -167,7 +159,6 @@ export function nowWidgetModel(
     eyebrow: t('Today'),
     title:
       dashboard.planTotal > 0 ? t('Nothing else planned for today.') : t('Start focus'),
-    meta: `${t('Momentum')} ${dashboard.momentum.score}`,
     trackColor: null,
     actionLabel: t('Focus'),
     actionUri: WIDGET_URIS.focusNew,
