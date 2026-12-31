@@ -14,8 +14,11 @@ import { ErrorView, LoadingView } from '@/components/ui/states';
 import { ThemedView } from '@/components/themed-view';
 import { useWorkspace } from '@/features/profile/use-profile';
 import { localLaunchDestination } from '@/features/profile/personalization';
+import { listenForNotificationTaps, showNotificationsInForeground, syncNotifications } from '@/notifications';
+import { openNotification } from '@/notifications/open-notification';
 import { useLocaleStore } from '@/store/locale';
 import { useAiSettingsStore } from '@/store/ai-settings';
+import { useNotificationSettingsStore } from '@/store/notification-settings';
 import { useResolvedScheme, useThemeStore } from '@/store/theme';
 import { refreshWidgets } from '@/widgets';
 
@@ -30,7 +33,10 @@ if (Platform.OS !== 'web') {
     const sub = AppState.addEventListener('change', (state) => {
       handleFocus(state === 'active');
       // Home-screen widgets may be stale or showing the "open the app" card.
-      if (state === 'active') void refreshWidgets();
+      if (state === 'active') {
+        void refreshWidgets();
+        void syncNotifications();
+      }
     });
     return () => sub.remove();
   });
@@ -47,6 +53,14 @@ export function RootNavigator() {
   useEffect(() => {
     if (workspace.data) useLocaleStore.setState({ locale: workspace.data.locale });
   }, [workspace.data]);
+
+  const ready = workspace.data ? localLaunchDestination(workspace.data) === 'today' : false;
+
+  useEffect(() => {
+    if (!ready) return;
+    showNotificationsInForeground();
+    return listenForNotificationTaps(openNotification);
+  }, [ready]);
 
   if (workspace.isPending) {
     return (
@@ -71,8 +85,6 @@ export function RootNavigator() {
       </ThemedView>
     );
   }
-  const ready = localLaunchDestination(workspace.data) === 'today';
-
   return (
     <Stack>
       <Stack.Protected guard={ready}>
@@ -103,10 +115,13 @@ export default function RootLayout() {
   useEffect(() => {
     void restoreTheme();
     void useAiSettingsStore.getState().restore();
+    // An unreadable store is retried by the next sync.
+    void useNotificationSettingsStore.getState().restore().catch(() => {});
   }, [restoreTheme]);
 
   useEffect(() => {
     void refreshWidgets();
+    void syncNotifications();
   }, []);
 
   useEffect(() => {

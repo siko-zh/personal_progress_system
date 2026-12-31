@@ -20,6 +20,7 @@ import { useAiAssistantAvailable } from '@/features/ai/availability';
 import { useGoals } from '@/features/goals/use-goals';
 import { useAllHabits } from '@/features/tracking/use-tracking';
 import { useLocaleStore } from '@/store/locale';
+import { useNotificationSettingsStore } from '@/store/notification-settings';
 import { useThemeStore } from '@/store/theme';
 import type { AppLocale } from '@/lib/locale-storage';
 import type { ThemeMode } from '@/lib/theme-storage';
@@ -84,6 +85,8 @@ export function ProfileScreen() {
   const themeMode = useThemeStore((state) => state.mode);
   const setThemeMode = useThemeStore((state) => state.setMode);
   const locale = useLocaleStore((state) => state.locale);
+  const notifications = useNotificationSettingsStore((state) => state.settings);
+  const notificationKinds = [notifications.planStart, notifications.focusEnd, notifications.eveningHabits].filter(Boolean).length;
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
 
   if (profile.isPending || goals.isPending || habits.isPending) {
@@ -167,6 +170,13 @@ export function ProfileScreen() {
             value={aiAvailable ? t('On · your own key') : t('Off · add your API key to turn it on')}
             onPress={() => router.push('/ai-settings')}
             testID="open-ai-settings"
+          />
+          <SystemRow
+            icon="notifications-outline"
+            label={t('Notifications')}
+            value={notificationKinds > 0 ? t('Turned on: {{0}}', notificationKinds) : t('Turned off')}
+            onPress={() => router.push('/notification-settings')}
+            testID="open-notification-settings"
           />
           <SystemRow
             icon="calendar-outline"

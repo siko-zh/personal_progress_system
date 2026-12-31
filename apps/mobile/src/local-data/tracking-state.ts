@@ -2,6 +2,7 @@ import type { LocalHabit } from './planning';
 import {
   InvalidLocalTrackingDataError,
   LocalSessionNotActiveError,
+  type LocalFocusPhase,
   type LocalHabitEntry,
   type LocalHabitEntryStatus,
   type LocalSkipReason,
@@ -11,6 +12,15 @@ import {
   type UpsertLocalHabitEntry,
 } from './tracking';
 import { localTimeOf, startOfLocalDay, zonedDateTimeToUtc } from './time';
+
+/** Length of a Pomodoro phase in minutes. */
+export function phaseMinutes(
+  phase: LocalFocusPhase,
+  session: { focusMinutes?: number; shortBreakMinutes?: number; longBreakMinutes?: number },
+): number {
+  if (phase === 'FOCUS') return session.focusMinutes ?? 25;
+  return phase === 'LONG_BREAK' ? (session.longBreakMinutes ?? 15) : (session.shortBreakMinutes ?? 5);
+}
 
 const MAX_ELAPSED_SECONDS = 2_147_483_647;
 

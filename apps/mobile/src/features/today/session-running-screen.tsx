@@ -14,6 +14,7 @@ import {
   formatElapsedAsDuration,
   useElapsedSeconds,
 } from '@/lib/elapsed';
+import { phaseMinutes } from '@/local-data/tracking-state';
 import {
   useNextSessionPhase,
   usePauseSession,
@@ -94,22 +95,14 @@ function RunningSession({
   const focusedElapsed =
     (session.focusedSeconds ?? 0) + (phase === 'FOCUS' ? liveSegment : 0);
   const title = session.title ?? session.habitTitle ?? session.taskTitle ?? t("Session");
-  const focusMinutes = session.focusMinutes ?? 25;
-  const shortBreakMinutes = session.shortBreakMinutes ?? 5;
-  const longBreakMinutes = session.longBreakMinutes ?? 15;
   const cycles = session.cyclesBeforeLongBreak ?? 4;
-  const phaseMinutes =
-    phase === 'FOCUS'
-      ? focusMinutes
-      : phase === 'LONG_BREAK'
-        ? longBreakMinutes
-        : shortBreakMinutes;
-  const remaining = Math.max(0, phaseMinutes * 60 - phaseElapsed);
+  const minutes = phaseMinutes(phase, session);
+  const remaining = Math.max(0, minutes * 60 - phaseElapsed);
   const elapsedLabel =
     mode === 'POMODORO' ? formatCountdown(remaining) : formatElapsed(focusedElapsed);
   const ratio =
     mode === 'POMODORO'
-      ? phaseElapsed / (phaseMinutes * 60)
+      ? phaseElapsed / (minutes * 60)
       : session.plannedMinutes != null && session.plannedMinutes > 0
         ? focusedElapsed / (session.plannedMinutes * 60)
         : undefined;

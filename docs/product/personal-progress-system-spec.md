@@ -1,7 +1,7 @@
 # Personal Progress System — Product, UX, Architecture & AI Coding Specification
 
 **Версия:** 3.4
-**Дата:** 28 декабря 2026
+**Дата:** 31 декабря 2026
 **Статус:** source of truth for AI-assisted development  
 **Owner:** Sikich  
 **Primary development workflow:** OpenCode + DeepSeek + project skills + selected MCP servers
@@ -1706,6 +1706,36 @@ Your Momentum has been below baseline for 4 days.
 ```
 
 Notification limits must be configurable.
+
+## 23.1. First release (owner decision, 31 December 2026)
+
+Local notifications only: the phone shows them itself, without a server,
+an account or network access. Three kinds, each with its own switch, all off
+until the owner turns them on:
+
+```text
+PLAN_START      10 minutes before a planned action with a start time
+FOCUS_END       the planned focus time (or a Pomodoro phase) is over
+EVENING_HABITS  once in the evening, only if habits of the day are still open
+```
+
+Rules:
+
+- Quiet hours (default 22:00–08:00) and a daily limit (default 5) apply to
+  PLAN_START and EVENING_HABITS. FOCUS_END was started by the user, so neither
+  applies to it. Only reminders that could have been shown use up
+  the limit.
+- A notification that would fall into quiet hours is dropped, not moved.
+- Notifications are planned at most 7 days ahead: an app that is not opened
+  goes quiet by itself.
+- Done, skipped, moved or deleted actions lose their notification, also one
+  already on the screen. So does an action the user has started early.
+- Calm wording: no guilt, no streak threats, no "you missed".
+- Tapping a notification opens the matching screen and never changes data.
+- Times follow `workspace.timezone`; the calculation is deterministic local code.
+- Settings belong to the device and are not part of the backup.
+
+WEEKLY_REPORT, INSIGHT and RECOVERY notifications are deferred.
 
 ---
 

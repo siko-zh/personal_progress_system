@@ -9,6 +9,7 @@ import { t } from '@/lib/i18n';
 import { withLocalData } from '@/local-data/access';
 import { localToday } from '@/local-data/progress/evidence';
 import { loadTrackStreaks } from '@/local-data/progress/track-streak';
+import { syncNotifications } from '@/notifications';
 import { useLocaleStore } from '@/store/locale';
 import { habitRows, renderHabitsWidget } from './habits-widget';
 import { habitsOnboardingModel, habitsWidgetModel } from './habits-widget-model';
@@ -249,6 +250,8 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<
           await drawWidget(widgetName, props);
           if (changed) {
             await refreshWidgets(HABITS_WIDGET);
+            // Awaited: Android ends the background task with this handler.
+            await syncNotifications();
           }
         }
         break;
